@@ -130,6 +130,16 @@ window.SITE_CONFIG = {
           bandcamp: "https://util.bandcamp.com/track/geiger"
         }
       },
+      razorwire: {
+        title: "Razor Wire",
+        metaPixelId: "4560231720910745",
+        links: {
+          "apple music": "https://music.apple.com/us/album/razor-wire-single/6817321912",
+          spotify: "https://open.spotify.com/album/6hSvejUm5QNNIp48ITuyVA",
+          soundcloud: "https://soundcloud.com/u-til/razor-wire-1",
+          bandcamp: "https://util.bandcamp.com/track/razor-wire"
+        }
+      },
     }
   }
 };
