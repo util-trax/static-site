@@ -19,8 +19,10 @@
   <meta name="twitter:title" content="ÜTIL Demos">
   <meta name="twitter:description" content="Unreleased ÜTIL demos for label submissions.">
   <meta name="twitter:image" content="../logo_monu_12_compressed.jpg">
-  <!-- Meta Pixel Code -->
+  <!-- Meta Pixel + Conversions API Helper -->
+  <script src="../meta-capi.js"></script>
   <script>
+    window.META_PIXEL_IDS = ['2010625689577248'];
     !function (f, b, e, v, n, t, s) {
       if (f.fbq) return; n = f.fbq = function () {
         n.callMethod ?
@@ -32,8 +34,12 @@
       s.parentNode.insertBefore(t, s)
     }(window, document, 'script',
       'https://connect.facebook.net/en_US/fbevents.js');
-    fbq('init', '2010625689577248');
-    fbq('track', 'PageView');
+    window.META_PIXEL_IDS.forEach(function (id) { fbq('init', id); });
+    if (window.UTIL_META) {
+      window.UTIL_META.track('PageView', {}, { pixelIds: window.META_PIXEL_IDS });
+    } else {
+      fbq('track', 'PageView');
+    }
   </script>
   <noscript><img height="1" width="1" style="display:none"
       src="https://www.facebook.com/tr?id=2010625689577248&ev=PageView&noscript=1" /></noscript>
@@ -417,6 +423,15 @@
       let activeIndex = -1;
 
       function trackMetaEvent(eventName, parameters) {
+        if (window.UTIL_META) {
+          window.UTIL_META.track(eventName, parameters, {
+            pixelIds: window.META_PIXEL_IDS || [],
+            isCustom: true,
+            useBeacon: true
+          });
+          return;
+        }
+
         if (typeof window.fbq !== "function") {
           return;
         }

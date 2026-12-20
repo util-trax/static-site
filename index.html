@@ -19,8 +19,14 @@
   <meta name="twitter:description" content="A simple artist link hub for music and social platforms.">
   <meta name="twitter:image" content="">
   <meta name="facebook-domain-verification" content="a6k2rj6gbl6qwz8hmmw0qx33r2zkw3" />
-  <!-- Meta Pixel Code -->
+  <!-- Meta Pixel + Conversions API Helper -->
+  <script src="./meta-capi.js"></script>
   <script>
+    window.META_PIXEL_IDS = [
+      '2010625689577248', // UTIL
+      '2703672606697461', // Geiger Pixel
+      '4560231720910745'  // Razorwire Pixel
+    ];
     !function (f, b, e, v, n, t, s) {
       if (f.fbq) return; n = f.fbq = function () {
         n.callMethod ?
@@ -32,10 +38,12 @@
       s.parentNode.insertBefore(t, s)
     }(window, document, 'script',
       'https://connect.facebook.net/en_US/fbevents.js');
-    fbq('init', '2010625689577248'); // UTIL
-    fbq('init', '2703672606697461'); // Geiger Pixel
-    fbq('init', '4560231720910745'); // Geiger Pixel
-    fbq('track', 'PageView');
+    window.META_PIXEL_IDS.forEach(function (id) { fbq('init', id); });
+    if (window.UTIL_META) {
+      window.UTIL_META.track('PageView', {}, { pixelIds: window.META_PIXEL_IDS });
+    } else {
+      fbq('track', 'PageView');
+    }
   </script>
   <noscript><img height="1" width="1" style="display:none"
       src="https://www.facebook.com/tr?id=2010625689577248&ev=PageView&noscript=1" /></noscript>
@@ -411,6 +419,15 @@
       const linkList = document.getElementById("link-list");
 
       function trackMetaEvent(eventName, parameters) {
+        if (window.UTIL_META) {
+          window.UTIL_META.track(eventName, parameters, {
+            pixelIds: window.META_PIXEL_IDS || [],
+            isCustom: true,
+            useBeacon: true
+          });
+          return;
+        }
+
         if (typeof window.fbq !== "function") {
           return;
         }
@@ -642,7 +659,17 @@
         form.action = actionUrl;
         form.method = captureConfig.method || "post";
         form.addEventListener("submit", function () {
-          if (typeof window.fbq === "function") {
+          if (window.UTIL_META) {
+            window.UTIL_META.track(
+              "Lead",
+              { content_name: "email_dispatch" },
+              {
+                pixelIds: window.META_PIXEL_IDS || [],
+                email: input ? input.value : "",
+                useBeacon: true
+              }
+            );
+          } else if (typeof window.fbq === "function") {
             window.fbq("track", "Lead", { content_name: "email_dispatch" });
           }
         });

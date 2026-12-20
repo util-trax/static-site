@@ -8,7 +8,8 @@ The current version is intentionally stripped down:
 - Black background
 - Centered text-only links in the logo color
 - Optional embedded music player between the logo and links
-- No build step, analytics, cookies, or external page-builder code
+- No build step or external page-builder code
+- Meta Pixel + multi-pixel Conversions API endpoint via Cloudflare Pages Functions (`/api/meta-capi`)
 
 ## Files
 
@@ -18,6 +19,9 @@ The current version is intentionally stripped down:
 - `demos/demos-config.js`: demo page copy and track list
 - `demos/audio/`: local MP3 demo files
 - `util_logo_orange_transparent.png`: current logo asset
+- `meta-capi.js`: shared browser helper (`event_id` deduplication, `_fbp`/`_fbc`/`fbclid` cookies, Beacon/keepalive POST)
+- `functions/api/meta-capi.js`: Cloudflare Pages Function forwarding events to Meta Conversions API (`v27.0`)
+- `_routes.json`: routes only `/api/*` through Cloudflare Pages Functions
 - `_headers`: response headers for Cloudflare Pages
 
 ## Quick Start
@@ -98,3 +102,45 @@ Before deploying:
 - Add your live platform URLs
 - Add `musicEmbedUrl` or `musicEmbeds` if you want the player enabled
 - Double-check that no private URLs or sensitive data were added
+
+## Meta Conversions API (Cloudflare Pages Functions)
+
+The site sends deduplicated browser + server events to Meta using matching `event_id` / `eventID` values:
+
+- Browser helper: `meta-capi.js` (sets `_fbp` / `_fbc` cookies from `?fbclid=` when missing, attaches `eventID` to `fbq(...)`, and POSTs to `/api/meta-capi`)
+- Server endpoint: `functions/api/meta-capi.js` (reads `CF-Connecting-IP`, `User-Agent`, `request.cf.country`, hashes `em` and `country` with SHA-256, and forwards to `https://graph.facebook.com/v27.0/{PIXEL_ID}/events` with `Authorization: Bearer`)
+
+### Configured Pixels
+
+- `2010625689577248`: UTIL (default fallback)
+- `2703672606697461`: Geiger Pixel
+- `4560231720910745`: Razorwire Pixel
+
+Pixels without a configured token are safely skipped (`skipped: true, reason: "no_token_configured"`) so browser-only pixels continue working untouched.
+
+### Cloudflare Pages Environment Variables (Secrets)
+
+In **Cloudflare Dashboard → Workers & Pages → your project → Settings → Environment variables**, add **Secret** values (never commit tokens to git):
+
+- **Option A — Per-pixel tokens (Events Manager → Dataset → Settings → Generate access token):**
+  - `META_CAPI_TOKEN_2010625689577248`
+  - `META_CAPI_TOKEN_2703672606697461`
+  - `META_CAPI_TOKEN_4560231720910745`
+  - (Or pack them in `META_CAPI_TOKENS_JSON`, e.g. `{"2703672606697461":"...","4560231720910745":"..."}`.)
+- **Option B — One shared System User token (Business Settings → System Users):**
+  - `META_CAPI_ACCESS_TOKEN` (used as fallback for any allowlisted pixel without a per-pixel token)
+  - `META_ALLOWED_PIXEL_IDS` (optional comma-separated additions to the 3 default IDs)
+- **Optional verification variables:**
+  - `META_TEST_EVENT_CODE` (or `META_TEST_EVENT_CODE_<PIXEL_ID>` to isolate test events to one dataset)
+  - `META_GRAPH_API_VERSION` (defaults to `v27.0`)
+  - `META_ALLOWED_EVENTS` (comma-separated additions to `PageView,ViewContent,Lead,OutboundLinkClick,DemoPlayClick,DemoDownloadClick`)
+  - `META_ALLOWED_ORIGINS` (comma-separated extra hosts allowed to POST, useful for preview domains if needed)
+
+### Adding a New Campaign Pixel (No Backend Code Changes)
+
+1. Create the new dataset/pixel in Meta Events Manager.
+2. Add its `metaPixelId` to the new track entry under `adLanding.tracks` in `site-config.js`.
+3. In Cloudflare Pages Environment variables (Secret):
+   - Add `META_CAPI_TOKEN_<NEW_PIXEL_ID>` (per-pixel token — auto-allowlisted), **or**
+   - Append `<NEW_PIXEL_ID>` to `META_ALLOWED_PIXEL_IDS` if using a shared System User token assigned to that dataset.
+4. Redeploy (env var changes apply on the next Cloudflare Pages deployment).

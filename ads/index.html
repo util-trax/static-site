@@ -18,7 +18,8 @@
   <meta name="twitter:title" content="Listen to ÜTIL">
   <meta name="twitter:description" content="Choose your streaming platform.">
   <meta name="twitter:image" content="../logo_monu_12_compressed.jpg">
-  <!-- Meta Pixel Code (initialized per-track after config loads) -->
+  <!-- Meta Pixel + Conversions API Helper (initialized per-track after config loads) -->
+  <script src="../meta-capi.js"></script>
   <script>
     !function (f, b, e, v, n, t, s) {
       if (f.fbq) return; n = f.fbq = function () {
@@ -228,7 +229,11 @@
 
       if (metaPixelId && typeof window.fbq === "function") {
         window.fbq("init", metaPixelId);
-        window.fbq("track", "PageView");
+        if (window.UTIL_META) {
+          window.UTIL_META.track("PageView", {}, { pixelIds: [metaPixelId] });
+        } else {
+          window.fbq("track", "PageView");
+        }
       }
 
       function normalizeLabel(label) {
@@ -236,15 +241,25 @@
       }
 
       function trackViewContent(parameters) {
+        const eventData = {
+          ...parameters,
+          content_type: "product",
+          content_ids: [parameters.content_name]
+        };
+
+        if (metaPixelId && window.UTIL_META) {
+          window.UTIL_META.track("ViewContent", eventData, {
+            pixelIds: [metaPixelId],
+            useBeacon: true
+          });
+          return;
+        }
+
         if (typeof window.fbq !== "function") {
           return;
         }
 
-        window.fbq("track", "ViewContent", {
-          ...parameters,
-          content_type: "product",
-          content_ids: [parameters.content_name]
-        });
+        window.fbq("track", "ViewContent", eventData);
       }
 
       function getStreamingLinks() {
