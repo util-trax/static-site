@@ -216,7 +216,8 @@
       };
       const params = new URLSearchParams(window.location.search);
       const trackSlug = String(params.get("track") || "").trim().toLowerCase();
-      const trackConfig = landingConfig.tracks?.[trackSlug] || null;
+      const normalizedSlug = trackSlug.replace(/[-_\s]+/g, "");
+      const trackConfig = landingConfig.tracks?.[trackSlug] || landingConfig.tracks?.[normalizedSlug] || null;
       const metaPixelId = String(
         trackConfig?.metaPixelId || landingConfig.defaultMetaPixelId || ""
       ).trim();

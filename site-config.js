@@ -2,9 +2,18 @@ window.SITE_CONFIG = {
   artistName: "ÜTIL",
   pageTitle: "contact :: util.trax@gmail.com",
   pageDescription: "ÜTIL :: links",
-  tagline: "EDM with teeth",
+  tagline: "",
   siteUrl: "ütil.com",
   logoUrl: "./logo_monu_12_compressed.jpg",
+  emailCapture: {
+    enabled: false, // Flip to true once actionUrl is set (e.g. Buttondown, Kit, MailerLite, or Formspree)
+    label: "DISPATCH // UNRELEASED + DROPS",
+    placeholder: "EMAIL",
+    buttonText: "JOIN",
+    actionUrl: "",
+    emailFieldName: "email", // Buttondown/Formspree: "email" | Kit: "email_address" | MailerLite: "fields[email]"
+    method: "post"
+  },
   musicEmbeds: [
     {
       src: "https://bandcamp.com/EmbeddedPlayer/track=2649205117/size=small/bgcol=000000/linkcol=ff3614/artwork=none/transparent=true/",
@@ -138,6 +147,44 @@ window.SITE_CONFIG = {
           spotify: "https://open.spotify.com/album/6hSvejUm5QNNIp48ITuyVA",
           soundcloud: "https://soundcloud.com/u-til/razor-wire-1",
           bandcamp: "https://util.bandcamp.com/track/razor-wire"
+        }
+      },
+      ambush: {
+        title: "Ambush",
+        links: {
+          "apple music": "https://music.apple.com/us/album/ambush-single/6802064924",
+          spotify: "https://open.spotify.com/track/4qfBQCLTNRWhG8vr6i3Am4",
+          soundcloud: "https://soundcloud.com/u-til/ambush",
+          bandcamp: "https://util.bandcamp.com/track/ambush"
+        }
+      },
+      cargocult: {
+        title: "Cargo Cult",
+        links: {
+          "apple music": "https://music.apple.com/us/album/cargo-cult-single/6825424181",
+          spotify: "https://open.spotify.com/track/0SzB4t085ETXjBeB80FSTZ",
+          soundcloud: "https://soundcloud.com/u-til/cargo-1",
+          bandcamp: "https://util.bandcamp.com/album/cargo-cult"
+        }
+      },
+      iqshredder: {
+        title: "IQ Shredder",
+        links: {
+          "apple music": "https://music.apple.com/us/album/iq-shredder-single/6839939305",
+          spotify: "https://open.spotify.com/track/4n2RoxKIv8JVjB3KQjARwP",
+          soundcloud: "https://soundcloud.com/u-til/iq-shredder",
+          bandcamp: "https://util.bandcamp.com/track/iq-shredder"
+        }
+      },
+      tank: {
+        title: "Tank",
+        // Add custom metaPixelId here if launching a dedicated Tank pixel; otherwise falls back to defaultMetaPixelId (2010625689577248).
+        // Links fall back to main artist profile links until Dec 25, 2026 direct DSP URLs are live.
+        links: {
+          "apple music": "",
+          spotify: "",
+          soundcloud: "",
+          bandcamp: ""
         }
       },
     }

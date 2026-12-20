@@ -271,6 +271,92 @@
         transform: rotateY(360deg);
       }
     }
+
+    .dispatch-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 2;
+      display: grid;
+      gap: 6px;
+      justify-items: center;
+      width: min(320px, calc(100vw - 168px));
+    }
+
+    .dispatch-wrap[hidden] {
+      display: none;
+    }
+
+    .dispatch-label {
+      color: var(--muted);
+      font-size: 0.8rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      transform: scaleX(0.86) scaleY(1.25);
+      transform-origin: center;
+      text-align: center;
+    }
+
+    .dispatch-form {
+      display: flex;
+      width: 100%;
+      border: 1px solid var(--accent);
+      background: rgba(0, 0, 0, 0.88);
+    }
+
+    .dispatch-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 8px 10px;
+      outline: none;
+    }
+
+    .dispatch-input::placeholder {
+      color: var(--accent);
+    }
+
+    .dispatch-submit {
+      flex: 0 0 auto;
+      border: 0;
+      border-left: 1px solid var(--accent);
+      background: var(--text);
+      color: var(--bg);
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 8px 14px;
+      cursor: pointer;
+      transition: opacity 140ms ease;
+    }
+
+    .dispatch-submit:hover,
+    .dispatch-submit:focus-visible {
+      opacity: 0.78;
+    }
+
+    @media (max-width: 560px) {
+      .dispatch-wrap {
+        left: auto;
+        right: 14px;
+        transform: none;
+        width: calc(100vw - 104px);
+        justify-items: end;
+      }
+
+      .dispatch-label {
+        font-size: 0.72rem;
+        text-align: right;
+      }
+    }
   </style>
 </head>
 
@@ -292,6 +378,14 @@
       </span>
       <span class="shirt-label">Merch</span>
     </a>
+
+    <section class="dispatch-wrap" id="dispatch-wrap" aria-label="Email dispatch signup" hidden>
+      <label class="dispatch-label" id="dispatch-label" for="dispatch-input">DISPATCH // UNRELEASED + DROPS</label>
+      <form class="dispatch-form" id="dispatch-form" method="post" target="_blank" rel="noreferrer">
+        <input class="dispatch-input" id="dispatch-input" type="email" name="email" placeholder="EMAIL" autocomplete="email" required>
+        <button class="dispatch-submit" id="dispatch-submit" type="submit">JOIN</button>
+      </form>
+    </section>
   </main>
 
   <script src="./site-config.js">
@@ -528,9 +622,37 @@
       logo.alt = artistName + " logo";
       // renderTagline(taglineText);
 
+      function renderEmailCapture(captureConfig) {
+        const wrap = document.getElementById("dispatch-wrap");
+        const label = document.getElementById("dispatch-label");
+        const form = document.getElementById("dispatch-form");
+        const input = document.getElementById("dispatch-input");
+        const submit = document.getElementById("dispatch-submit");
+        const actionUrl = String(captureConfig?.actionUrl || "").trim();
+
+        if (!wrap || !form || !captureConfig?.enabled || !actionUrl) {
+          if (wrap) wrap.hidden = true;
+          return;
+        }
+
+        if (label && captureConfig.label) label.textContent = captureConfig.label;
+        if (input && captureConfig.placeholder) input.placeholder = captureConfig.placeholder;
+        if (input && captureConfig.emailFieldName) input.name = captureConfig.emailFieldName;
+        if (submit && captureConfig.buttonText) submit.textContent = captureConfig.buttonText;
+        form.action = actionUrl;
+        form.method = captureConfig.method || "post";
+        form.addEventListener("submit", function () {
+          if (typeof window.fbq === "function") {
+            window.fbq("track", "Lead", { content_name: "email_dispatch" });
+          }
+        });
+        wrap.hidden = false;
+      }
+
       renderPlayer(config.musicEmbedUrl, config.musicEmbeds);
       renderLinks(config.links);
       attachCorruptionEffect();
+      renderEmailCapture(config.emailCapture);
 
       document.querySelector(".shirt-outer")?.addEventListener("click", function (event) {
         trackMetaEvent("OutboundLinkClick", {
