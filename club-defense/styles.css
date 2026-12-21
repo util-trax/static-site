@@ -74,16 +74,17 @@ body {
   width: 1px;
 }
 
-.scope-aperture {
+.scope-beat-ring {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 76px;
-  height: 76px;
-  transform: translate(-50%, -50%);
-  border: 1.5px solid var(--orange);
+  width: 84px;
+  height: 84px;
+  transform: translate(-50%, -50%) scale(1);
+  border: 1.5px solid rgba(244, 239, 232, 0.35);
   border-radius: 50%;
-  transition: width 120ms ease, height 120ms ease;
+  pointer-events: none;
+  will-change: transform, border-color;
 }
 
 .scope-skull {
@@ -126,16 +127,23 @@ body {
   display: none;
 }
 
-.reticle-aperture {
+.beat-ring {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 36px;
-  height: 36px;
-  transform: translate(-50%, -50%);
-  border: 1px solid rgba(255, 54, 20, 0.72);
+  width: 40px;
+  height: 40px;
+  transform: translate(-50%, -50%) scale(1);
+  border: 1.5px solid rgba(244, 239, 232, 0.32);
   border-radius: 50%;
-  transition: width 100ms ease, height 100ms ease;
+  pointer-events: none;
+  will-change: transform, border-color;
+}
+
+.beat-ring.locked,
+.scope-beat-ring.locked {
+  border-color: var(--orange);
+  box-shadow: 0 0 12px rgba(255, 54, 20, 0.45);
 }
 
 .ret-dot {
@@ -177,6 +185,74 @@ body {
 }
 
 .hitmarker[hidden] {
+  display: none;
+}
+
+.hitmarker.crit {
+  width: 30px;
+  height: 30px;
+  border-color: #ffe28a;
+  box-shadow: 0 0 10px rgba(255, 226, 138, 0.65);
+}
+
+/* Floating 3D-Projected Score Pops */
+.world-pops {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+}
+
+.world-pop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92), 0 0 2px #000000;
+  white-space: nowrap;
+  animation: pop-float 0.92s cubic-bezier(0.18, 0.85, 0.32, 1) forwards;
+}
+
+.world-pop .pop-pts {
+  font-size: 22px;
+  line-height: 1;
+  color: var(--bone);
+}
+
+.world-pop .pop-tag {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #ffe28a;
+  margin-top: 2px;
+}
+
+.world-pop.gold .pop-pts { color: #ffe28a; font-size: 26px; }
+.world-pop.orange .pop-pts { color: #ff8c2a; font-size: 25px; }
+.world-pop.bad .pop-pts { color: var(--orange); font-size: 20px; }
+.world-pop.bad .pop-tag { color: #ff8c70; }
+
+@keyframes pop-float {
+  0% { opacity: 0; transform: translate(-50%, -35%) scale(0.75); }
+  12% { opacity: 1; transform: translate(-50%, -55%) scale(1.12); }
+  28% { transform: translate(-50%, -68%) scale(1.0); }
+  100% { opacity: 0; transform: translate(-50%, -125%) scale(0.95); }
+}
+
+.hud-drop-banner {
+  font-family: var(--font-display);
+  font-size: 18px;
+  letter-spacing: 0.18em;
+  color: #ffe28a;
+  padding: 5px 14px;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid #ffe28a;
+  animation: blink 0.45s steps(2, start) infinite;
+}
+
+.hud-drop-banner[hidden] {
   display: none;
 }
 

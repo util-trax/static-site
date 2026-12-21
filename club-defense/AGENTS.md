@@ -40,9 +40,9 @@ club-defense/
     ├── club.js         # Brutalist warehouse: open lattice trusses, wet concrete Phong floor, CDJ booth, Fresnel volumetric cones
     ├── wardrobe.js     # 70 seeded MGS2 looks (~69% female), 512×512 painted texture atlases (bold faces, ~8% shades)
     ├── avatars.js      # Matte Lambert 17-bone SkinnedMesh humanoids (2 draw calls/dancer): Forest DJ, Bouncer, Crowd + FK clamp
-    ├── dances.js       # 16 tempo-locked grounded techno dances + rigid/erratic non-dancing yapper & enemy poses
-    ├── entities.js     # Crowd deck shuffle, 5 enemy AIs (zero markers on yappers!), shaming ripple, Bouncer escort, spills
-    └── weapon.js       # First-person ghillie nest + MGS2 PSG1/M24 Phong Strobe Light Rifle viewmodel, ray/cone hit detection
+    ├── dances.js       # 20 fluid tempo-locked techno dances (overlapping action, 3-axis) + rigid yapper/enemy poses
+    ├── entities.js     # Crowd deck shuffle, yapper contagion rings, spotlight pins, Bouncer escort, hazardous spills
+    └── weapon.js       # First-person ghillie nest + MGS2 PSG1/M24 Phong Strobe Light Rifle, core/depth hit picking
 ```
 
 ---
@@ -79,7 +79,7 @@ The user requested **PS2 *Metal Gear Solid 2* (Tanker / Big Shell)** 3D modeling
 - **Crowd wardrobe mix:** `getCrowdLooks()` yields 70 seeded looks (**48 female / 22 male, ~69% female**), shuffled per track via `resetCrowdLookDeck()`. Female outfits include `crop_top`, `halter`, `tube_top`, `cutout_top`, `cropped_jacket`, `mesh_top`, `corset`, `bodysuit`, `slip_dress`, `sports_bra`, `pleated_skirt`, `cargo_skirt`, `mini_skirt`, `midi_skirt`, `hot_shorts`, `parachute`, `latex_pants`, chokers, arm warmers, crossbody sling bags, hoop earrings, and sculpted hairstyles (`long`, `wolf_cut`, `bob`, `high_pony`, `ponytail`, `space_buns`, `braids`, `bun`, `pixie`, `curly`).
 - **Tempo-locked choreography & yapper readability (`audio.js`, `dances.js`, `entities.js`):**
   - `audio.js` anchors `elapsedSec` directly to `AudioContext.currentTime` (`trackStartCtxTime`) when running so dances never drift from the audible kick drum.
-  - All 16 techno moves drop **down into the kick** using a **left-foot / right-foot in-place weight-transfer stepping pattern (`applyStep`)** with FK supporting-foot ground clamping at `y = 0` (`applyPose`). **No dancer raises hands above shoulder/chest height** (all arms `>= -0.92 rad`) so overhead hands are reserved exclusively as the visual tell for `pic_taker` (phone camera) and `attention_seeker`.
+  - All **20 real underground techno styles** (Berghain stomp, Berlin jack, Melbourne shuffle, cutting shapes, hakken, Detroit glide, industrial piston, liquid wave, Boiler Room bob, skank step, minimal iso, acid roll, knee-drop bounce, back groove, two-step pocket, arm-cross sway, footwork box, hat-tick pump, sub melt, double-drop surge) use **overlapping action / phase lag** (hips → spine → chest → neck → head → arms), full 3-axis hip/elbow/wrist/neck articulation, per-dancer groove energy / damping / mirror sign, and FK supporting-foot ground clamping at `y = 0` (`applyPose`, including `cos(hipRz)` splay). **No dancer raises hands above shoulder/chest height** (`ShRx >= -0.90 rad`) so overhead hands remain reserved exclusively as the visual tell for `pic_taker` (phone camera) and `attention_seeker`.
   - **Yappers have zero floating chevron or floor ring:** their stillness (knees locked dead straight, zero stepping or beat bounce), close face-to-face stance (`~0.82m`), loud off-beat arm/head gesturing (`yapper_talk` / `yapper_listen` / `yapper_lost`), dark-haloed pulsing `)))` sound-wave sprites (`textures.yapWave`, `fog: false`, elevated slightly above heads so dark clothes never hide them), and quiet filtered vocal formant blips (`audio.playYapBurst()`) are the primary cues.
 - **Darker club & tempo-synced lighting (`club.js`, `ps2.js`):** Dimmer underground ambience (`hemiLight 0.92`, `archFill 0.50`, `crowdRim 0.44`, `floorFill 0.48`, `ps2.js` `pow 0.84`) lets BPM-locked moving heads, alternating L/R washes (beats 1+3 vs. 2+4), rear monolith chase strips, drop/fill strobes, and mixer EQ bars drive the room on every beat. All `PointLight` / `SpotLight` instances keep `decay = 0`.
 - **Post-processing (`ps2.js`):** `854px` bilinear internal framebuffer, 9-tap soft highlight bloom, lifted cool steel-teal shadow grading (`pow 0.76`), gentle 64-level quantization/Bayer dither, light grain/scanlines, strobe flash, and red breach pulse. Canvas uses `image-rendering: auto`.
@@ -99,14 +99,16 @@ All **10 released ÜTIL tracks** (unreleased `Tank` intentionally excluded until
 
 ## 6. Gameplay Systems & Tuning
 
-- **Controls:** Pointer Lock mouse look (graceful drag/cursor fallback when Pointer Lock is blocked), `LMB` fire, `RMB` hold or `F`/`Space` ADS scope toggle, `Shift` hold breath, `1`/`2`/`3` or scroll wheel aperture width, `A`/`D` lateral scaffold shift, `R` vent/reload, `M` mute, `P`/`Esc` pause.
-- **Beam aperture (`BEAM_MODES` in `levels.js`):**
-  - `NARROW [1]`: 1 cell, tight ray hit radius (`0.52m`), strictly hits closest target only, `1.25×` precision bonus.
-  - `STD [2]`: 2 cells, medium radius (`0.98m`), multi-target cone sweep.
-  - `FLOOD [3]`: 3 cells, wide radius (`1.75m`), high friendly-fire risk, heavy fog halo bloom.
-- **Enemy archetypes (`ENEMY_TYPES` in `levels.js`):** `yapper` (spawns in face-to-face pairs), `pic_taker` (phone glow + camera flash penalty), `attention_seeker` (jumping/spinning), `drink_spiller` (cup + persistent floor puddles), `deck_rusher` (pushes through front barrier gaps toward the DJ desk; triggers deck breach alarm).
-- **Resolution:** Hitting an offender either triggers crowd **shaming** (adjacent dancers turn & point them toward an exit) or queues the **bouncer** to rush over and escort them out. Hitting an innocent dancer drains vibe, resets combo, deducts `120` pts, and blinds them briefly.
-- **Note on vibe balance:** Initial tuning drained `FLOOR INTEGRITY` too fast (~15s from idle 2–4 enemies). Current active drain uses `def.vibeDrain * 0.28` (`0.2` for rushers) with `+4.5` recovery per neutralized offender.
+- **Controls:** Pointer Lock mouse look (graceful drag/cursor fallback when Pointer Lock is blocked), `LMB` fire, `RMB` hold or `F`/`Space` ADS scope toggle, `Shift` hold breath, `A`/`D` lateral scaffold shift, `R` vent/reload, `M` mute, `P`/`Esc` pause.
+- **Fixed strobe beam & on-beat combat (`STROBE_BEAM` in `levels.js`, `weapon.js`, `main.js`):** Single tight beam (`1` cell per shot, `0.58m` ray hit radius, `0.26m` cone radius, `0.22s` cooldown, core-first depth-aware picking against chest/head, `8` vibe friendly-fire damage). Firing within `±17%` of the kick transient triggers an **ON BEAT** super-strobe (`1.5×` score, refunds `1` cell & cuts cooldown on hit); dead-center offender hits trigger **PINNED** (`1.25×`). Beat pulse rings sit on both hip-fire reticle and ADS scope.
+- **Enemy archetypes & contagion (`ENEMY_TYPES` in `levels.js`, `entities.js`):**
+  - `yapper`: spawns in face-to-face pairs that persist until broken up and recruit nearby dancers every `~10–12s` into dead circles up to `4` people; hitting **any** member breaks the whole ring (`RING ×N` bonus, zero vibe drain during orphaned `1.45s` `yapper_lost` recovery).
+  - `pic_taker`: phone glow with `1.35s` rising charge-up telegraph (`onPhoneCharge`); shooting mid-charge triggers **FLASH DENIED** (`+120` + refunds `1` cell).
+  - `attention_seeker`: jumping/spinning flailer.
+  - `drink_spiller`: leaves hazardous puddles (active puddles drain vibe up to `1.15/s` and make dancers slip briefly); catching the spiller accelerates fading of the 2 newest puddles.
+  - `deck_rusher`: pushes through front barrier gaps toward the DJ desk; shooting triggers knockback impulse + **DECK SAVED** (`+100`) if stopped before `z <= 0.6`.
+- **Drop-driven pacing & hit juice:** `isDrop` windows tighten spawn intervals (`×0.66`), bias action threats, show `DROP // 2× SCORE`, and trigger `2×` hit multipliers. Offender hits spawn a pooled overhead spotlight pin + ground shock ring, 3D-projected floating score pops, micro hitstop (`28–42ms`, audio clock stays live), camera recoil kick, crowd swell/ring-break/whistle/charge SFX.
+- **Note on vibe balance:** Solo active drain uses `def.vibeDrain * 0.19` (`0.16` for rushers pre-breach); yapper rings are capped (`2` simultaneous rings, `3` when `maxConcurrent >= 7`) and drain per ring (`0.25×` pair, `0.42×` trio, `0.62×` quad) rather than per head so contagion escalates fairly without draining 100% in 15–20s. Puddle drain is capped at `1.15/s`, with `+5.0` recovery per hit (plus ring-break bonus vibe).
 
 ---
 
@@ -127,4 +129,4 @@ When verifying visually in a browser at `1280×720`, check:
 3. Forest DJ avatar reads clearly in front of the glowing CDJs/mixer (swept hair, beard, headphones, bomber jacket).
 4. Strobe rifle viewmodel reads as one cohesive PSG1/M24-style light rifle with scope, barrel shroud, ghillie wrap, and recessed battery pips.
 5. `ÜTIL` skull monolith banner reads cleanly through fog at `TRK 01` (`32%`) and dims properly at `TRK 03` (`56%`).
-6. `PLAY SET` → scope ADS (`F`) → aperture switch (`1`/`2`/`3`) → fire (`LMB`) → pause (`P`) → `TRK 03` jump all work without stalling.
+6. `PLAY SET` → scope ADS (`F`) → fire (`LMB`) → pause (`P`) → `TRK 03` jump all work without stalling.

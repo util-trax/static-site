@@ -1,5 +1,5 @@
 import * as THREE from "../vendor/three.module.min.js";
-import { BEAM_MODES } from "./levels.js";
+import { STROBE_BEAM } from "./levels.js";
 
 /**
  * First-person Prone Ghillie Nest + MGS PSG1/M24-inspired tactical Strobe Rifle.
@@ -132,7 +132,7 @@ export function createStrobeRifle(scene, camera, textures) {
     gunGroup.add(ring);
   });
 
-  // Thin tactical aperture bezel ring stripe around strobe collar
+  // Thin tactical strobe bezel stripe around projector collar
   const apRing = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.01, 0.016), accentMat);
   apRing.position.set(0, 0.062, -0.53);
   gunGroup.add(apRing);
@@ -189,26 +189,25 @@ export function createStrobeRifle(scene, camera, textures) {
   let reloading = false;
   let reloadTimer = 0;
   let cooldownTimer = 0;
-  let modeIdx = 1;
   const reloadDuration = 1.25;
-
-  function getMode() {
-    return BEAM_MODES[modeIdx];
-  }
-
-  function setMode(idx) {
-    modeIdx = ((idx % BEAM_MODES.length) + BEAM_MODES.length) % BEAM_MODES.length;
-    const mode = BEAM_MODES[modeIdx];
-    apRing.scale.x = modeIdx === 0 ? 0.6 : modeIdx === 1 ? 1.0 : 1.45;
-    lensMat.color.setHex(modeIdx === 2 ? 0xffcfb4 : 0xf0ece4);
-    return mode;
-  }
 
   function startReload() {
     if (reloading || ammo >= maxAmmo) return false;
     reloading = true;
     reloadTimer = reloadDuration;
     return true;
+  }
+
+  function refundAmmo(amount = 1) {
+    ammo = Math.min(maxAmmo, ammo + amount);
+    if (reloading && ammo > 0) {
+      reloading = false;
+      reloadTimer = 0;
+    }
+  }
+
+  function cutCooldown(maxRemaining = 0.08) {
+    cooldownTimer = Math.min(cooldownTimer, maxRemaining);
   }
 
   function reset() {
@@ -223,16 +222,17 @@ export function createStrobeRifle(scene, camera, textures) {
     impactLight.intensity = 0;
   }
 
-  function fireVisual(hitPoint, mode, fogDensity) {
+  function fireVisual(hitPoint, beam, fogDensity, onBeat = false) {
     lens.getWorldPosition(muzzleWorldPos);
     const dist = muzzleWorldPos.distanceTo(hitPoint);
     const mid = muzzleWorldPos.clone().add(hitPoint).multiplyScalar(0.5);
     beamDir.copy(hitPoint).sub(muzzleWorldPos).normalize();
 
+    const widthBoost = onBeat ? 1.28 : 1.0;
     const orient = (mesh, radiusFactor) => {
       mesh.position.copy(mid);
       mesh.quaternion.setFromUnitVectors(upAxis, beamDir);
-      const r = mode.coneRadius * radiusFactor;
+      const r = beam.coneRadius * radiusFactor * widthBoost;
       mesh.scale.set(r, dist, r);
       mesh.visible = true;
     };
@@ -240,22 +240,24 @@ export function createStrobeRifle(scene, camera, textures) {
     orient(beamMesh, 1.0);
     orient(haloBeam, 1.65 + fogDensity * 18);
 
-    beamMat.opacity = 0.85;
-    haloBeamMat.opacity = Math.min(0.42, 0.16 + fogDensity * 3.8);
+    beamMat.color.setHex(onBeat ? 0xfff0c8 : 0xf8f6f2);
+    beamMat.opacity = onBeat ? 0.96 : 0.85;
+    haloBeamMat.opacity = Math.min(0.48, (onBeat ? 0.24 : 0.16) + fogDensity * 3.8);
+    impactLight.color.setHex(onBeat ? 0xffe8b0 : 0xffffff);
     impactLight.position.copy(hitPoint).add(new THREE.Vector3(0, 0.9, 0));
-    impactLight.intensity = 4.2 * mode.intensity;
+    impactLight.intensity = (onBeat ? 6.2 : 4.2) * beam.intensity;
 
-    beamTimer = 0.17;
-    recoil = 0.08 + modeIdx * 0.025;
+    beamTimer = onBeat ? 0.22 : 0.17;
+    recoil = onBeat ? 0.105 : 0.085;
   }
 
-  function tryFire(cameraObj, dancers, fogDensity) {
+  function tryFire(cameraObj, dancers, fogDensity, onBeat = false) {
     if (reloading || cooldownTimer > 0) return { fired: false, reason: "busy" };
-    const mode = getMode();
-    if (ammo < mode.cost) return { fired: false, reason: "empty" };
+    const beam = STROBE_BEAM;
+    if (ammo < beam.cost) return { fired: false, reason: "empty" };
 
-    ammo -= mode.cost;
-    cooldownTimer = mode.cooldown;
+    ammo -= beam.cost;
+    cooldownTimer = beam.cooldown;
 
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(0, 0), cameraObj);
@@ -270,33 +272,62 @@ export function createStrobeRifle(scene, camera, textures) {
     hitPoint.y = Math.max(0.2, Math.min(9.5, hitPoint.y));
 
     const hits = [];
-    const targetPt = new THREE.Vector3();
+    const chestPt = new THREE.Vector3();
+    const headPt = new THREE.Vector3();
     const closestPt = new THREE.Vector3();
-    let bestDist = Infinity;
+    const bestPt = new THREE.Vector3();
 
     for (const d of dancers) {
       if (d.state === "gone" || d.state === "escorted" || d.state === "exiting") continue;
-      targetPt.copy(d.avatar.rig.root.position);
-      targetPt.y += 1.25;
-      ray.ray.closestPointToPoint(targetPt, closestPt);
+      const rootPos = d.avatar.rig.root.position;
+      chestPt.set(rootPos.x, rootPos.y + 1.18, rootPos.z);
+      headPt.set(rootPos.x, rootPos.y + 1.62, rootPos.z);
+
+      ray.ray.closestPointToPoint(chestPt, closestPt);
       if (closestPt.distanceToSquared(ray.ray.origin) < 2.25) continue;
-      const distToRay = closestPt.distanceTo(targetPt);
-      const hitThreshold = mode.worldRadius + (d.isOffender ? 0.16 : -0.04);
+      const dChest = closestPt.distanceTo(chestPt);
+
+      ray.ray.closestPointToPoint(headPt, closestPt);
+      const dHead = closestPt.distanceTo(headPt);
+
+      const distToRay = Math.min(dChest, dHead);
+      const hitThreshold = beam.worldRadius + (d.isOffender ? 0.16 : -0.06);
       if (distToRay <= hitThreshold) {
-        hits.push({ dancer: d, distToRay, camDist: ray.ray.origin.distanceTo(targetPt) });
-        if (distToRay < bestDist) {
-          bestDist = distToRay;
-          hitPoint.copy(targetPt);
-        }
+        bestPt.copy(dHead < dChest ? headPt : chestPt);
+        hits.push({
+          dancer: d,
+          distToRay,
+          camDist: ray.ray.origin.distanceTo(bestPt),
+          isCrit: d.isOffender && distToRay <= beam.critRadius,
+          hitPos: bestPt.clone(),
+        });
       }
     }
 
-    hits.sort((a, b) => a.distToRay - b.distToRay);
-    fireVisual(hitPoint, mode, fogDensity);
+    // Core-first, depth-aware sorting: foreground core targets block people
+    // behind them; slightly off-axis bystanders don't steal tight offender aim.
+    hits.sort((a, b) => {
+      const aCore = a.distToRay <= 0.36;
+      const bCore = b.distToRay <= 0.36;
+      if (aCore !== bCore) return aCore ? -1 : 1;
+      if (aCore && bCore) {
+        const dz = a.camDist - b.camDist;
+        if (Math.abs(dz) > 0.75) return dz;
+        if (a.dancer.isOffender !== b.dancer.isOffender) return a.dancer.isOffender ? -1 : 1;
+      }
+      return a.distToRay - b.distToRay;
+    });
+
+    if (hits.length > 0) {
+      hitPoint.copy(hits[0].hitPos);
+    }
+
+    fireVisual(hitPoint, beam, fogDensity, onBeat);
 
     return {
       fired: true,
-      mode,
+      beam,
+      onBeat,
       hits,
       hitPoint,
       autoReload: ammo === 0,
@@ -353,17 +384,15 @@ export function createStrobeRifle(scene, camera, textures) {
   return {
     tryFire,
     update,
-    getMode,
-    setMode,
     startReload,
+    refundAmmo,
+    cutCooldown,
     reset,
     getState: () => ({
       ammo,
       maxAmmo,
       reloading,
       reloadProgress: reloading ? 1 - reloadTimer / reloadDuration : 1,
-      modeIdx,
-      mode: BEAM_MODES[modeIdx],
       flashAlpha: beamTimer > 0 ? Math.min(1, beamTimer / 0.17) : 0,
     }),
   };

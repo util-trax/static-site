@@ -1,5 +1,5 @@
 import * as THREE from "../vendor/three.module.min.js";
-import { BEAM_MODES, ENEMY_TYPES, LEVELS, computeGrade } from "./levels.js";
+import { ENEMY_TYPES, LEVELS, STROBE_BEAM, computeGrade } from "./levels.js";
 import { ClubAudioEngine } from "./audio.js";
 import { createClubTextures } from "./textures.js";
 import { CLUB_BOUNDS, buildClub } from "./club.js";
@@ -18,6 +18,7 @@ const scopeOverlay = document.getElementById("scope-overlay");
 const crosshairEl = document.getElementById("crosshair");
 const hudEl = document.getElementById("hud");
 const feedEl = document.getElementById("callout-feed");
+const worldPopsEl = document.getElementById("world-pops");
 const hitmarkerEl = document.getElementById("hitmarker");
 const titleOverlay = document.getElementById("title-overlay");
 const pauseOverlay = document.getElementById("pause-overlay");
@@ -39,10 +40,10 @@ const ui = {
   activeThreats: document.getElementById("hud-threats"),
   ammoPips: document.getElementById("hud-ammo-pips"),
   reloadLabel: document.getElementById("hud-reload"),
-  beamLabel: document.getElementById("hud-beam-label"),
-  apertureRing: document.getElementById("reticle-aperture"),
-  scopeApertureRing: document.getElementById("scope-aperture"),
   breachBanner: document.getElementById("breach-banner"),
+  dropBanner: document.getElementById("drop-banner"),
+  beatRing: document.getElementById("beat-ring"),
+  scopeBeatRing: document.getElementById("scope-beat-ring"),
   muteBtn: document.getElementById("btn-mute"),
   sensSlider: document.getElementById("input-sens"),
   sensValue: document.getElementById("sens-value"),
@@ -133,8 +134,48 @@ let postChroma = 0;
 let postRedPulse = 0;
 let hitmarkerTimer = 0;
 let hitmarkerIsFriendly = false;
+let hitmarkerIsCrit = false;
 let calloutId = 0;
 let breachFlashTimer = 0;
+let dropBannerTimer = 0;
+let hitstopTimer = 0;
+let recoilPitch = 0;
+let recoilRoll = 0;
+let recoilFov = 0;
+const _popProj = new THREE.Vector3();
+
+function isOnBeat(audioState) {
+  if (!audioState || audioState.loading) return false;
+  const p = ((audioState.beatPhase % 1) + 1) % 1;
+  return Math.min(p, 1 - p) <= STROBE_BEAM.onBeatWindow;
+}
+
+function spawnWorldPop(worldPos, mainText, subText = "", cls = "") {
+  if (!worldPos || !worldPopsEl) return;
+  _popProj.copy(worldPos);
+  _popProj.y += 0.65;
+  _popProj.project(camera);
+  if (_popProj.z < -1 || _popProj.z > 1) return;
+  const x = Math.max(80, Math.min(window.innerWidth - 80, (_popProj.x * 0.5 + 0.5) * window.innerWidth));
+  const y = Math.max(70, Math.min(window.innerHeight - 90, (-_popProj.y * 0.5 + 0.5) * window.innerHeight));
+
+  const el = document.createElement("div");
+  el.className = "world-pop " + cls;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  const mainEl = document.createElement("div");
+  mainEl.className = "pop-pts";
+  mainEl.textContent = mainText;
+  el.appendChild(mainEl);
+  if (subText) {
+    const subEl = document.createElement("div");
+    subEl.className = "pop-tag";
+    subEl.textContent = subText;
+    el.appendChild(subEl);
+  }
+  worldPopsEl.appendChild(el);
+  window.setTimeout(() => el.remove(), 960);
+}
 
 function resetHitStats() {
   hitStats = {
@@ -167,33 +208,87 @@ const entities = createClubEntities(scene, textures, {
       pushCallout("SPILLER SPOTTED", "amber");
     }
   },
-  onEnemyHit(type, beamMode, resolution) {
+  onEnemyHit(type, _beam, resolution, tags = {}) {
     const def = ENEMY_TYPES[type];
     combo += 1;
-    const mult = 1 + Math.min(2.0, (combo - 1) * 0.15);
-    const pts = Math.round(def.points * beamMode.precisionBonus * mult);
+    const comboMult = 1 + Math.min(2.0, (combo - 1) * 0.15);
+    const beatMult = tags.onBeat ? STROBE_BEAM.onBeatMult : 1.0;
+    const critMult = tags.crit ? STROBE_BEAM.critMult : 1.0;
+    const dropMult = tags.isDrop ? STROBE_BEAM.dropMult : 1.0;
+    let bonus = 0;
+    const labelParts = [];
+
+    if (tags.onBeat) {
+      labelParts.push("ON BEAT");
+      rifle.refundAmmo(1);
+      rifle.cutCooldown(0.08);
+    }
+    if (tags.crit) labelParts.push("PINNED");
+    if (tags.isDrop) labelParts.push("DROP 2×");
+    if (tags.flashDenied) {
+      bonus += 120;
+      labelParts.push("FLASH DENIED");
+      rifle.refundAmmo(1);
+    }
+    if (tags.deckSaved) {
+      bonus += 100;
+      labelParts.push("DECK SAVED");
+    }
+    if (tags.ringBroken && tags.ringSize >= 2) {
+      bonus += (tags.ringSize - 1) * 100;
+      labelParts.push(`RING ×${tags.ringSize}`);
+      vibe = Math.min(100, vibe + Math.min(6, (tags.ringSize - 1) * 2.0));
+      audio.playRingBreak(tags.ringSize);
+    }
+
+    const pts = Math.round(def.points * comboMult * beatMult * critMult * dropMult) + bonus;
     trackScore += pts;
     hitStats[type] = (hitStats[type] || 0) + 1;
-    vibe = Math.min(100, vibe + 4.5);
-    hitmarkerTimer = 0.16;
+    vibe = Math.min(100, vibe + 5.0);
+    hitmarkerTimer = tags.crit || tags.onBeat ? 0.2 : 0.16;
     hitmarkerIsFriendly = false;
-    audio.playHitConfirm(combo);
-    pushCallout(`${def.label} // ${resolution} +${pts}`, "good");
+    hitmarkerIsCrit = Boolean(tags.crit || tags.onBeat || tags.flashDenied || tags.ringBroken);
+    hitstopTimer = tags.ringBroken || tags.flashDenied || tags.deckSaved ? 0.042 : 0.028;
+
+    audio.playHitConfirm(combo, tags);
+    const popCls = tags.ringBroken ? "orange" : tags.onBeat || tags.crit || tags.flashDenied || tags.deckSaved ? "gold" : "";
+    spawnWorldPop(tags.worldPos, `+${pts}`, labelParts.join(" · "), popCls);
+    const suffix = labelParts.length ? ` [${labelParts[0]}]` : "";
+    pushCallout(`${def.label} // ${resolution}${suffix} +${pts}`, tags.ringBroken ? "amber" : "good");
   },
-  onFriendlyFire(beamMode) {
+  onFriendlyFire(beam, ctx = {}) {
     combo = 0;
     friendlyHits += 1;
     const pen = 120;
     trackScore = Math.max(0, trackScore - pen);
-    vibe = Math.max(0, vibe - beamMode.friendlyDamage);
+    vibe = Math.max(0, vibe - beam.friendlyDamage);
     postRedPulse = 0.85;
+    recoilRoll += (Math.random() < 0.5 ? -1 : 1) * 0.022;
     hitmarkerTimer = 0.22;
     hitmarkerIsFriendly = true;
+    hitmarkerIsCrit = false;
     audio.playFriendlyFire();
+    spawnWorldPop(ctx.worldPos, `-${pen}`, "FRIENDLY", "bad");
     pushCallout(`FRIENDLY BLINDED -${pen}`, "bad");
   },
   onCameraFlash() {
     audio.playShutter();
+  },
+  onPhoneCharge() {
+    audio.playPhoneCharge();
+  },
+  onBouncerDispatch() {
+    audio.playBouncerWhistle();
+  },
+  onDropStart() {
+    dropBannerTimer = 2.6;
+    recoilFov += 2.8;
+    audio.playDropSting();
+    pushCallout("DROP LIVE // 2× SCORE", "amber");
+  },
+  onYapRecruit(size, pos) {
+    spawnWorldPop(pos, `YAP ×${size}`, "SPREADING!", "orange");
+    pushCallout(`YAP CIRCLE GREW (×${size})`, "warn");
   },
   onDeckBreach() {
     audio.playDeckAlert();
@@ -250,15 +345,20 @@ function startLevel(idx) {
   postChroma = 0;
   postRedPulse = 0;
   breachFlashTimer = 0;
+  dropBannerTimer = 0;
+  hitstopTimer = 0;
+  recoilPitch = 0;
+  recoilRoll = 0;
+  recoilFov = 0;
   input.yaw = BASE_YAW;
   input.pitch = BASE_PITCH;
   input.railX = 0;
   input.adsHeld = false;
   input.adsToggle = false;
   feedEl.replaceChildren();
+  worldPopsEl.replaceChildren();
 
   rifle.reset();
-  rifle.setMode(1);
   entities.populateCrowd(level.crowdCount);
   audio.startTrack(level);
   mode = "playing";
@@ -347,7 +447,8 @@ function failTrack() {
 function fireWeapon() {
   if (mode !== "playing") return;
   const level = LEVELS[levelIndex];
-  const res = rifle.tryFire(camera, entities.getDancers(), level.fogDensity);
+  const onBeat = isOnBeat(audio.state);
+  const res = rifle.tryFire(camera, entities.getDancers(), level.fogDensity, onBeat);
   if (!res.fired) {
     if (res.reason === "empty") {
       audio.playDryClick();
@@ -357,33 +458,29 @@ function fireWeapon() {
   }
 
   shotsFired += 1;
-  audio.playStrobeShot(res.mode);
-  postFlash = Math.min(0.68, 0.24 + res.mode.intensity * 0.16);
-  postChroma = Math.min(1.0, 0.35 + res.mode.intensity * 0.25);
+  audio.playStrobeShot(res.beam, onBeat);
+  recoilPitch += onBeat ? 0.017 : 0.012;
+  recoilRoll += (Math.random() - 0.5) * 0.012;
+  recoilFov += onBeat ? 1.8 : 1.1;
+  postFlash = Math.min(0.72, (onBeat ? 0.34 : 0.22) + res.beam.intensity * 0.14);
+  postChroma = Math.min(1.0, (onBeat ? 0.48 : 0.30) + res.beam.intensity * 0.22);
 
   if (res.hits.length === 0) {
-    // Miss — brief floor light blast only
     if (res.autoReload && rifle.startReload()) audio.playReload();
     return;
   }
 
-  // Narrow beam strikes strictly closest target; STD/FLOOD can sweep multiple inside cone
-  const targets = res.mode.id === "narrow" ? [res.hits[0]] : res.hits;
-  let struckEnemy = false;
-  for (const h of targets) {
-    const out = entities.handleStrobeHit(h.dancer, res.mode, audio.state.elapsedSec);
-    if (out.kind === "enemy") struckEnemy = true;
-  }
-  if (!struckEnemy) {
+  const primary = res.hits[0];
+  const out = entities.handleStrobeHit(primary.dancer, res.beam, audio.state.elapsedSec, {
+    onBeat,
+    isCrit: primary.isCrit,
+    isDrop: audio.state.isDrop,
+    hitPos: primary.hitPos,
+  });
+  if (out.kind !== "enemy") {
     postRedPulse = Math.max(postRedPulse, 0.72);
   }
   if (res.autoReload && rifle.startReload()) audio.playReload();
-}
-
-function switchAperture(idx) {
-  const m = rifle.setMode(idx);
-  audio.playApertureSwitch(idx);
-  pushCallout(`APERTURE // ${m.label}`, "bone");
 }
 
 // Resize handling
@@ -461,14 +558,6 @@ window.addEventListener("mousemove", (e) => {
   input.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, input.pitch));
 });
 
-window.addEventListener("wheel", (e) => {
-  if (mode !== "playing") return;
-  const dir = e.deltaY > 0 ? 1 : -1;
-  const cur = rifle.getState().modeIdx;
-  const next = Math.max(0, Math.min(BEAM_MODES.length - 1, cur + dir));
-  if (next !== cur) switchAperture(next);
-}, { passive: true });
-
 window.addEventListener("keydown", (e) => {
   const code = e.code;
   input.keys.add(code);
@@ -489,12 +578,6 @@ window.addEventListener("keydown", (e) => {
     } else if (code === "KeyF" || code === "Space") {
       e.preventDefault();
       input.adsToggle = !input.adsToggle;
-    } else if (code === "Digit1") {
-      switchAperture(0);
-    } else if (code === "Digit2") {
-      switchAperture(1);
-    } else if (code === "Digit3") {
-      switchAperture(2);
     }
   } else if (mode === "paused" && (code === "KeyP" || code === "Escape")) {
     resumeGame();
@@ -588,7 +671,6 @@ function updateHUD(level, audioState, entState) {
   ui.vibeFill.classList.toggle("danger", vibe < 35);
   ui.fogVal.textContent = `${Math.round(Math.min(100, scene.fog.density * 1000))}%`;
   ui.activeThreats.textContent = String(entState.activeEnemies);
-  ui.beamLabel.textContent = `${rState.mode.label} [${rState.mode.key}]`;
 
   ui.reloadLabel.hidden = !rState.reloading;
   ammoPipEls.forEach((el, i) => {
@@ -596,19 +678,21 @@ function updateHUD(level, audioState, entState) {
     el.classList.toggle("reloading", rState.reloading);
   });
 
-  // Scale reticle ring to reflect beam thickness
-  const pxSize = rState.modeIdx === 0 ? 18 : rState.modeIdx === 1 ? 36 : 64;
-  ui.apertureRing.style.width = `${pxSize}px`;
-  ui.apertureRing.style.height = `${pxSize}px`;
-  const scopePx = rState.modeIdx === 0 ? 34 : rState.modeIdx === 1 ? 76 : 140;
-  ui.scopeApertureRing.style.width = `${scopePx}px`;
-  ui.scopeApertureRing.style.height = `${scopePx}px`;
-
   ui.breachBanner.hidden = breachFlashTimer <= 0 && entState.rusherAlert < 0.35;
+  ui.dropBanner.hidden = !audioState.isDrop && dropBannerTimer <= 0;
+
+  // Beat-locked pulsing ring around crosshair & ADS scope
+  const locked = isOnBeat(audioState);
+  const pulseScale = 0.88 + audioState.kickEnv * 0.34;
+  ui.beatRing.style.transform = `translate(-50%, -50%) scale(${pulseScale.toFixed(3)})`;
+  ui.beatRing.classList.toggle("locked", locked);
+  ui.scopeBeatRing.style.transform = `translate(-50%, -50%) scale(${(0.9 + audioState.kickEnv * 0.28).toFixed(3)})`;
+  ui.scopeBeatRing.classList.toggle("locked", locked);
 
   // Hitmarker flash
   hitmarkerEl.hidden = hitmarkerTimer <= 0;
   hitmarkerEl.classList.toggle("friendly", hitmarkerIsFriendly);
+  hitmarkerEl.classList.toggle("crit", !hitmarkerIsFriendly && hitmarkerIsCrit);
 }
 
 function tick(now) {
@@ -648,10 +732,16 @@ function tick(now) {
     );
   }
 
+  // Decay damped camera recoil impulse
+  const recDecay = Math.exp(-15 * dt);
+  recoilPitch *= recDecay;
+  recoilRoll *= recDecay;
+  recoilFov *= Math.exp(-12 * dt);
+
   // Scope ADS zoom interpolation
   const wantZoom = isPlaying && (input.adsHeld || input.adsToggle);
   input.zoomAlpha += ((wantZoom ? 1 : 0) - input.zoomAlpha) * Math.min(1, dt * 13);
-  camera.fov = THREE.MathUtils.lerp(64, 30, input.zoomAlpha);
+  camera.fov = THREE.MathUtils.lerp(64, 30, input.zoomAlpha) - recoilFov;
   camera.updateProjectionMatrix();
 
   // Gentle breathing sway when zoomed (stabilized with Shift)
@@ -669,13 +759,22 @@ function tick(now) {
     );
     camera.rotation.y = BASE_YAW + Math.sin(clockSec * 0.16) * 0.22;
     camera.rotation.x = BASE_PITCH + 0.04;
+    camera.rotation.z = 0;
   } else {
     camera.position.set(input.railX, CLUB_BOUNDS.eyeY, CLUB_BOUNDS.eyeZ);
     camera.rotation.y = input.yaw + swayYaw;
-    camera.rotation.x = input.pitch + swayPitch;
+    camera.rotation.x = input.pitch + swayPitch + recoilPitch;
+    camera.rotation.z = recoilRoll;
   }
 
-  const entState = entities.update(isPlaying ? dt : mode === "title" ? dt : 0, audio.state, activeLevel, isPlaying, camera);
+  // Micro hitstop slows simulation briefly while audio clock stays 100% locked!
+  let simDt = dt;
+  if (hitstopTimer > 0) {
+    hitstopTimer = Math.max(0, hitstopTimer - dt);
+    simDt = dt * 0.14;
+  }
+
+  const entState = entities.update(isPlaying ? simDt : mode === "title" ? dt : 0, audio.state, activeLevel, isPlaying, camera);
   dj.update(audio.state, clockSec, entState.rusherAlert);
   club.update(audio.state, activeLevel, clockSec, entState.rusherAlert, camera);
   rifle.update(dt, input.zoomAlpha, input.holdBreath, clockSec);
@@ -685,6 +784,7 @@ function tick(now) {
       vibe = Math.max(0, vibe - entState.vibeDrain);
     }
     if (breachFlashTimer > 0) breachFlashTimer = Math.max(0, breachFlashTimer - dt);
+    if (dropBannerTimer > 0) dropBannerTimer = Math.max(0, dropBannerTimer - dt);
     if (hitmarkerTimer > 0) hitmarkerTimer = Math.max(0, hitmarkerTimer - dt);
 
     updateHUD(activeLevel, audio.state, entState);

@@ -20,7 +20,7 @@
     <div class="scope-ring">
       <div class="scope-cross-h"></div>
       <div class="scope-cross-v"></div>
-      <div id="scope-aperture" class="scope-aperture"></div>
+      <div id="scope-beat-ring" class="scope-beat-ring"></div>
       <img class="scope-skull" src="./assets/util_skull_bone.png" alt="">
       <div class="scope-meta scope-meta-l">STROBE // 980LM</div>
       <div class="scope-meta scope-meta-r">HOLD SHIFT: STEADY</div>
@@ -29,7 +29,7 @@
 
   <!-- Hip-fire Crosshair -->
   <div id="crosshair" class="crosshair" hidden aria-hidden="true">
-    <div id="reticle-aperture" class="reticle-aperture"></div>
+    <div id="beat-ring" class="beat-ring"></div>
     <span class="ret-dot"></span>
     <span class="ret-tick ret-n"></span>
     <span class="ret-tick ret-s"></span>
@@ -37,6 +37,9 @@
     <span class="ret-tick ret-w"></span>
     <div id="hitmarker" class="hitmarker" hidden></div>
   </div>
+
+  <!-- Floating 3D-Projected Score & Status Pops -->
+  <div id="world-pops" class="world-pops" aria-hidden="true"></div>
 
   <!-- Active Gameplay HUD -->
   <div id="hud" class="hud" hidden>
@@ -52,6 +55,7 @@
       </div>
 
       <div class="hud-center-warn" id="breach-banner" hidden>!! DECK BREACH !!</div>
+      <div class="hud-drop-banner" id="drop-banner" hidden>DROP // 2× SCORE</div>
 
       <div class="hud-block hud-score">
         <div class="hud-kicker">SCORE · <span id="hud-combo">x1.00</span></div>
@@ -72,12 +76,12 @@
       </div>
 
       <div class="hud-block hud-weapon">
-        <div class="hud-kicker">APERTURE: <span id="hud-beam-label">STD [2]</span></div>
+        <div class="hud-kicker">STROBE CELL</div>
         <div class="hud-ammo-row">
           <div id="hud-ammo-pips" class="hud-ammo-pips"></div>
           <span id="hud-reload" class="hud-reload" hidden>VENTING...</span>
         </div>
-        <div class="hud-hints">LMB FIRE · RMB SCOPE · 1/2/3/SCROLL BEAM · A/D SHIFT · R VENT · P PAUSE</div>
+        <div class="hud-hints">LMB FIRE · RMB SCOPE · A/D SHIFT · R VENT · P PAUSE</div>
       </div>
     </footer>
   </div>
@@ -97,9 +101,9 @@
         <div><strong>LMB</strong> Strobe Fire</div>
         <div><strong>RMB / F</strong> Scope Zoom</div>
         <div><strong>SHIFT</strong> Hold Breath</div>
-        <div><strong>1 / 2 / 3 / WHEEL</strong> Beam Width</div>
         <div><strong>A / D</strong> Shift Scaffold</div>
         <div><strong>R</strong> Vent Cell · <strong>M</strong> Mute</div>
+        <div><strong>P / ESC</strong> Pause</div>
       </div>
 
       <div class="cta-row">
