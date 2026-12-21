@@ -1,0 +1,601 @@
+/**
+ * Real MP3 audio engine + piecewise beatmap clock + live Web Audio FFT analyzer.
+ *
+ * Loads 160 kbps CBR master encodes from ./audio/<id>.mp3 via AudioBufferSourceNode
+ * (decoded & cached in memory) so visual choreography, lights, and tempo shifts
+ * (e.g. Trench 85 -> 110 BPM, Carcinophrenic 160/80 half-time) lock sample-accurately
+ * to the actual music waveform with zero drift.
+ *
+ * Preserves the exact state contract consumed by club.js, avatars.js, dances.js,
+ * entities.js, and main.js:
+ *   { beat, beatPhase, bar, barPhase, isDrop, energy, kickEnv, hatEnv,
+ *     elapsedSec, durationSec, bpm, progress, audioMode }
+ */
+
+export class ClubAudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.musicBus = null;
+    this.sfxBus = null;
+    this.musicFilter = null;
+    this.analyser = null;
+    this.fftData = null;
+    this.noiseBuffer = null;
+
+    this.beatmaps = null;
+    this.beatmapsPromise = null;
+    this.bufferCache = new Map();
+    this.currentSource = null;
+    this.activeTrackToken = 0;
+
+    this.muted = false;
+    this.volume = 0.80;
+    this.active = false;
+    this.paused = false;
+    this.loading = false;
+    this.audioMode = "READY"; // READY | LOADING | MASTER | FALLBACK
+    this.level = null;
+    this.beatmap = null;
+
+    this.elapsedSec = 0;
+    this.trackStartCtxTime = 0;
+    this.clockAnchored = false;
+    this.muffledUntil = 0;
+    this.duckUntil = 0;
+
+    this.kickEnv = 0;
+    this.hatEnv = 0;
+    this.smoothSub = 0;
+    this.smoothHigh = 0;
+    this.prevSub = 0;
+    this.energy = 0.45;
+    this.isDrop = false;
+
+    this.state = {
+      beat: 0,
+      beatPhase: 0,
+      bar: 0,
+      barPhase: 0,
+      isDrop: false,
+      energy: 0.45,
+      kickEnv: 0,
+      hatEnv: 0,
+      elapsedSec: 0,
+      durationSec: 240,
+      bpm: 120,
+      progress: 0,
+      loading: false,
+      audioMode: "READY",
+    };
+
+    this._loadBeatmaps();
+  }
+
+  _loadBeatmaps() {
+    if (!this.beatmapsPromise) {
+      this.beatmapsPromise = fetch("./data/beatmaps.json")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          this.beatmaps = data;
+          return data;
+        })
+        .catch(() => null);
+    }
+    return this.beatmapsPromise;
+  }
+
+  ensureContext() {
+    if (this.ctx) {
+      if (this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : this.volume;
+
+    // Gentle club limiter to protect peaks when SFX stack over mastered tracks
+    const comp = this.ctx.createDynamicsCompressor();
+    comp.threshold.value = -6;
+    comp.knee.value = 10;
+    comp.ratio.value = 4;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.14;
+    this.master.connect(comp);
+    comp.connect(this.ctx.destination);
+
+    // Music bus with low-pass filter (muffles briefly on deck breach)
+    this.musicFilter = this.ctx.createBiquadFilter();
+    this.musicFilter.type = "lowpass";
+    this.musicFilter.frequency.value = 20000;
+    this.musicFilter.Q.value = 1.0;
+
+    this.analyser = this.ctx.createAnalyser();
+    this.analyser.fftSize = 512;
+    this.analyser.smoothingTimeConstant = 0.52;
+    this.fftData = new Uint8Array(this.analyser.frequencyBinCount);
+
+    this.musicBus = this.ctx.createGain();
+    this.musicBus.gain.value = 0.90;
+    this.musicBus.connect(this.musicFilter);
+    this.musicFilter.connect(this.analyser);
+    this.analyser.connect(this.master);
+
+    this.sfxBus = this.ctx.createGain();
+    this.sfxBus.gain.value = 0.85;
+    this.sfxBus.connect(this.master);
+
+    // Shared noise buffer for strobe crack, shutter, etc.
+    const sr = this.ctx.sampleRate;
+    const len = sr * 1.5;
+    this.noiseBuffer = this.ctx.createBuffer(1, len, sr);
+    const data = this.noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  setMuted(muted) {
+    this.muted = Boolean(muted);
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  toggleMute() {
+    this.setMuted(!this.muted);
+    return this.muted;
+  }
+
+  _stopSource() {
+    if (this.currentSource) {
+      try {
+        this.currentSource.onended = null;
+        this.currentSource.stop();
+        this.currentSource.disconnect();
+      } catch (_) {}
+      this.currentSource = null;
+    }
+  }
+
+  async _decodeTrack(level) {
+    if (this.bufferCache.has(level.id)) {
+      return this.bufferCache.get(level.id);
+    }
+    const url = level.audioUrl || `./audio/${level.id}.mp3`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const arr = await res.arrayBuffer();
+    const decoded = await this.ctx.decodeAudioData(arr);
+    this.bufferCache.set(level.id, decoded);
+    return decoded;
+  }
+
+  _playBufferAt(buffer, offsetSec) {
+    this._stopSource();
+    if (!this.ctx || !buffer) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(this.musicBus);
+    const safeOffset = Math.max(0, Math.min(buffer.duration - 0.05, offsetSec));
+    const startAt = this.ctx.currentTime + 0.04;
+    src.start(startAt, safeOffset);
+    this.currentSource = src;
+    this.trackStartCtxTime = startAt - safeOffset;
+    this.clockAnchored = true;
+  }
+
+  startTrack(level) {
+    this.ensureContext();
+    this._stopSource();
+    const token = ++this.activeTrackToken;
+
+    this.level = level;
+    this.beatmap = this.beatmaps ? this.beatmaps[level.id] || null : null;
+    this.active = true;
+    this.paused = false;
+    this.loading = true;
+    this.audioMode = "LOADING";
+    this.elapsedSec = 0;
+    this.clockAnchored = false;
+    this.kickEnv = 0;
+    this.hatEnv = 0;
+    this.smoothSub = 0;
+    this.smoothHigh = 0;
+    this.prevSub = 0;
+    this.energy = 0.5;
+    this.isDrop = false;
+
+    const finishLoad = async () => {
+      try {
+        await this._loadBeatmaps();
+        if (token !== this.activeTrackToken) return;
+        this.beatmap = this.beatmaps ? this.beatmaps[level.id] || null : null;
+        if (!this.ctx) {
+          this.loading = false;
+          this.audioMode = "CLOCK ONLY";
+          return;
+        }
+        const buf = await this._decodeTrack(level);
+        if (token !== this.activeTrackToken || !this.active) return;
+        this.loading = false;
+        this.audioMode = "MASTER 160K";
+        if (!this.paused) {
+          this._playBufferAt(buf, 0);
+        }
+      } catch (_) {
+        if (token !== this.activeTrackToken) return;
+        this.loading = false;
+        this.audioMode = "CLOCK ONLY";
+        this.clockAnchored = false;
+      }
+    };
+    finishLoad();
+  }
+
+  stopTrack() {
+    this.activeTrackToken += 1;
+    this._stopSource();
+    this.active = false;
+    this.paused = false;
+    this.loading = false;
+    this.clockAnchored = false;
+  }
+
+  setPaused(paused) {
+    if (this.paused === paused) return;
+    this.paused = paused;
+    if (!this.active) return;
+    if (paused) {
+      if (this.clockAnchored && this.ctx) {
+        this.elapsedSec = Math.max(0, this.ctx.currentTime - this.trackStartCtxTime);
+      }
+      this._stopSource();
+      this.clockAnchored = false;
+    } else if (!this.loading && this.level && this.bufferCache.has(this.level.id)) {
+      this._playBufferAt(this.bufferCache.get(this.level.id), this.elapsedSec);
+    }
+  }
+
+  /**
+   * Preload next track quietly during track summary so transitions feel instant.
+   */
+  preloadTrack(level) {
+    if (!level || !this.ctx || this.bufferCache.has(level.id)) return;
+    this._decodeTrack(level).catch(() => {});
+  }
+
+  /**
+   * Evaluate piecewise tempo map: handles single-BPM tracks, instant jumps
+   * (e.g. Trench 85 -> 110 BPM), and optional linear ramps (endBpm).
+   */
+  _evalBeatmap(tSec, level) {
+    const bm = this.beatmap;
+    if (!bm || !bm.segments || bm.segments.length === 0) {
+      const bpm = level ? level.bpm : 120;
+      const beatFloat = Math.max(0, tSec * (bpm / 60));
+      return { beatFloat, bpm, danceScale: 1.0, durationSec: level ? level.durationSec : 240, drops: [] };
+    }
+    const segs = bm.segments;
+    let seg = segs[0];
+    let nextSeg = segs[1] || null;
+    for (let i = 0; i < segs.length; i++) {
+      if (tSec >= segs[i].startSec) {
+        seg = segs[i];
+        nextSeg = segs[i + 1] || null;
+      }
+    }
+    const dt = tSec - seg.startSec;
+    const dScale = seg.danceScale || 1.0;
+    let bpm = seg.bpm;
+    let beatFloat;
+    if (dt < 0) {
+      beatFloat = Math.max(0, seg.startBeat + dt * (seg.bpm / 60));
+    } else if (seg.endBpm && nextSeg && nextSeg.startSec > seg.startSec) {
+      const span = nextSeg.startSec - seg.startSec;
+      const u = Math.min(1, dt / span);
+      bpm = seg.bpm + (seg.endBpm - seg.bpm) * u;
+      beatFloat = seg.startBeat + ((seg.bpm + bpm) * 0.5 * dt) / 60;
+    } else {
+      beatFloat = seg.startBeat + (dt * seg.bpm) / 60;
+    }
+    return {
+      beatFloat: beatFloat * dScale,
+      bpm: Math.round(bpm),
+      durationSec: bm.durationSec || (level ? level.durationSec : 240),
+      drops: bm.drops || [],
+    };
+  }
+
+  _sampleFFT() {
+    if (!this.analyser || !this.fftData || !this.ctx || this.ctx.state !== "running" || !this.currentSource) {
+      return null;
+    }
+    this.analyser.getByteFrequencyData(this.fftData);
+    const binHz = this.ctx.sampleRate / this.analyser.fftSize; // ~86 Hz/bin at 44.1kHz
+    let subSum = 0, subCnt = 0;
+    let highSum = 0, highCnt = 0;
+    for (let i = 0; i < this.fftData.length; i++) {
+      const hz = i * binHz;
+      if (hz <= 175) { subSum += this.fftData[i]; subCnt++; }
+      else if (hz >= 4500 && hz <= 12500) { highSum += this.fftData[i]; highCnt++; }
+    }
+    const sub = subCnt ? subSum / (subCnt * 255) : 0;
+    const high = highCnt ? highSum / (highCnt * 255) : 0;
+    return { sub, high };
+  }
+
+  update(dt) {
+    const level = this.level;
+    if (this.active && !this.paused && !this.loading) {
+      if (this.clockAnchored && this.ctx && this.ctx.state === "running") {
+        this.elapsedSec = Math.max(0, this.ctx.currentTime - this.trackStartCtxTime);
+      } else {
+        this.elapsedSec += dt;
+      }
+
+      if (this.musicFilter && this.ctx) {
+        const now = this.ctx.currentTime;
+        this.musicFilter.frequency.setTargetAtTime(now < this.muffledUntil ? 420 : 20000, now, 0.08);
+        this.musicBus.gain.setTargetAtTime(now < this.duckUntil ? 0.35 : 0.90, now, 0.06);
+      }
+    }
+
+    const { beatFloat, bpm, durationSec, drops } = this._evalBeatmap(this.elapsedSec, level);
+    const progress = Math.min(1, this.elapsedSec / Math.max(1, durationSec));
+    const beat = Math.floor(beatFloat);
+    const beatPhase = beatFloat - beat;
+    const barFloat = beatFloat / 4;
+    const bar = Math.floor(barFloat);
+    const barPhase = barFloat - bar;
+
+    let isDrop = false;
+    for (const [s, e] of drops) {
+      if (this.elapsedSec >= s && this.elapsedSec <= e) {
+        isDrop = true;
+        break;
+      }
+    }
+    this.isDrop = isDrop;
+
+    // Grid envelope blended with live FFT sub-bass / hi-hat energy so lights follow real kicks & silence!
+    const gridKick = Math.pow(Math.max(0, 1 - beatPhase * 2.8), 2.1);
+    const gridHat = Math.pow(Math.max(0, 1 - Math.abs(beatPhase - 0.5) * 4.5), 2.0);
+    const fft = this.active && !this.paused && !this.loading ? this._sampleFFT() : null;
+    if (fft) {
+      const subTransient = Math.max(0, fft.sub - this.prevSub) * 4.5;
+      this.prevSub = fft.sub;
+      this.smoothSub += (fft.sub - this.smoothSub) * 0.25;
+      this.smoothHigh += (fft.high - this.smoothHigh) * 0.32;
+      const realKick = Math.min(1, Math.pow(Math.max(0, (fft.sub - 0.35) * 1.8), 1.4) + subTransient * 0.65);
+      const realHat = Math.min(1, Math.pow(Math.max(0, (fft.high - 0.14) * 2.4), 1.25));
+      this.kickEnv = Math.min(1, realKick * 0.72 + gridKick * 0.28 * Math.min(1, this.smoothSub * 2.2));
+      this.hatEnv = Math.min(1, realHat * 0.72 + gridHat * 0.28);
+      this.energy = Math.min(1, Math.max(0.18, this.smoothSub * 0.75 + this.smoothHigh * 0.45 + (isDrop ? 0.2 : 0)));
+    } else {
+      this.kickEnv = this.active && !this.paused && !this.loading ? gridKick : gridKick * 0.35;
+      this.hatEnv = this.active && !this.paused && !this.loading ? gridHat : 0.1;
+      const baseEnergy = isDrop ? 0.92 : progress < 0.12 ? 0.42 : 0.66;
+      this.energy = Math.min(1, baseEnergy + this.kickEnv * 0.25);
+    }
+
+    this.state.beat = beat;
+    this.state.beatPhase = beatPhase;
+    this.state.bar = bar;
+    this.state.barPhase = barPhase;
+    this.state.isDrop = isDrop;
+    this.state.energy = this.energy;
+    this.state.kickEnv = this.kickEnv;
+    this.state.hatEnv = this.hatEnv;
+    this.state.elapsedSec = this.elapsedSec;
+    this.state.durationSec = durationSec;
+    this.state.bpm = bpm;
+    this.state.progress = progress;
+    this.state.loading = this.loading;
+    this.state.audioMode = this.audioMode;
+    return this.state;
+  }
+
+  // --- Gameplay SFX ---
+
+  playStrobeShot(beamMode) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const pitch = beamMode?.chargePitch || 1.0;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(3200 * pitch, t);
+    bp.frequency.exponentialRampToValueAtTime(600, t + 0.16);
+    bp.Q.value = 1.2;
+    const g1 = this.ctx.createGain();
+    g1.gain.setValueAtTime(0.38, t);
+    g1.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    src.connect(bp);
+    bp.connect(g1);
+    g1.connect(this.sfxBus);
+    src.start(t);
+    src.stop(t + 0.19);
+
+    const osc = this.ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(240 * pitch, t);
+    osc.frequency.exponentialRampToValueAtTime(52, t + 0.14);
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.28, t);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    osc.connect(g2);
+    g2.connect(this.sfxBus);
+    osc.start(t);
+    osc.stop(t + 0.17);
+  }
+
+  playHitConfirm(combo = 1) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "square";
+    const base = 520 + Math.min(8, combo) * 48;
+    osc.frequency.setValueAtTime(base, t);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.45, t + 0.055);
+    g.gain.setValueAtTime(0.11, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    osc.connect(g);
+    g.connect(this.sfxBus);
+    osc.start(t);
+    osc.stop(t + 0.1);
+  }
+
+  playFriendlyFire() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(145, t);
+    osc.frequency.linearRampToValueAtTime(86, t + 0.24);
+    g.gain.setValueAtTime(0.24, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+    osc.connect(g);
+    g.connect(this.sfxBus);
+    osc.start(t);
+    osc.stop(t + 0.28);
+  }
+
+  playDryClick() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(920, t);
+    osc.frequency.exponentialRampToValueAtTime(280, t + 0.03);
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    osc.connect(g);
+    g.connect(this.sfxBus);
+    osc.start(t);
+    osc.stop(t + 0.05);
+  }
+
+  playReload() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    [240, 420, 690].forEach((f, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "sawtooth";
+      const s = t + i * 0.14;
+      osc.frequency.setValueAtTime(f, s);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.25, s + 0.08);
+      g.gain.setValueAtTime(0.08, s);
+      g.gain.exponentialRampToValueAtTime(0.001, s + 0.1);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(s);
+      osc.stop(s + 0.11);
+    });
+  }
+
+  playYapBurst() {
+    if (!this.ctx || this.muted || this.ctx.state !== "running") return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 2; i++) {
+      const s = t + i * 0.12 + Math.random() * 0.03;
+      const osc = this.ctx.createOscillator();
+      const bp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = "sawtooth";
+      const baseF = 165 + Math.random() * 145;
+      osc.frequency.setValueAtTime(baseF, s);
+      osc.frequency.linearRampToValueAtTime(baseF * (0.85 + Math.random() * 0.35), s + 0.09);
+      bp.type = "bandpass";
+      bp.Q.value = 4.2;
+      bp.frequency.setValueAtTime(620 + Math.random() * 480, s);
+      bp.frequency.exponentialRampToValueAtTime(420 + Math.random() * 680, s + 0.09);
+      g.gain.setValueAtTime(0.001, s);
+      g.gain.linearRampToValueAtTime(0.055, s + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, s + 0.105);
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(s);
+      osc.stop(s + 0.115);
+    }
+  }
+
+  playShutter() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 4200;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.16, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    src.connect(hp);
+    hp.connect(g);
+    g.connect(this.sfxBus);
+    src.start(t);
+    src.stop(t + 0.05);
+  }
+
+  playDeckAlert() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    this.muffledUntil = t + 0.9;
+    this.duckUntil = t + 0.9;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(420, t);
+    osc.frequency.exponentialRampToValueAtTime(95, t + 0.42);
+    g.gain.setValueAtTime(0.28, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.46);
+    osc.connect(g);
+    g.connect(this.sfxBus);
+    osc.start(t);
+    osc.stop(t + 0.48);
+  }
+
+  playApertureSwitch(idx) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(520 - idx * 95, t);
+    g.gain.setValueAtTime(0.09, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+    osc.connect(g);
+    g.connect(this.sfxBus);
+    osc.start(t);
+    osc.stop(t + 0.06);
+  }
+
+  playTrackClear() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    [220, 277.18, 329.63, 440].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "triangle";
+      const s = t + i * 0.09;
+      osc.frequency.setValueAtTime(freq, s);
+      g.gain.setValueAtTime(0.14, s);
+      g.gain.exponentialRampToValueAtTime(0.001, s + 0.45);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(s);
+      osc.stop(s + 0.48);
+    });
+  }
+}

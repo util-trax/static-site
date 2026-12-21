@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ÜTIL :: CLUB DEFENSE</title>
+  <meta name="description" content="Defend the decks. Hold the floor.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" href="../favicon.png" type="image/png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ADS Scope Overlay -->
+  <div id="scope-overlay" class="scope-overlay" aria-hidden="true">
+    <div class="scope-ring">
+      <div class="scope-cross-h"></div>
+      <div class="scope-cross-v"></div>
+      <div id="scope-aperture" class="scope-aperture"></div>
+      <img class="scope-skull" src="./assets/util_skull_bone.png" alt="">
+      <div class="scope-meta scope-meta-l">STROBE // 980LM</div>
+      <div class="scope-meta scope-meta-r">HOLD SHIFT: STEADY</div>
+    </div>
+  </div>
+
+  <!-- Hip-fire Crosshair -->
+  <div id="crosshair" class="crosshair" hidden aria-hidden="true">
+    <div id="reticle-aperture" class="reticle-aperture"></div>
+    <span class="ret-dot"></span>
+    <span class="ret-tick ret-n"></span>
+    <span class="ret-tick ret-s"></span>
+    <span class="ret-tick ret-e"></span>
+    <span class="ret-tick ret-w"></span>
+    <div id="hitmarker" class="hitmarker" hidden></div>
+  </div>
+
+  <!-- Active Gameplay HUD -->
+  <div id="hud" class="hud" hidden>
+    <header class="hud-top">
+      <div class="hud-block hud-track">
+        <div class="hud-kicker"><span id="hud-track-code">TRK 01</span> · <span id="hud-bpm">128 BPM</span></div>
+        <div class="hud-track-title" id="hud-track-title">WIREHEAD</div>
+        <div class="hud-progress"><div id="hud-progress-fill" class="hud-progress-fill"></div></div>
+        <div class="hud-time-row">
+          <span id="hud-time">4:40</span>
+          <span id="hud-audio-tag" class="hud-synth-tag">LOADING...</span>
+        </div>
+      </div>
+
+      <div class="hud-center-warn" id="breach-banner" hidden>!! DECK BREACH !!</div>
+
+      <div class="hud-block hud-score">
+        <div class="hud-kicker">SCORE · <span id="hud-combo">x1.00</span></div>
+        <div class="hud-big" id="hud-score">0</div>
+        <div class="hud-subrow">
+          <span>FOG <strong id="hud-fog-val">32%</strong></span>
+          <span>ACTIVE <strong id="hud-threats">0</strong></span>
+        </div>
+      </div>
+    </header>
+
+    <div id="callout-feed" class="callout-feed" aria-live="polite"></div>
+
+    <footer class="hud-bottom">
+      <div class="hud-block hud-vibe">
+        <div class="hud-kicker">FLOOR INTEGRITY <span id="hud-vibe-val">100%</span></div>
+        <div class="hud-vibe-bar"><div id="hud-vibe-fill" class="hud-vibe-fill"></div></div>
+      </div>
+
+      <div class="hud-block hud-weapon">
+        <div class="hud-kicker">APERTURE: <span id="hud-beam-label">STD [2]</span></div>
+        <div class="hud-ammo-row">
+          <div id="hud-ammo-pips" class="hud-ammo-pips"></div>
+          <span id="hud-reload" class="hud-reload" hidden>VENTING...</span>
+        </div>
+        <div class="hud-hints">LMB FIRE · RMB SCOPE · 1/2/3/SCROLL BEAM · A/D SHIFT · R VENT · P PAUSE</div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Title Overlay (Live Club Behind) -->
+  <section id="title-overlay" class="overlay">
+    <div class="panel title-panel">
+      <img class="brand-skull" src="./assets/util_skull_bone.png" alt="ÜTIL">
+      <div class="eyebrow">SCAFFOLD RIG 01</div>
+      <h1 class="title">CLUB DEFENSE</h1>
+      <p class="lead">
+        Prone above the decks. Protect the set. Blind yappers, camera-bugs, spillers,
+        main characters, and booth rushers before the floor clears out.
+      </p>
+
+      <div class="controls-grid">
+        <div><strong>LMB</strong> Strobe Fire</div>
+        <div><strong>RMB / F</strong> Scope Zoom</div>
+        <div><strong>SHIFT</strong> Hold Breath</div>
+        <div><strong>1 / 2 / 3 / WHEEL</strong> Beam Width</div>
+        <div><strong>A / D</strong> Shift Scaffold</div>
+        <div><strong>R</strong> Vent Cell · <strong>M</strong> Mute</div>
+      </div>
+
+      <div class="cta-row">
+        <button id="btn-start" class="btn btn-primary" type="button">PLAY SET</button>
+        <button id="btn-mute" class="btn btn-ghost" type="button">AUDIO: ON</button>
+      </div>
+
+      <div class="picker-label">JUMP TO TRACK</div>
+      <div id="level-picker" class="level-picker"></div>
+
+      <div class="placeholder-note">
+        TRK 01–05: Showcase set (Geiger, Cargo, Cult, Trench, ICBM) · TRK 06–10: Full released catalog.
+        160 kbps CBR master audio with live BPM &amp; drop maps.
+      </div>
+      <a class="back-link" href="../">← ÜTIL.COM</a>
+    </div>
+  </section>
+
+  <!-- Pause Overlay -->
+  <section id="pause-overlay" class="overlay" hidden>
+    <div class="panel compact-panel">
+      <div class="eyebrow">SET PAUSED</div>
+      <h2>HOLD POSITION</h2>
+      <div class="setting-row">
+        <label for="input-sens">MOUSE SENSITIVITY (<span id="sens-value">4.5</span>)</label>
+        <input id="input-sens" type="range" min="1" max="10" step="0.5" value="4.5">
+      </div>
+      <div class="setting-row inline">
+        <label for="input-invert-y">INVERT Y-AXIS</label>
+        <input id="input-invert-y" type="checkbox">
+      </div>
+      <div class="cta-row stack">
+        <button id="btn-resume" class="btn btn-primary" type="button">RESUME</button>
+        <button id="btn-restart-pause" class="btn" type="button">RESTART TRACK</button>
+        <button id="btn-quit-title" class="btn btn-ghost" type="button">EXIT TO TITLE</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Per-Track Summary Overlay -->
+  <section id="summary-overlay" class="overlay" hidden>
+    <div class="panel compact-panel">
+      <div class="eyebrow" id="sum-code">TRK 01 COMPLETE</div>
+      <div class="sum-head">
+        <div>
+          <h2 id="sum-title">WIREHEAD</h2>
+          <div class="sum-sub">VIBE <strong id="sum-vibe">92%</strong> · FF <strong id="sum-friendly">0</strong></div>
+        </div>
+        <div class="grade-box" id="sum-grade">A</div>
+      </div>
+      <div id="sum-stats" class="stat-list"></div>
+      <div class="sum-totals">
+        <div><span>TRACK SCORE</span><strong id="sum-score">0</strong></div>
+        <div><span>SET TOTAL</span><strong id="sum-total">0</strong></div>
+      </div>
+      <div class="cta-row stack">
+        <button id="btn-next-track" class="btn btn-primary" type="button">NEXT TRACK</button>
+        <button id="btn-retry-sum" class="btn btn-ghost" type="button">REPLAY TRACK</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Game Over Overlay -->
+  <section id="gameover-overlay" class="overlay" hidden>
+    <div class="panel compact-panel danger-panel">
+      <div class="eyebrow" id="go-track">TRK 01 // WIREHEAD</div>
+      <h2>SET KILLED</h2>
+      <p id="go-reason" class="lead">FLOOR LOST. CROWD WALKED.</p>
+      <div class="sum-totals single">
+        <div><span>SCORE</span><strong id="go-score">0</strong></div>
+      </div>
+      <div class="cta-row stack">
+        <button id="btn-retry-go" class="btn btn-primary" type="button">RETRY TRACK</button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+
+</html>

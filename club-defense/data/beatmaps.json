@@ -1,0 +1,306 @@
+{
+  "geiger": {
+    "id": "geiger",
+    "title": "Geiger",
+    "audioUrl": "./audio/geiger.mp3",
+    "durationSec": 280.0,
+    "bpmLabel": "120",
+    "segments": [
+      {
+        "startSec": 0.0073,
+        "startBeat": 0,
+        "bpm": 120,
+        "danceScale": 1.0
+      }
+    ],
+    "drops": [
+      [
+        70.5,
+        89.0
+      ],
+      [
+        158.5,
+        191.5
+      ],
+      [
+        226.5,
+        241.0
+      ]
+    ]
+  },
+  "cargo": {
+    "id": "cargo",
+    "title": "Cargo",
+    "audioUrl": "./audio/cargo.mp3",
+    "durationSec": 305.45,
+    "bpmLabel": "110",
+    "segments": [
+      {
+        "startSec": 0.0044,
+        "startBeat": 0,
+        "bpm": 110,
+        "danceScale": 1.0
+      }
+    ],
+    "drops": [
+      [
+        81.0,
+        91.5
+      ],
+      [
+        218.0,
+        244.5
+      ],
+      [
+        269.0,
+        282.0
+      ]
+    ]
+  },
+  "cult": {
+    "id": "cult",
+    "title": "Cult",
+    "audioUrl": "./audio/cult.mp3",
+    "durationSec": 238.15,
+    "bpmLabel": "130",
+    "segments": [
+      {
+        "startSec": 0.0044,
+        "startBeat": 0,
+        "bpm": 130,
+        "danceScale": 1.0
+      }
+    ],
+    "drops": [
+      [
+        27.0,
+        67.5
+      ],
+      [
+        73.5,
+        90.5
+      ],
+      [
+        106.0,
+        125.5
+      ],
+      [
+        182.5,
+        204.5
+      ]
+    ]
+  },
+  "trench": {
+    "id": "trench",
+    "title": "Trench",
+    "audioUrl": "./audio/trench.mp3",
+    "durationSec": 219.65,
+    "bpmLabel": "85\u2192110",
+    "segments": [
+      {
+        "startSec": 0.0029,
+        "startBeat": 0,
+        "bpm": 85,
+        "danceScale": 1.0
+      },
+      {
+        "startSec": 129.1193,
+        "startBeat": 183,
+        "bpm": 110,
+        "danceScale": 1.0
+      }
+    ],
+    "drops": [
+      [
+        3.5,
+        22.5
+      ],
+      [
+        85.5,
+        116.5
+      ],
+      [
+        140.5,
+        169.5
+      ]
+    ]
+  },
+  "icbm": {
+    "id": "icbm",
+    "title": "ICBM",
+    "audioUrl": "./audio/icbm.mp3",
+    "durationSec": 255.6,
+    "bpmLabel": "100",
+    "segments": [
+      {
+        "startSec": 0.0044,
+        "startBeat": 0,
+        "bpm": 100,
+        "danceScale": 1.0
+      }
+    ],
+    "drops": [
+      [
+        30.5,
+        49.0
+      ],
+      [
+        67.0,
+        78.0
+      ],
+      [
+        137.5,
+        149.5
+      ],
+      [
+        168.5,
+        187.0
+      ],
+      [
+        200.0,
+        219.5
+      ]
+    ]
+  },
+  "wirehead": {
+    "id": "wirehead",
+    "title": "Wirehead",
+    "audioUrl": "./audio/wirehead.mp3",
+    "durationSec": 219.79,
+    "bpmLabel": "136",
+    "segments": [
+      {
+        "startSec": 0.1587,
+        "startBeat": 0,
+        "bpm": 136,
+        "danceScale": 1.0
+      }
+    ],
+    "drops": [
+      [
+        37.0,
+        64.0
+      ],
+      [
+        148.5,
+        182.5
+      ]
+    ]
+  },
+  "ambush": {
+    "id": "ambush",
+    "title": "Ambush",
+    "audioUrl": "./audio/ambush.mp3",
+    "durationSec": 291.43,
+    "bpmLabel": "140",
+    "segments": [
+      {
+        "startSec": 0.0044,
+        "startBeat": 0,
+        "bpm": 140,
+        "danceScale": 1.0
+      }
+    ],
+    "drops": [
+      [
+        110.5,
+        161.5
+      ],
+      [
+        265.5,
+        282.0
+      ]
+    ]
+  },
+  "razorwire": {
+    "id": "razorwire",
+    "title": "Razor Wire",
+    "audioUrl": "./audio/razorwire.mp3",
+    "durationSec": 223.2,
+    "bpmLabel": "100",
+    "segments": [
+      {
+        "startSec": 0.0044,
+        "startBeat": 0,
+        "bpm": 100,
+        "danceScale": 1.0
+      }
+    ],
+    "drops": [
+      [
+        10.0,
+        57.0
+      ],
+      [
+        144.5,
+        183.5
+      ],
+      [
+        206.0,
+        216.0
+      ]
+    ]
+  },
+  "carcinophrenic": {
+    "id": "carcinophrenic",
+    "title": "Carcinophrenic",
+    "audioUrl": "./audio/carcinophrenic.mp3",
+    "durationSec": 189.0,
+    "bpmLabel": "160/80",
+    "segments": [
+      {
+        "startSec": 0.0087,
+        "startBeat": 0,
+        "bpm": 80,
+        "danceScale": 1.0
+      }
+    ],
+    "drops": [
+      [
+        12.0,
+        26.0
+      ],
+      [
+        49.5,
+        70.0
+      ],
+      [
+        95.5,
+        120.0
+      ],
+      [
+        127.0,
+        138.5
+      ]
+    ]
+  },
+  "iqshredder": {
+    "id": "iqshredder",
+    "title": "IQ Shredder",
+    "audioUrl": "./audio/iqshredder.mp3",
+    "durationSec": 185.14,
+    "bpmLabel": "140",
+    "segments": [
+      {
+        "startSec": 0.0044,
+        "startBeat": 0,
+        "bpm": 140,
+        "danceScale": 1.0
+      }
+    ],
+    "drops": [
+      [
+        8.0,
+        34.5
+      ],
+      [
+        56.0,
+        82.0
+      ],
+      [
+        99.0,
+        123.0
+      ]
+    ]
+  }
+}
