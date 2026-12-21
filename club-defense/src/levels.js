@@ -7,7 +7,7 @@
  *   03:30 TRK 03 Razor Wire (100 BPM, released)     — + Creeps · [E] DISPATCH
  *   04:15 TRK 04 Trench     (85->110 BPM, released) — + USB Wannabe · [C] FLOOD
  *   05:00 TRK 05 Tank       (100 BPM, VAULT/Dec 25) — + Deck Rushers (skill-gated!)
- *   05:45 TRK 06 Corroded   (TBD, VAULT ENCORE)     — Hold >= 65% floor on Tank!
+ *   05:45 TRK 06 Corroded   (160 BPM, VAULT ENCORE) — Hold >= 65% floor on Tank!
  *
  * Unreleased audio is NEVER committed to `club-defense/audio/`. Vault tracks
  * stream strictly from R2 via signed `/api/vault-audio` tokens issued by
@@ -313,13 +313,13 @@ export const LEVELS = [
     title: "CORRODED",
     audioUrl: null, // Streamed only via signed /api/vault-audio from R2
     vault: true,
-    releaseDate: null,
-    releaseLabel: "UPCOMING",
+    releaseDate: "2027-01-29T08:00:00Z",
+    releaseLabel: "JAN 29",
     unlockRule: "HOLD ≥ 65% FLOOR ON TANK TO DECRYPT CORRODED.",
     minVibe: 65,
-    bpm: 120,
-    bpmLabel: "TBD",
-    bpmVerified: false,
+    bpm: 160,
+    bpmLabel: "160",
+    bpmVerified: true,
     durationSec: 60.0,
     nightStartSec: 0.0,
     nightDurSec: 60.0,
