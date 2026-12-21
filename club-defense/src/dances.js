@@ -985,6 +985,184 @@ export function sampleSpecialPose(state, timeSec, phaseOffset = 0) {
       break;
     }
 
+    case "creep_lurk": {
+      // Uncomfortable slinking crouch invading personal space, zero beat bounce,
+      // head angled sideways leering at target, arms reaching awkwardly forward!
+      const creepWalk = Math.sin(t * 3.1);
+      p.hipsRx = 0.12;
+      p.spineRx = 0.26;
+      p.chestRx = 0.16;
+      p.chestRy = Math.sin(t * 2.2) * 0.18;
+      p.headRx = -0.18;
+      p.headRy = Math.sin(t * 1.9) * 0.32;
+      p.lShRx = -1.25 + Math.sin(t * 4.3) * 0.18;
+      p.lShRz = 0.18;
+      p.lElRx = -0.78;
+      p.rShRx = -1.32 - Math.sin(t * 3.7) * 0.22;
+      p.rShRz = -0.22;
+      p.rElRx = -0.68;
+      p.lHipRx = -0.24 + creepWalk * 0.14;
+      p.lKneeRx = 0.42;
+      p.rHipRx = -0.24 - creepWalk * 0.14;
+      p.rKneeRx = 0.42;
+      break;
+    }
+
+    case "harassed_victim": {
+      // Victim stiffens completely off-beat, hugs arms tight across chest, leans
+      // away anxiously and keeps glancing back over shoulder!
+      p.lHipRx = 0; p.lKneeRx = 0; p.rHipRx = 0; p.rKneeRx = 0;
+      p.spineRx = -0.12;
+      p.chestRz = -0.14;
+      p.headRy = -0.62 + Math.sin(t * 3.4) * 0.22;
+      p.headRx = 0.08;
+      p.lShRx = -0.92;
+      p.lShRz = 0.56;
+      p.lElRx = -1.48;
+      p.rShRx = -0.92;
+      p.rShRz = -0.56;
+      p.rElRx = -1.48;
+      break;
+    }
+
+    case "usb_sneak": {
+      // Hunched stealthy flanker holding blinking cyan USB stick forward at chest/chin level
+      const st = Math.sin(t * 5.6);
+      p.spineRx = 0.22;
+      p.chestRx = 0.14;
+      p.chestRy = Math.sin(t * 2.8) * 0.16;
+      p.headRx = -0.18;
+      p.headRy = Math.sin(t * 2.1) * 0.42; // nervously scanning sniper/booth
+      p.rShRx = -1.42;
+      p.rShRz = 0.14;
+      p.rElRx = -0.78;
+      p.lShRx = -0.58 + st * 0.24;
+      p.lElRx = -0.95;
+      p.lHipRx = -0.18 + st * 0.28;
+      p.lKneeRx = 0.34 + Math.max(0, -st) * 0.32;
+      p.rHipRx = -0.18 - st * 0.28;
+      p.rKneeRx = 0.34 + Math.max(0, st) * 0.32;
+      break;
+    }
+
+    case "plow_march": {
+      // Heavy oblivious line-cutter bulling straight through the crowd, elbows out!
+      const st = Math.sin(t * 6.2);
+      p.spineRx = 0.16;
+      p.chestRx = 0.08;
+      p.chestRy = st * 0.16;
+      p.headRx = -0.10;
+      p.lShRx = -0.78 + st * 0.28;
+      p.lShRz = -0.54;
+      p.lElRx = -0.92;
+      p.rShRx = -0.78 - st * 0.28;
+      p.rShRz = 0.54;
+      p.rElRx = -0.92;
+      p.lHipRx = st * 0.44;
+      p.lKneeRx = Math.max(0, -st) * 0.52 + 0.10;
+      p.rHipRx = -st * 0.44;
+      p.rKneeRx = Math.max(0, st) * 0.52 + 0.10;
+      break;
+    }
+
+    case "wired_twitch": {
+      // Hyper-energized 4 AM survivor vibrating at 2x tempo, grinding jaw/head, frantic shoulders!
+      const z = Math.sin(t * 17.3);
+      const z2 = Math.cos(t * 21.7);
+      p.hipsRz = z * 0.11;
+      p.spineRx = 0.14 + Math.abs(z) * 0.08;
+      p.chestRy = z2 * 0.34;
+      p.chestRz = -z * 0.14;
+      p.headRx = Math.abs(z) * 0.28 - 0.08;
+      p.headRy = z * 0.36; // scanning & grinding jaw
+      p.lShRx = -0.75 + z * 0.55;
+      p.lShRz = -0.45 - Math.abs(z2) * 0.30;
+      p.lElRx = -1.35 + z2 * 0.45;
+      p.rShRx = -0.75 - z * 0.55;
+      p.rShRz = 0.45 + Math.abs(z) * 0.30;
+      p.rElRx = -1.35 - z * 0.45;
+      p.lHipRx = -0.18 + z * 0.26;
+      p.lKneeRx = 0.34 + Math.max(0, -z) * 0.38;
+      p.rHipRx = -0.18 - z * 0.26;
+      p.rKneeRx = 0.34 + Math.max(0, z) * 0.38;
+      break;
+    }
+
+    case "mosh_flail": {
+      // Brutal spinning windmill drunk bro slamming elbows outward!
+      const w = t * 8.6;
+      p.isGrounded = false;
+      p.jumpY = Math.abs(Math.sin(w)) * 0.14;
+      p.rootYaw = Math.sin(t * 4.9) * 1.45;
+      p.spineRx = 0.18 + Math.sin(w) * 0.14;
+      p.chestRy = Math.cos(w) * 0.42;
+      p.lShRx = -1.38 + Math.sin(w) * 1.15;
+      p.lShRz = -0.92;
+      p.lElRx = -0.32;
+      p.rShRx = -1.38 - Math.sin(w) * 1.15;
+      p.rShRz = 0.92;
+      p.rElRx = -0.32;
+      p.lHipRx = Math.sin(w) * 0.44;
+      p.lKneeRx = 0.32 + Math.max(0, -Math.sin(w)) * 0.35;
+      p.rHipRx = -Math.sin(w) * 0.44;
+      p.rKneeRx = 0.32 + Math.max(0, Math.sin(w)) * 0.35;
+      break;
+    }
+
+    case "plur_bounce": {
+      // Bouncy lost festival raver hopping off-beat waving bright hands around head
+      const b = t * 9.4;
+      p.isGrounded = false;
+      p.jumpY = Math.abs(Math.sin(b)) * 0.20;
+      p.hipsRz = Math.sin(b * 0.5) * 0.14;
+      p.chestRz = -Math.sin(b * 0.5) * 0.14;
+      p.headRy = Math.sin(t * 2.7) * 0.48;
+      p.headRx = -0.10 + Math.sin(b) * 0.12;
+      p.lShRx = -2.1 + Math.sin(b) * 0.36;
+      p.lShRz = -0.58;
+      p.lElRx = -0.42;
+      p.rShRx = -2.1 - Math.sin(b) * 0.36;
+      p.rShRz = 0.58;
+      p.rElRx = -0.42;
+      p.lHipRx = -0.22 + Math.sin(b) * 0.24;
+      p.lKneeRx = 0.36;
+      p.rHipRx = -0.22 - Math.sin(b) * 0.24;
+      p.rKneeRx = 0.36;
+      break;
+    }
+
+    case "fan_clack": {
+      // Right hand raised whipping a giant folding rave fan open/shut sharply off-beat!
+      p.lHipRx = 0; p.lKneeRx = 0; p.rHipRx = 0; p.rKneeRx = 0;
+      const snap = Math.pow(Math.max(0, Math.sin(t * 7.85)), 4);
+      p.spineRx = -0.06;
+      p.chestRy = -0.18 + snap * 0.22;
+      p.headRy = 0.14;
+      p.rShRx = -1.92 - snap * 0.32;
+      p.rShRz = 0.42 + snap * 0.28;
+      p.rElRx = -0.68 + snap * 0.52;
+      p.rWrRx = -0.4 + snap * 0.95;
+      p.lShRx = -0.62;
+      p.lShRz = 0.28;
+      p.lElRx = -1.1;
+      break;
+    }
+
+    case "doomscroll": {
+      // Frozen dead still staring downward at blazing bright phone at chest height
+      p.lHipRx = 0; p.lKneeRx = 0; p.rHipRx = 0; p.rKneeRx = 0;
+      p.spineRx = 0.14;
+      p.chestRx = 0.12;
+      p.headRx = 0.42;
+      p.lShRx = -0.92;
+      p.lShRz = 0.36;
+      p.lElRx = -1.28;
+      p.rShRx = -0.98;
+      p.rShRz = -0.32;
+      p.rElRx = -1.26;
+      break;
+    }
+
     case "blinded": {
       p.rootX = Math.sin(t * 18) * 0.06;
       p.spineRx = -0.20;

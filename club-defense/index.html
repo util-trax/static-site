@@ -45,17 +45,20 @@
   <div id="hud" class="hud" hidden>
     <header class="hud-top">
       <div class="hud-block hud-track">
-        <div class="hud-kicker"><span id="hud-track-code">TRK 01</span> · <span id="hud-bpm">128 BPM</span></div>
-        <div class="hud-track-title" id="hud-track-title">WIREHEAD</div>
+        <div class="hud-kicker"><span id="hud-clock">02:00</span> · <span id="hud-track-code">TRK 01</span> · <span id="hud-bpm">120 BPM</span></div>
+        <div class="hud-track-title" id="hud-track-title">GEIGER</div>
         <div class="hud-progress"><div id="hud-progress-fill" class="hud-progress-fill"></div></div>
         <div class="hud-time-row">
-          <span id="hud-time">4:40</span>
+          <span id="hud-time">1:00</span>
           <span id="hud-audio-tag" class="hud-synth-tag">LOADING...</span>
         </div>
       </div>
 
-      <div class="hud-center-warn" id="breach-banner" hidden>!! DECK BREACH !!</div>
-      <div class="hud-drop-banner" id="drop-banner" hidden>DROP // 2× SCORE</div>
+      <div class="hud-center-stack">
+        <div class="hud-center-warn" id="breach-banner" hidden>!! DECK BREACH !!</div>
+        <div class="hud-drop-banner" id="drop-banner" hidden>DROP // 2× SCORE</div>
+        <div class="hud-night-banner" id="night-banner" hidden></div>
+      </div>
 
       <div class="hud-block hud-score">
         <div class="hud-kicker">SCORE · <span id="hud-combo">x1.00</span></div>
@@ -75,13 +78,34 @@
         <div class="hud-vibe-bar"><div id="hud-vibe-fill" class="hud-vibe-fill"></div></div>
       </div>
 
+      <div class="hud-abilities" id="hud-abilities">
+        <div class="ab-pill" id="ab-eq">
+          <div class="ab-fill" id="ab-eq-fill"></div>
+          <span class="ab-key">Q</span>
+          <span class="ab-label">EQ KILL</span>
+          <span class="ab-state" id="ab-eq-state">READY</span>
+        </div>
+        <div class="ab-pill" id="ab-dispatch">
+          <div class="ab-fill" id="ab-dispatch-fill"></div>
+          <span class="ab-key">E</span>
+          <span class="ab-label">DISPATCH</span>
+          <span class="ab-state" id="ab-dispatch-state">READY</span>
+        </div>
+        <div class="ab-pill" id="ab-flood">
+          <div class="ab-fill" id="ab-flood-fill"></div>
+          <span class="ab-key">C</span>
+          <span class="ab-label">FLOOD</span>
+          <span class="ab-state" id="ab-flood-state">READY</span>
+        </div>
+      </div>
+
       <div class="hud-block hud-weapon">
         <div class="hud-kicker">STROBE CELL</div>
         <div class="hud-ammo-row">
           <div id="hud-ammo-pips" class="hud-ammo-pips"></div>
           <span id="hud-reload" class="hud-reload" hidden>VENTING...</span>
         </div>
-        <div class="hud-hints">LMB FIRE · RMB SCOPE · A/D SHIFT · R VENT · P PAUSE</div>
+        <div class="hud-hints">LMB FIRE · RMB SCOPE · Q EQ · E BOUNCER · C FLOOD · A/D SHIFT</div>
       </div>
     </footer>
   </div>
@@ -98,25 +122,29 @@
       </p>
 
       <div class="controls-grid">
-        <div><strong>LMB</strong> Strobe Fire</div>
+        <div><strong>LMB</strong> Strobe Fire (On Beat!)</div>
         <div><strong>RMB / F</strong> Scope Zoom</div>
-        <div><strong>SHIFT</strong> Hold Breath</div>
-        <div><strong>A / D</strong> Shift Scaffold</div>
-        <div><strong>R</strong> Vent Cell · <strong>M</strong> Mute</div>
-        <div><strong>P / ESC</strong> Pause</div>
+        <div><strong>Q</strong> EQ Bass Kill</div>
+        <div><strong>E</strong> Dispatch Security</div>
+        <div><strong>C</strong> Strobe Flood</div>
+        <div><strong>A / D</strong> Shift · <strong>R</strong> Vent</div>
       </div>
 
       <div class="cta-row">
-        <button id="btn-start" class="btn btn-primary" type="button">PLAY SET</button>
+        <button id="btn-start" class="btn btn-primary" type="button">PLAY NIGHT (6-TRK MIX)</button>
+        <a class="btn btn-ghost" href="./guide.html">GUIDE</a>
         <button id="btn-mute" class="btn btn-ghost" type="button">AUDIO: ON</button>
       </div>
 
-      <div class="picker-label">JUMP TO TRACK</div>
+      <div class="picker-label">NIGHT SET — EARN THE VAULT</div>
+      <div id="night-strip" class="night-strip"></div>
+
+      <div class="picker-label">FREE PLAY — FULL TRACKS</div>
       <div id="level-picker" class="level-picker"></div>
 
       <div class="placeholder-note">
-        TRK 01–05: Showcase set (Geiger, Cargo, Cult, Trench, ICBM) · TRK 06–10: Full released catalog.
-        160 kbps CBR master audio with live BPM &amp; drop maps.
+        PLAY NIGHT crossfades ~60s slices (02:00 → 06:00 AM): Geiger → Cargo → Razor Wire → Trench → Tank → Corroded.
+        Unreleased vault previews stream only via signed server tokens.
       </div>
       <a class="back-link" href="../">← ÜTIL.COM</a>
     </div>
@@ -135,8 +163,13 @@
         <label for="input-invert-y">INVERT Y-AXIS</label>
         <input id="input-invert-y" type="checkbox">
       </div>
+      <div class="setting-row inline">
+        <label for="input-low-strobe">LOW STROBE (SAFETY)</label>
+        <input id="input-low-strobe" type="checkbox">
+      </div>
       <div class="cta-row stack">
         <button id="btn-resume" class="btn btn-primary" type="button">RESUME</button>
+        <a class="btn btn-ghost" href="./guide.html" target="_blank" rel="noopener">FIELD GUIDE ↗</a>
         <button id="btn-restart-pause" class="btn" type="button">RESTART TRACK</button>
         <button id="btn-quit-title" class="btn btn-ghost" type="button">EXIT TO TITLE</button>
       </div>
@@ -162,6 +195,24 @@
       <div class="cta-row stack">
         <button id="btn-next-track" class="btn btn-primary" type="button">NEXT TRACK</button>
         <button id="btn-retry-sum" class="btn btn-ghost" type="button">REPLAY TRACK</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vault Gate / Decryption Overlay -->
+  <section id="vault-overlay" class="overlay" hidden>
+    <div class="panel compact-panel vault-panel">
+      <div class="eyebrow" id="vault-eyebrow">VAULT ACCESS</div>
+      <h2 id="vault-title">TANK</h2>
+      <p id="vault-message" class="lead">ACCESS DENIED // CLEAR TRK 01–04 TO HEAR TANK.</p>
+      <div class="sum-totals" id="vault-metrics">
+        <div><span>SCORE</span><strong id="vault-score">0</strong></div>
+        <div><span>FLOOR</span><strong id="vault-vibe">100%</strong></div>
+      </div>
+      <div class="cta-row stack">
+        <button id="btn-vault-action" class="btn btn-primary" type="button">PLAY NIGHT</button>
+        <a id="vault-bandcamp" class="btn btn-ghost" href="https://util.bandcamp.com/" target="_blank" rel="noopener">ÜTIL BANDCAMP</a>
+        <button id="btn-vault-title" class="btn btn-ghost" type="button">BACK TO TITLE</button>
       </div>
     </div>
   </section>

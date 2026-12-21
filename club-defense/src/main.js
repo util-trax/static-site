@@ -1,5 +1,6 @@
 import * as THREE from "../vendor/three.module.min.js";
-import { ENEMY_TYPES, LEVELS, STROBE_BEAM, computeGrade } from "./levels.js";
+import { ABILITIES, ENEMY_TYPES, LEVELS, NIGHT_SET, STROBE_BEAM, computeGrade, isTrackPastRelease } from "./levels.js";
+import { loadLocalUnlocks, requestVaultUnlock, startVaultRun } from "./vault.js";
 import { ClubAudioEngine } from "./audio.js";
 import { createClubTextures } from "./textures.js";
 import { CLUB_BOUNDS, buildClub } from "./club.js";
@@ -23,9 +24,11 @@ const hitmarkerEl = document.getElementById("hitmarker");
 const titleOverlay = document.getElementById("title-overlay");
 const pauseOverlay = document.getElementById("pause-overlay");
 const summaryOverlay = document.getElementById("summary-overlay");
+const vaultOverlay = document.getElementById("vault-overlay");
 const gameoverOverlay = document.getElementById("gameover-overlay");
 
 const ui = {
+  clock: document.getElementById("hud-clock"),
   trackCode: document.getElementById("hud-track-code"),
   trackTitle: document.getElementById("hud-track-title"),
   bpm: document.getElementById("hud-bpm"),
@@ -42,12 +45,23 @@ const ui = {
   reloadLabel: document.getElementById("hud-reload"),
   breachBanner: document.getElementById("breach-banner"),
   dropBanner: document.getElementById("drop-banner"),
+  nightBanner: document.getElementById("night-banner"),
   beatRing: document.getElementById("beat-ring"),
   scopeBeatRing: document.getElementById("scope-beat-ring"),
+  abEq: document.getElementById("ab-eq"),
+  abEqFill: document.getElementById("ab-eq-fill"),
+  abEqState: document.getElementById("ab-eq-state"),
+  abDispatch: document.getElementById("ab-dispatch"),
+  abDispatchFill: document.getElementById("ab-dispatch-fill"),
+  abDispatchState: document.getElementById("ab-dispatch-state"),
+  abFlood: document.getElementById("ab-flood"),
+  abFloodFill: document.getElementById("ab-flood-fill"),
+  abFloodState: document.getElementById("ab-flood-state"),
   muteBtn: document.getElementById("btn-mute"),
   sensSlider: document.getElementById("input-sens"),
   sensValue: document.getElementById("sens-value"),
   invertY: document.getElementById("input-invert-y"),
+  lowStrobe: document.getElementById("input-low-strobe"),
   // Summary fields
   sumCode: document.getElementById("sum-code"),
   sumTitle: document.getElementById("sum-title"),
@@ -58,6 +72,13 @@ const ui = {
   sumFriendly: document.getElementById("sum-friendly"),
   sumStats: document.getElementById("sum-stats"),
   nextBtn: document.getElementById("btn-next-track"),
+  // Vault fields
+  vaultEyebrow: document.getElementById("vault-eyebrow"),
+  vaultTitle: document.getElementById("vault-title"),
+  vaultMessage: document.getElementById("vault-message"),
+  vaultScore: document.getElementById("vault-score"),
+  vaultVibe: document.getElementById("vault-vibe"),
+  vaultAction: document.getElementById("btn-vault-action"),
   // Game over fields
   goTrack: document.getElementById("go-track"),
   goScore: document.getElementById("go-score"),
@@ -121,6 +142,7 @@ const input = {
 
 // Game state
 let mode = "title"; // title | playing | paused | track_clear | game_over | victory
+let playMode = "night"; // night (continuous ~60s mix) | single (full track Free Play)
 let levelIndex = 0;
 let totalSetScore = 0;
 let trackScore = 0;
@@ -138,11 +160,54 @@ let hitmarkerIsCrit = false;
 let calloutId = 0;
 let breachFlashTimer = 0;
 let dropBannerTimer = 0;
+let nightBannerTimer = 0;
 let hitstopTimer = 0;
 let recoilPitch = 0;
 let recoilRoll = 0;
 let recoilFov = 0;
+let lowStrobe = false;
+try {
+  lowStrobe = localStorage.getItem("util_cd_low_strobe") === "1";
+} catch (_) {}
+if (ui.lowStrobe) ui.lowStrobe.checked = lowStrobe;
+
+const abilityState = {
+  eqCd: 0,
+  eqActive: 0,
+  dispatchCd: 0,
+  dispatchActive: 0,
+  floodCd: 0,
+  floodActive: 0,
+};
+let nightCrossfadeTriggered = false;
+let vaultRequestPending = false;
+let vaultResolvedUrl = null;
+let vaultResolvedForId = null;
+let vaultPendingOverlay = null;
+let vaultActionMode = "night"; // night | retry_vault
+let activeNightIdx = 0;
 const _popProj = new THREE.Vector3();
+
+function isAbilityUnlocked(abKey) {
+  if (playMode !== "night") return true;
+  return activeNightIdx >= ABILITIES[abKey].unlockLevel;
+}
+
+function resetAbilities() {
+  abilityState.eqCd = 0;
+  abilityState.eqActive = 0;
+  abilityState.dispatchCd = 0;
+  abilityState.dispatchActive = 0;
+  abilityState.floodCd = 0;
+  abilityState.floodActive = 0;
+}
+
+function showNightBanner(text, dur = 4.2) {
+  if (!ui.nightBanner) return;
+  ui.nightBanner.textContent = text;
+  nightBannerTimer = dur;
+  ui.nightBanner.hidden = false;
+}
 
 function isOnBeat(audioState) {
   if (!audioState || audioState.loading) return false;
@@ -184,6 +249,14 @@ function resetHitStats() {
     attention_seeker: 0,
     drink_spiller: 0,
     deck_rusher: 0,
+    creep: 0,
+    wannabe_dj: 0,
+    the_plow: 0,
+    wired: 0,
+    mosh_bro: 0,
+    plur_raver: 0,
+    fan_clacker: 0,
+    doomscroller: 0,
   };
 }
 
@@ -202,11 +275,43 @@ function pushCallout(text, cls = "") {
 const entities = createClubEntities(scene, textures, {
   onEnemySpawn(type) {
     if (type === "deck_rusher") {
-      pushCallout("BREACH // DECK RUSHER", "warn");
+      pushCallout("RUSHER AT BARRIER — SHOOT OR [E]", "warn");
       breachFlashTimer = 2.0;
     } else if (type === "drink_spiller") {
       pushCallout("SPILLER SPOTTED", "amber");
+    } else if (type === "creep") {
+      pushCallout("WATCH THE FLOOR // CREEP", "warn");
+    } else if (type === "wannabe_dj") {
+      pushCallout("FLANK // USB STICK SPOTTED", "bone");
+    } else if (type === "the_plow") {
+      pushCallout("THE PLOW // 3-HIT TANK AT BACK", "warn");
+    } else if (type === "wired") {
+      pushCallout("WIRED // 2-HIT SHADES ARMOR", "amber");
+    } else if (type === "mosh_bro") {
+      pushCallout("MOSH BRO // CLEARING THE PIT", "warn");
+    } else if (type === "plur_raver") {
+      pushCallout("PLUR RAVER // 2-HIT GOGGLES", "amber");
+    } else if (type === "fan_clacker") {
+      pushCallout("FAN CLACKER // OFF-BEAT SNAP", "warn");
+    } else if (type === "doomscroller") {
+      pushCallout("DOOMSCROLLER ON FLOOR", "bone");
     }
+  },
+  onEnemyArmorHit(type, _beam, info = {}) {
+    const def = ENEMY_TYPES[type];
+    if (info.onBeat) {
+      rifle.refundAmmo(1);
+      rifle.cutCooldown(0.08);
+    }
+    const chipPts = info.onBeat ? 80 : 60;
+    trackScore += chipPts;
+    hitmarkerTimer = 0.16;
+    hitmarkerIsFriendly = false;
+    hitmarkerIsCrit = true;
+    hitstopTimer = 0.024;
+    audio.playArmorCrack();
+    spawnWorldPop(info.worldPos, info.label || "ARMOR HIT", `${info.hpLeft}/${info.maxHp} LEFT · +${chipPts}`, "gold");
+    pushCallout(`${def?.label || "TARGET"} // ${info.label || "CRACKED"} (${info.hpLeft}/${info.maxHp})`, "amber");
   },
   onEnemyHit(type, _beam, resolution, tags = {}) {
     const def = ENEMY_TYPES[type];
@@ -225,6 +330,10 @@ const entities = createClubEntities(scene, textures, {
     }
     if (tags.crit) labelParts.push("PINNED");
     if (tags.isDrop) labelParts.push("DROP 2×");
+    if (tags.eqKill && type === "yapper") {
+      bonus += 100;
+      labelParts.push("CAUGHT IN 4K");
+    }
     if (tags.flashDenied) {
       bonus += 120;
       labelParts.push("FLASH DENIED");
@@ -233,6 +342,34 @@ const entities = createClubEntities(scene, textures, {
     if (tags.deckSaved) {
       bonus += 100;
       labelParts.push("DECK SAVED");
+    }
+    if (tags.protectedVictim) {
+      bonus += 120;
+      labelParts.push("PROTECTED");
+    }
+    if (tags.usbBlocked) {
+      bonus += 140;
+      labelParts.push("NOT ON LINEUP");
+    }
+    if (tags.plowStopped) {
+      bonus += 150;
+      labelParts.push("PLOW STOPPED");
+    }
+    if (tags.deShaded) {
+      bonus += 100;
+      labelParts.push("DE-SHADED");
+    }
+    if (tags.backToEdc) {
+      bonus += 140;
+      labelParts.push("WRONG STAGE");
+    }
+    if (tags.fanBanned) {
+      bonus += 120;
+      labelParts.push("FAN BANNED");
+    }
+    if (tags.touchGrass) {
+      bonus += 100;
+      labelParts.push("LOGGED OFF");
     }
     if (tags.ringBroken && tags.ringSize >= 2) {
       bonus += (tags.ringSize - 1) * 100;
@@ -244,14 +381,14 @@ const entities = createClubEntities(scene, textures, {
     const pts = Math.round(def.points * comboMult * beatMult * critMult * dropMult) + bonus;
     trackScore += pts;
     hitStats[type] = (hitStats[type] || 0) + 1;
-    vibe = Math.min(100, vibe + 5.0);
+    vibe = Math.min(100, vibe + 6.5);
     hitmarkerTimer = tags.crit || tags.onBeat ? 0.2 : 0.16;
     hitmarkerIsFriendly = false;
-    hitmarkerIsCrit = Boolean(tags.crit || tags.onBeat || tags.flashDenied || tags.ringBroken);
-    hitstopTimer = tags.ringBroken || tags.flashDenied || tags.deckSaved ? 0.042 : 0.028;
+    hitmarkerIsCrit = Boolean(tags.crit || tags.onBeat || tags.flashDenied || tags.ringBroken || tags.protectedVictim || tags.usbBlocked || tags.plowStopped || tags.backToEdc);
+    hitstopTimer = tags.ringBroken || tags.flashDenied || tags.deckSaved || tags.usbBlocked || tags.plowStopped ? 0.042 : 0.028;
 
     audio.playHitConfirm(combo, tags);
-    const popCls = tags.ringBroken ? "orange" : tags.onBeat || tags.crit || tags.flashDenied || tags.deckSaved ? "gold" : "";
+    const popCls = tags.ringBroken ? "orange" : tags.onBeat || tags.crit || tags.flashDenied || tags.deckSaved || tags.usbBlocked || tags.protectedVictim || tags.plowStopped || tags.deShaded || tags.backToEdc || tags.fanBanned ? "gold" : "";
     spawnWorldPop(tags.worldPos, `+${pts}`, labelParts.join(" · "), popCls);
     const suffix = labelParts.length ? ` [${labelParts[0]}]` : "";
     pushCallout(`${def.label} // ${resolution}${suffix} +${pts}`, tags.ringBroken ? "amber" : "good");
@@ -280,6 +417,18 @@ const entities = createClubEntities(scene, textures, {
   onBouncerDispatch() {
     audio.playBouncerWhistle();
   },
+  onVictimFled(pos) {
+    postRedPulse = Math.max(postRedPulse, 0.65);
+    audio.playFriendlyFire();
+    spawnWorldPop(pos, "LOST DANCER", "-5% VIBE", "bad");
+    pushCallout("DANCER LEFT — CREEP UNCHECKED", "bad");
+  },
+  onUsbHijack() {
+    audio.triggerDeckScratch(1.6);
+    postRedPulse = 1.0;
+    breachFlashTimer = 2.5;
+    pushCallout("!! USB HIJACK ON DECKS !!", "bad");
+  },
   onDropStart() {
     dropBannerTimer = 2.6;
     recoilFov += 2.8;
@@ -292,9 +441,9 @@ const entities = createClubEntities(scene, textures, {
   },
   onDeckBreach() {
     audio.playDeckAlert();
-    postRedPulse = 1.0;
+    postRedPulse = 0.85;
     breachFlashTimer = 2.5;
-    pushCallout("!! HANDS OFF THE DECKS !!", "bad");
+    pushCallout("!! BARRIER BREACH — HIT RED CHEVRON !!", "bad");
   },
   onSpill() {
     // subtle atmospheric spill
@@ -302,15 +451,54 @@ const entities = createClubEntities(scene, textures, {
   onYap() {
     audio.playYapBurst();
   },
+  onFanClack() {
+    audio.playFanClack();
+  },
 });
 
 function setOverlayVisible(active) {
   titleOverlay.hidden = active !== "title";
   pauseOverlay.hidden = active !== "pause";
   summaryOverlay.hidden = active !== "summary";
+  if (vaultOverlay) vaultOverlay.hidden = active !== "vault";
   gameoverOverlay.hidden = active !== "gameover";
   hudEl.hidden = active !== "none";
   crosshairEl.hidden = active !== "none";
+}
+
+function showVaultOverlay({ eyebrow, title, message, buttonLabel = "PLAY NIGHT", actionMode = "night" }) {
+  audio.stopTrack();
+  unlockPointerSafe();
+  mode = "vault";
+  vaultActionMode = actionMode;
+  if (ui.vaultEyebrow) ui.vaultEyebrow.textContent = eyebrow;
+  if (ui.vaultTitle) ui.vaultTitle.textContent = title;
+  if (ui.vaultMessage) ui.vaultMessage.textContent = message;
+  if (ui.vaultScore) ui.vaultScore.textContent = String(trackScore);
+  if (ui.vaultVibe) ui.vaultVibe.textContent = `${Math.round(vibe)}%`;
+  if (ui.vaultAction) ui.vaultAction.textContent = buttonLabel;
+  setOverlayVisible("vault");
+}
+
+function renderNightStrip() {
+  const strip = document.getElementById("night-strip");
+  if (!strip) return;
+  const localUnlocks = loadLocalUnlocks();
+  strip.replaceChildren();
+  NIGHT_SET.forEach((lvl, i) => {
+    const chip = document.createElement("span");
+    const isReleased = isTrackPastRelease(lvl);
+    const earned = Boolean(localUnlocks[lvl.id]);
+    chip.className = "night-chip" + (lvl.vault && !isReleased ? (earned ? " unlocked" : " vault") : "");
+    let tag = "";
+    if (lvl.vault && !isReleased) {
+      tag = earned ? " · UNLOCKED" : ` · ${lvl.releaseLabel || "VAULT"}`;
+    } else if (lvl.vault && isReleased) {
+      tag = " · LIVE";
+    }
+    chip.textContent = `0${i + 1} ${lvl.title}${tag}`;
+    strip.appendChild(chip);
+  });
 }
 
 function lockPointerSafe() {
@@ -332,8 +520,14 @@ function unlockPointerSafe() {
   }
 }
 
-function startLevel(idx) {
-  levelIndex = Math.max(0, Math.min(LEVELS.length - 1, idx));
+function startLevel(idx, nextPlayMode = playMode, urlOverride = null) {
+  playMode = nextPlayMode;
+  if (playMode === "night") {
+    activeNightIdx = Math.max(0, Math.min(NIGHT_SET.length - 1, idx));
+    levelIndex = NIGHT_SET[activeNightIdx].index;
+  } else {
+    levelIndex = Math.max(0, Math.min(LEVELS.length - 1, idx));
+  }
   const level = LEVELS[levelIndex];
   trackScore = 0;
   combo = 0;
@@ -341,11 +535,18 @@ function startLevel(idx) {
   friendlyHits = 0;
   shotsFired = 0;
   resetHitStats();
+  resetAbilities();
   postFlash = 0;
   postChroma = 0;
   postRedPulse = 0;
   breachFlashTimer = 0;
   dropBannerTimer = 0;
+  nightBannerTimer = 0;
+  nightCrossfadeTriggered = false;
+  vaultRequestPending = false;
+  vaultResolvedUrl = null;
+  vaultResolvedForId = null;
+  vaultPendingOverlay = null;
   hitstopTimer = 0;
   recoilPitch = 0;
   recoilRoll = 0;
@@ -360,11 +561,198 @@ function startLevel(idx) {
 
   rifle.reset();
   entities.populateCrowd(level.crowdCount);
-  audio.startTrack(level);
+  const startOffset = playMode === "night" ? (level.nightStartSec || 0) : 0;
+  audio.startTrack(level, startOffset, urlOverride);
+
+  if (playMode === "night") {
+    startVaultRun();
+    if (activeNightIdx < NIGHT_SET.length - 1) {
+      const nxt = NIGHT_SET[activeNightIdx + 1];
+      if (!nxt.vault) audio.preloadTrack(nxt);
+    }
+  }
+
   mode = "playing";
   setOverlayVisible("none");
   lockPointerSafe();
+  if (playMode === "night") {
+    showNightBanner(`${level.clockLabel} · ${level.title} — ${level.unlockNote}`, 4.5);
+  }
   pushCallout(`${level.code} // ${level.title} (${level.bpmLabel || level.bpm} BPM)`, "bone");
+}
+
+function advanceNightTrack(viaCrossfadeComplete = false, vaultUrl = null) {
+  if (activeNightIdx >= NIGHT_SET.length - 1) {
+    renderNightStrip();
+    finishTrack();
+    return;
+  }
+  const nextNightIdx = activeNightIdx + 1;
+  const nextLvl = NIGHT_SET[nextNightIdx];
+  activeNightIdx = nextNightIdx;
+  levelIndex = nextLvl.index;
+  nightCrossfadeTriggered = false;
+  vaultRequestPending = false;
+  vaultResolvedUrl = null;
+  vaultResolvedForId = null;
+  vaultPendingOverlay = null;
+
+  trackScore += 500;
+  vibe = Math.min(100, vibe + 12);
+  audio.playNextTrackCue();
+  if (!viaCrossfadeComplete) {
+    audio.startTrack(nextLvl, nextLvl.nightStartSec || 0, vaultUrl);
+  }
+  if (activeNightIdx < NIGHT_SET.length - 1) {
+    const upcoming = NIGHT_SET[activeNightIdx + 1];
+    if (!upcoming.vault) audio.preloadTrack(upcoming);
+  }
+  showNightBanner(`${nextLvl.clockLabel} · ${nextLvl.title} — ${nextLvl.unlockNote}`, 4.8);
+  pushCallout(`MIXED IN // ${nextLvl.title} (+500)`, "amber");
+}
+
+async function resolveVaultTransition(nextLvl, showNow = false) {
+  if (vaultRequestPending) return;
+  if (vaultPendingOverlay && vaultPendingOverlay.trackId === nextLvl.id) {
+    if (showNow) showVaultOverlay(vaultPendingOverlay);
+    return;
+  }
+  vaultRequestPending = true;
+  const res = await requestVaultUnlock({ trackId: nextLvl.id, vibe, score: trackScore });
+  vaultRequestPending = false;
+  renderNightStrip();
+
+  if (res.ok && res.previewAvailable && res.url) {
+    vaultResolvedUrl = res.url;
+    vaultResolvedForId = nextLvl.id;
+    vaultPendingOverlay = null;
+    audio.preloadTrack(nextLvl, res.url);
+    return;
+  }
+
+  let card;
+  if (res.reason === "vibe_below_threshold") {
+    card = {
+      trackId: nextLvl.id,
+      eyebrow: `${nextLvl.code} // ACCESS DENIED`,
+      title: nextLvl.title,
+      message: `${nextLvl.unlockRule} (ENDED AT ${Math.round(vibe)}% FLOOR.)`,
+      buttonLabel: "REPLAY NIGHT",
+      actionMode: "night",
+    };
+  } else if (res.ok && !res.previewAvailable) {
+    card = {
+      trackId: nextLvl.id,
+      eyebrow: `${nextLvl.code} // ACCESS GRANTED`,
+      title: nextLvl.title,
+      message: nextLvl.id === "tank"
+        ? "CLEAR CONFIRMED. TANK PREVIEW NOT YET UPLOADED TO R2 VAULT — RELEASES DEC 25."
+        : "CLEAR CONFIRMED. CORRODED PREVIEW PENDING R2 VAULT UPLOAD.",
+      buttonLabel: "REPLAY NIGHT",
+      actionMode: "night",
+    };
+  } else if (res.reason === "offline_local" || res.reason === "vault_unconfigured") {
+    card = {
+      trackId: nextLvl.id,
+      eyebrow: `${nextLvl.code} // NIGHT CLEARED`,
+      title: nextLvl.title,
+      message: nextLvl.id === "tank"
+        ? "TRK 01–04 CLEARED. SIGNED R2 VAULT STREAM ACTIVATES ON CLOUDFLARE PAGES (RELEASES DEC 25)."
+        : "NIGHT CLEARED. SIGNED R2 VAULT STREAM REQUIRED TO DECRYPT CORRODED.",
+      buttonLabel: "REPLAY NIGHT",
+      actionMode: "night",
+    };
+  } else {
+    card = {
+      trackId: nextLvl.id,
+      eyebrow: `${nextLvl.code} // ENCRYPTED`,
+      title: nextLvl.title,
+      message: nextLvl.unlockRule || "VAULT LOCKED.",
+      buttonLabel: "REPLAY NIGHT",
+      actionMode: "night",
+    };
+  }
+  vaultPendingOverlay = card;
+  if (showNow) showVaultOverlay(card);
+}
+
+function triggerEqKill() {
+  if (mode !== "playing" || !isAbilityUnlocked("eq_kill") || abilityState.eqCd > 0) return;
+  const def = ABILITIES.eq_kill;
+  abilityState.eqActive = def.duration;
+  abilityState.eqCd = def.cooldown;
+  audio.triggerEqKill(def.duration);
+  pushCallout("EQ BASS KILL // LISTEN FOR YAPPERS", "amber");
+}
+
+function triggerFlood() {
+  if (mode !== "playing" || !isAbilityUnlocked("flood") || abilityState.floodCd > 0) return;
+  const def = ABILITIES.flood;
+  abilityState.floodActive = def.duration;
+  abilityState.floodCd = def.cooldown;
+  audio.playFloodBurst();
+  pushCallout("SHUTTER FLOOD // FOG PIERCED", "bone");
+}
+
+function triggerDispatch() {
+  if (mode !== "playing" || !isAbilityUnlocked("dispatch") || abilityState.dispatchCd > 0) return;
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const offenders = entities.getDancers().filter((d) => d.state === "offending" && d.isOffender);
+  if (offenders.length === 0) {
+    audio.playDryClick();
+    pushCallout("NO TARGET TO DISPATCH", "bone");
+    return;
+  }
+
+  // Pick offender closest to crosshair ray (fallback: highest urgency offender)
+  const pt = new THREE.Vector3();
+  const closest = new THREE.Vector3();
+  let best = null;
+  let bestDist = Infinity;
+  for (const d of offenders) {
+    pt.copy(d.avatar.rig.root.position);
+    pt.y += 1.25;
+    ray.ray.closestPointToPoint(pt, closest);
+    const dd = closest.distanceTo(pt);
+    if (dd < bestDist) {
+      bestDist = dd;
+      best = d;
+    }
+  }
+  if (!best || bestDist > 4.2) {
+    const prio = [
+      "wannabe_dj",
+      "deck_rusher",
+      "the_plow",
+      "creep",
+      "mosh_bro",
+      "wired",
+      "plur_raver",
+      "fan_clacker",
+      "pic_taker",
+      "attention_seeker",
+      "drink_spiller",
+      "doomscroller",
+      "yapper",
+    ];
+    best = offenders.sort((a, b) => prio.indexOf(a.enemyType) - prio.indexOf(b.enemyType))[0];
+  }
+
+  const out = entities.dispatchBouncerTo(best);
+  if (out && out.dispatched) {
+    abilityState.dispatchCd = ABILITIES.dispatch.cooldown;
+    abilityState.dispatchActive = ABILITIES.dispatch.duration;
+    if (out.wasOffending) {
+      const pts = 140;
+      trackScore += pts;
+      vibe = Math.min(100, vibe + 4.0);
+      const pos = best.avatar.rig.root.position.clone();
+      pos.y += 1.4;
+      spawnWorldPop(pos, `+${pts}`, "DISPATCHED", "gold");
+      pushCallout(`SECURITY -> ${ENEMY_TYPES[out.type]?.label || "TARGET"} +${pts}`, "good");
+    }
+  }
 }
 
 function pauseGame() {
@@ -410,7 +798,15 @@ function finishTrack() {
     ["CAMERABUGS", hitStats.pic_taker],
     ["MAIN CHARS", hitStats.attention_seeker],
     ["SPILLERS", hitStats.drink_spiller],
+    ["CREEPS", hitStats.creep],
+    ["USB WANNABES", hitStats.wannabe_dj],
     ["DECK RUSHERS", hitStats.deck_rusher],
+    ["THE PLOW", hitStats.the_plow],
+    ["WIRED", hitStats.wired],
+    ["MOSH BROS", hitStats.mosh_bro],
+    ["PLUR RAVERS", hitStats.plur_raver],
+    ["FAN CLACKERS", hitStats.fan_clacker],
+    ["DOOMSCROLLERS", hitStats.doomscroller],
     ["CLEAR BONUS", `+${clearBonus}`],
   ].forEach(([label, val]) => {
     const row = document.createElement("div");
@@ -462,7 +858,8 @@ function fireWeapon() {
   recoilPitch += onBeat ? 0.017 : 0.012;
   recoilRoll += (Math.random() - 0.5) * 0.012;
   recoilFov += onBeat ? 1.8 : 1.1;
-  postFlash = Math.min(0.72, (onBeat ? 0.34 : 0.22) + res.beam.intensity * 0.14);
+  const flashScale = lowStrobe ? 0.36 : 1.0;
+  postFlash = Math.min(0.72, ((onBeat ? 0.34 : 0.22) + res.beam.intensity * 0.14) * flashScale);
   postChroma = Math.min(1.0, (onBeat ? 0.48 : 0.30) + res.beam.intensity * 0.22);
 
   if (res.hits.length === 0) {
@@ -475,9 +872,10 @@ function fireWeapon() {
     onBeat,
     isCrit: primary.isCrit,
     isDrop: audio.state.isDrop,
+    eqKill: abilityState.eqActive > 0,
     hitPos: primary.hitPos,
   });
-  if (out.kind !== "enemy") {
+  if (out.kind !== "enemy" && out.kind !== "enemy_armor") {
     postRedPulse = Math.max(postRedPulse, 0.72);
   }
   if (res.autoReload && rifle.startReload()) audio.playReload();
@@ -578,6 +976,12 @@ window.addEventListener("keydown", (e) => {
     } else if (code === "KeyF" || code === "Space") {
       e.preventDefault();
       input.adsToggle = !input.adsToggle;
+    } else if (code === "KeyQ") {
+      triggerEqKill();
+    } else if (code === "KeyE") {
+      triggerDispatch();
+    } else if (code === "KeyC") {
+      triggerFlood();
     }
   } else if (mode === "paused" && (code === "KeyP" || code === "Escape")) {
     resumeGame();
@@ -594,27 +998,41 @@ window.addEventListener("keyup", (e) => {
 // UI Button Bindings
 document.getElementById("btn-start").addEventListener("click", () => {
   totalSetScore = 0;
-  startLevel(0);
+  startLevel(0, "night");
 });
 document.getElementById("btn-resume").addEventListener("click", resumeGame);
-document.getElementById("btn-restart-pause").addEventListener("click", () => startLevel(levelIndex));
-document.getElementById("btn-retry-go").addEventListener("click", () => startLevel(levelIndex));
+document.getElementById("btn-restart-pause").addEventListener("click", () => startLevel(playMode === "night" ? activeNightIdx : levelIndex, playMode));
+document.getElementById("btn-retry-go").addEventListener("click", () => startLevel(playMode === "night" ? activeNightIdx : levelIndex, playMode));
 document.getElementById("btn-retry-sum").addEventListener("click", () => {
   totalSetScore = Math.max(0, totalSetScore - trackScore);
-  startLevel(levelIndex);
+  startLevel(playMode === "night" ? activeNightIdx : levelIndex, playMode);
 });
 document.getElementById("btn-next-track").addEventListener("click", () => {
-  if (mode === "victory") {
+  if (mode === "victory" || playMode === "night") {
     totalSetScore = 0;
-    startLevel(0);
+    startLevel(0, "night");
   } else {
-    startLevel(levelIndex + 1);
+    const nextFree = LEVELS.find((l) => l.index > levelIndex && !l.vault);
+    startLevel(nextFree ? nextFree.index : 0, "single");
   }
+});
+document.getElementById("btn-vault-action").addEventListener("click", () => {
+  totalSetScore = 0;
+  startLevel(0, "night");
+});
+document.getElementById("btn-vault-title").addEventListener("click", () => {
+  audio.stopTrack();
+  unlockPointerSafe();
+  mode = "title";
+  renderNightStrip();
+  entities.populateCrowd(LEVELS[0].crowdCount);
+  setOverlayVisible("title");
 });
 document.getElementById("btn-quit-title").addEventListener("click", () => {
   audio.stopTrack();
   unlockPointerSafe();
   mode = "title";
+  renderNightStrip();
   entities.populateCrowd(LEVELS[0].crowdCount);
   setOverlayVisible("title");
 });
@@ -630,17 +1048,44 @@ ui.sensSlider.addEventListener("input", () => {
 ui.invertY.addEventListener("change", () => {
   input.invertY = ui.invertY.checked;
 });
+if (ui.lowStrobe) {
+  ui.lowStrobe.addEventListener("change", () => {
+    lowStrobe = ui.lowStrobe.checked;
+    try {
+      localStorage.setItem("util_cd_low_strobe", lowStrobe ? "1" : "0");
+    } catch (_) {}
+  });
+}
 
-// Populate level select pills on title screen
+// Populate Night Set vault strip + Free Play catalog pills on title screen
+renderNightStrip();
 const levelPicker = document.getElementById("level-picker");
 LEVELS.forEach((lvl) => {
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = "lvl-btn";
-  btn.textContent = `${lvl.code} · ${lvl.title}`;
+  const isVaultLocked = Boolean(lvl.vault && !isTrackPastRelease(lvl));
+  btn.className = "lvl-btn" + (lvl.vault ? " vault" : "");
+  btn.textContent = lvl.vault
+    ? `${lvl.title} [${isVaultLocked ? (lvl.releaseLabel || "VAULT") : "LIVE"}]`
+    : lvl.title;
   btn.addEventListener("click", () => {
+    if (lvl.vault) {
+      // Check rolling release / vault endpoint directly instead of leaking static URL
+      trackScore = 0;
+      vibe = 100;
+      showVaultOverlay({
+        eyebrow: `${lvl.code} // ${isVaultLocked ? "VAULTED" : "RELEASED"}`,
+        title: lvl.title,
+        message: isVaultLocked
+          ? `${lvl.unlockRule}`
+          : "RELEASE DATE PASSED — PLAY NIGHT OR CHECK R2 VAULT ENDPOINT.",
+        buttonLabel: "PLAY NIGHT (6-TRK MIX)",
+        actionMode: "night",
+      });
+      return;
+    }
     totalSetScore = 0;
-    startLevel(lvl.index);
+    startLevel(lvl.index, "single");
   });
   levelPicker.appendChild(btn);
 });
@@ -656,14 +1101,40 @@ function formatTime(sec) {
   return `${m}:${String(rem).padStart(2, "0")}`;
 }
 
+function updateAbilityPill(pill, fill, stateEl, unlocked, activeLeft, cdLeft, maxCd) {
+  if (!pill) return;
+  pill.classList.toggle("locked", !unlocked);
+  pill.classList.toggle("active", unlocked && activeLeft > 0);
+  pill.classList.toggle("ready", unlocked && activeLeft <= 0 && cdLeft <= 0);
+  if (!unlocked) {
+    stateEl.textContent = "LOCKED";
+    fill.style.width = "0%";
+  } else if (activeLeft > 0) {
+    stateEl.textContent = "ACTIVE";
+    fill.style.width = "100%";
+  } else if (cdLeft > 0) {
+    stateEl.textContent = `${Math.ceil(cdLeft)}S`;
+    fill.style.width = `${Math.round(((maxCd - cdLeft) / maxCd) * 100)}%`;
+  } else {
+    stateEl.textContent = "READY";
+    fill.style.width = "100%";
+  }
+}
+
 function updateHUD(level, audioState, entState) {
   const rState = rifle.getState();
+  const isNight = playMode === "night";
+  const sliceElapsed = isNight ? Math.max(0, audioState.elapsedSec - (level.nightStartSec || 0)) : audioState.elapsedSec;
+  const targetDur = isNight ? (level.nightDurSec || 60) : (audioState.durationSec || level.durationSec);
+  const pct = Math.max(0, Math.min(1, sliceElapsed / Math.max(1, targetDur)));
+
+  if (ui.clock) ui.clock.textContent = isNight ? (level.clockLabel || "02:00") : "FREE";
   ui.trackCode.textContent = level.code;
   ui.trackTitle.textContent = level.title;
   ui.bpm.textContent = `${audioState.bpm || level.bpm} BPM`;
-  if (ui.audioTag) ui.audioTag.textContent = audioState.audioMode || "READY";
-  ui.timeLeft.textContent = formatTime(level.durationSec - audioState.elapsedSec);
-  ui.progressBar.style.width = `${Math.round(audioState.progress * 100)}%`;
+  if (ui.audioTag) ui.audioTag.textContent = audioState.crossfadeActive ? "MIXING..." : (audioState.audioMode || "READY");
+  ui.timeLeft.textContent = formatTime(targetDur - sliceElapsed);
+  ui.progressBar.style.width = `${Math.round(pct * 100)}%`;
   ui.score.textContent = String(trackScore);
   ui.combo.textContent = combo > 1 ? `x${(1 + Math.min(2.0, (combo - 1) * 0.15)).toFixed(2)}` : "x1.00";
   ui.vibeVal.textContent = `${Math.round(vibe)}%`;
@@ -678,8 +1149,13 @@ function updateHUD(level, audioState, entState) {
     el.classList.toggle("reloading", rState.reloading);
   });
 
-  ui.breachBanner.hidden = breachFlashTimer <= 0 && entState.rusherAlert < 0.35;
+  updateAbilityPill(ui.abEq, ui.abEqFill, ui.abEqState, isAbilityUnlocked("eq_kill"), abilityState.eqActive, abilityState.eqCd, ABILITIES.eq_kill.cooldown);
+  updateAbilityPill(ui.abDispatch, ui.abDispatchFill, ui.abDispatchState, isAbilityUnlocked("dispatch"), abilityState.dispatchActive, abilityState.dispatchCd, ABILITIES.dispatch.cooldown);
+  updateAbilityPill(ui.abFlood, ui.abFloodFill, ui.abFloodState, isAbilityUnlocked("flood"), abilityState.floodActive, abilityState.floodCd, ABILITIES.flood.cooldown);
+
+  ui.breachBanner.hidden = breachFlashTimer <= 0 && entState.rusherAlert < 0.35 && entState.usbHijack < 0.5;
   ui.dropBanner.hidden = !audioState.isDrop && dropBannerTimer <= 0;
+  if (ui.nightBanner) ui.nightBanner.hidden = nightBannerTimer <= 0;
 
   // Beat-locked pulsing ring around crosshair & ADS scope
   const locked = isOnBeat(audioState);
@@ -774,25 +1250,79 @@ function tick(now) {
     simDt = dt * 0.14;
   }
 
-  const entState = entities.update(isPlaying ? simDt : mode === "title" ? dt : 0, audio.state, activeLevel, isPlaying, camera);
-  dj.update(audio.state, clockSec, entState.rusherAlert);
-  club.update(audio.state, activeLevel, clockSec, entState.rusherAlert, camera);
+  const entState = entities.update(
+    isPlaying ? simDt : mode === "title" ? dt : 0,
+    audio.state,
+    activeLevel,
+    isPlaying,
+    camera,
+    { eqKill: abilityState.eqActive > 0, flood: abilityState.floodActive > 0, lowStrobe }
+  );
+  dj.update(audio.state, clockSec, Math.max(entState.rusherAlert, entState.usbHijack));
+  club.update(audio.state, activeLevel, clockSec, entState.rusherAlert, camera, {
+    eqKill: abilityState.eqActive > 0,
+    flood: abilityState.floodActive > 0,
+    lowStrobe,
+    usbHijack: entState.usbHijack,
+  });
   rifle.update(dt, input.zoomAlpha, input.holdBreath, clockSec);
 
   if (isPlaying) {
+    abilityState.eqCd = Math.max(0, abilityState.eqCd - dt);
+    abilityState.eqActive = Math.max(0, abilityState.eqActive - dt);
+    abilityState.dispatchCd = Math.max(0, abilityState.dispatchCd - dt);
+    abilityState.dispatchActive = Math.max(0, abilityState.dispatchActive - dt);
+    abilityState.floodCd = Math.max(0, abilityState.floodCd - dt);
+    abilityState.floodActive = Math.max(0, abilityState.floodActive - dt);
+
     if (entState.vibeDrain > 0) {
       vibe = Math.max(0, vibe - entState.vibeDrain);
     }
     if (breachFlashTimer > 0) breachFlashTimer = Math.max(0, breachFlashTimer - dt);
     if (dropBannerTimer > 0) dropBannerTimer = Math.max(0, dropBannerTimer - dt);
+    if (nightBannerTimer > 0) nightBannerTimer = Math.max(0, nightBannerTimer - dt);
     if (hitmarkerTimer > 0) hitmarkerTimer = Math.max(0, hitmarkerTimer - dt);
 
     updateHUD(activeLevel, audio.state, entState);
 
     if (vibe <= 0) {
       failTrack();
-    } else if (!audio.state.loading && audio.state.elapsedSec >= audio.state.durationSec) {
-      finishTrack();
+    } else if (!audio.state.loading) {
+      if (playMode === "night") {
+        if (audio.crossfadeSwapped) {
+          audio.crossfadeSwapped = false;
+          advanceNightTrack(true);
+        } else {
+          const sliceElapsed = audio.state.elapsedSec - (activeLevel.nightStartSec || 0);
+          const sliceDur = activeLevel.nightDurSec || 60;
+          const nextLvl = activeNightIdx < NIGHT_SET.length - 1 ? NIGHT_SET[activeNightIdx + 1] : null;
+
+          if (nextLvl?.vault && sliceElapsed >= sliceDur - 5.5 && sliceElapsed < sliceDur && vaultResolvedForId !== nextLvl.id && !vaultPendingOverlay && !vaultRequestPending) {
+            resolveVaultTransition(nextLvl, false);
+          } else if (nextLvl && !nightCrossfadeTriggered && sliceElapsed >= sliceDur - 4.0 && sliceElapsed < sliceDur) {
+            const urlForNext = nextLvl.vault ? (vaultResolvedForId === nextLvl.id ? vaultResolvedUrl : null) : null;
+            if (!nextLvl.vault || urlForNext) {
+              if (audio.startCrossfade(nextLvl, nextLvl.nightStartSec || 0, 4.0, urlForNext)) {
+                nightCrossfadeTriggered = true;
+              }
+            }
+          } else if (sliceElapsed >= sliceDur && !audio.crossfadeActive && !vaultRequestPending) {
+            if (!nextLvl) {
+              advanceNightTrack(false);
+            } else if (nextLvl.vault) {
+              if (vaultResolvedForId === nextLvl.id && vaultResolvedUrl) {
+                advanceNightTrack(false, vaultResolvedUrl);
+              } else {
+                resolveVaultTransition(nextLvl, true);
+              }
+            } else {
+              advanceNightTrack(false);
+            }
+          }
+        }
+      } else if (audio.state.elapsedSec >= audio.state.durationSec) {
+        finishTrack();
+      }
     }
   }
 
@@ -805,12 +1335,13 @@ function tick(now) {
   postChroma = Math.max(0, postChroma - dt * 3.1);
   postRedPulse = Math.max(0, postRedPulse - dt * 1.6);
 
-  const dropKick = audio.state.isDrop ? audio.state.kickEnv * 0.22 : 0;
+  const dropKick = audio.state.isDrop ? audio.state.kickEnv * (lowStrobe ? 0.1 : 0.22) : 0;
+  const flashOut = Math.max(postFlash, entState.camFlashAlpha * (lowStrobe ? 0.45 : 1.0));
   ps2.render(scene, camera, {
     time: clockSec,
-    flash: Math.max(postFlash, entState.camFlashAlpha),
+    flash: flashOut,
     chroma: postChroma + dropKick,
-    redPulse: Math.max(postRedPulse, entState.rusherAlert * 0.35 * (Math.sin(clockSec * 14) * 0.5 + 0.5)),
+    redPulse: Math.max(postRedPulse, Math.max(entState.rusherAlert, entState.usbHijack) * 0.38 * (Math.sin(clockSec * 14) * 0.5 + 0.5)),
     zoom: input.zoomAlpha,
   });
 }

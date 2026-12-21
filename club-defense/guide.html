@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ÜTIL :: CLUB DEFENSE — FIELD GUIDE</title>
+  <meta name="description" content="Enemy dossier, counter-tactics, crew abilities, and Night Set rules for CLUB DEFENSE.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" href="../favicon.png" type="image/png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+
+<body class="guide-body">
+  <main class="guide-shell">
+    <header class="guide-header">
+      <div class="guide-brand">
+        <img class="guide-skull" src="./assets/util_skull_bone.png" alt="ÜTIL">
+        <div>
+          <div class="eyebrow">SCAFFOLD RIG 01 // FIELD MANUAL</div>
+          <h1 class="guide-title">CLUB DEFENSE GUIDE</h1>
+        </div>
+      </div>
+      <div class="guide-nav">
+        <a class="btn btn-primary" href="./">← PLAY CLUB DEFENSE</a>
+        <a class="btn btn-ghost" href="../">ÜTIL.COM</a>
+      </div>
+    </header>
+
+    <section class="guide-section">
+      <h2 class="guide-h2">01 // OBJECTIVE &amp; CONTROLS</h2>
+      <p class="guide-intro">
+        Hold the floor from the catwalk above DJ Forest. Watch the crowd for glow, props, sound cues,
+        and anyone breaking the groove — blind them on the beat before Floor Integrity runs out.
+        Hit an innocent dancer and they flash white/red, breaking your combo and costing points and floor energy.
+        Heavy targets show floating pips overhead — they take 2–3 hits to clear.
+      </p>
+      <div class="guide-controls">
+        <div><strong>LMB</strong> Strobe Fire (6-shot battery)</div>
+        <div><strong>RMB / F / SPACE</strong> Toggle Scope Zoom</div>
+        <div><strong>SHIFT</strong> Hold Breath (steady aim)</div>
+        <div><strong>A / D</strong> Shift along the catwalk to check flanks</div>
+        <div><strong>Q</strong> EQ Bass Kill (unlocks TRK 02)</div>
+        <div><strong>E</strong> Dispatch Security (unlocks TRK 03)</div>
+        <div><strong>C</strong> Shutter Flood (unlocks TRK 04)</div>
+        <div><strong>R</strong> Reload · <strong>M</strong> Mute · <strong>P / ESC</strong> Pause &amp; Settings</div>
+      </div>
+    </section>
+
+    <section class="guide-section">
+      <h2 class="guide-h2">02 // ENEMY DOSSIER</h2>
+      <div class="enemy-grid">
+
+        <!-- Yapper -->
+        <article class="enemy-card" style="--accent: #ff9c38">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="20" cy="20" r="6" />
+                <path d="M12 52V34c0-4 3-7 8-7s8 3 8 7v18" />
+                <circle cx="44" cy="20" r="6" />
+                <path d="M36 52V34c0-4 3-7 8-7s8 3 8 7v18" />
+                <path d="M29 14c3 3 3 9 0 12M33 10c5 5 5 15 0 20" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 01 · GEIGER &amp; UP · AMBER</div>
+              <h3 class="enemy-name">YAPPER</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Warm amber glow, soft amber floor ring, stiff face-to-face circle, pulsing <code>)))</code> waves, and loud chatter. <strong>No overhead chevron.</strong></dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>They never stop on their own. Left unchecked, a talking pair keeps dragging nearby dancers into a dead circle that kills the floor.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>Shoot <strong>anyone</strong> in the circle to break up the whole group at once. Hit <strong>[Q] EQ KILL</strong> to expose hidden talkers for bonus points.</dd>
+          </dl>
+        </article>
+
+        <!-- Camerabug -->
+        <article class="enemy-card" style="--accent: #8ad8ff">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="30" cy="24" r="6" />
+                <path d="M22 54V37c0-4 3-7 8-7s8 3 8 7v17" />
+                <path d="M36 33l8-15" stroke-linecap="round" />
+                <rect x="41" y="8" width="8" height="12" rx="1.5" />
+                <path d="M45 3v2M52 8l2-2M52 14h3" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 01 · GEIGER &amp; UP · ICE BLUE</div>
+              <h3 class="enemy-name">CAMERABUG</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Ice-blue glow, phone held high overhead with a bright screen. Listen for the rising whine and watch the flash bulb start blinking.</dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>Stands frozen filming the booth. Every flash blinds the room, ruins the mood, and drains Floor Integrity.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>Wait for or interrupt the blinking charge — hitting them right before the flash cancels it for a <code>FLASH DENIED</code> bonus and a refunded shot.</dd>
+          </dl>
+        </article>
+
+        <!-- Main Char -->
+        <article class="enemy-card" style="--accent: #ff4a18">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="32" cy="20" r="6" />
+                <path d="M24 46V33c0-3 3-6 8-6s8 3 8 6v13" />
+                <path d="M24 31L12 15M40 31l12-15M26 46l-6 10M38 46l6 10" stroke-linecap="round" />
+                <path d="M32 6l4-4h-8l4 4z" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 01 · GEIGER &amp; UP · HOT ORANGE</div>
+              <h3 class="enemy-name">MAIN CHAR</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Hot-orange glow, pulsing ring, small overhead marker, jumping and flailing both arms high over their head off-tempo.</dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>Wild jumping and spinning ruins the hypnotic groove around them and drags down the floor.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>Use <strong>RMB / F</strong> scope + <strong>SHIFT</strong> hold breath to land a dead-center hit for a <code>PINNED</code> bonus.</dd>
+          </dl>
+        </article>
+
+        <!-- Drink Spiller -->
+        <article class="enemy-card" style="--accent: #ffd24a">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M20 14h24l-4 28H24L20 14z" />
+                <path d="M23 26h18" />
+                <path d="M16 52c8-5 24-5 32 0" stroke-linecap="round" />
+                <circle cx="48" cy="36" r="2.5" fill="currentColor" stroke="none" />
+                <circle cx="52" cy="44" r="2" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 02 · CARGO &amp; UP · GOLD</div>
+              <h3 class="enemy-name">SPILLER</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Gold glow, pulsing amber ring, overhead marker, staggering sideways sloshing a bright yellow cup.</dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>Drops sticky amber puddles across the floor that trip up nearby dancers and steadily wear down the room.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>Take them out early before puddles pile up. Knocking out a Spiller helps clear recent spills faster.</dd>
+          </dl>
+        </article>
+
+        <!-- Creep -->
+        <article class="enemy-card" style="--accent: #ff2855">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="22" cy="22" r="5.5" />
+                <path d="M14 52l2-18c1-4 4-6 8-6h4l8 5" stroke-linecap="round" />
+                <circle cx="43" cy="20" r="5.5" stroke="#8fb8d8" />
+                <path d="M37 52V35c0-4 2-7 6-7s6 3 6 7v17" stroke="#8fb8d8" />
+                <path d="M37 36l12-2" stroke="#8fb8d8" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 03 · RAZOR WIRE &amp; UP · CRIMSON</div>
+              <h3 class="enemy-name">CREEP</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Crimson glow, red ring, and overhead marker hovering behind a pale blue dancer who freezes with crossed arms and keeps glancing back.</dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>Crowds a dancer relentlessly. Leave them unchecked too long and that dancer walks out, taking a chunk of Floor Integrity with them.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>Hit the <strong>crimson</strong> target (not the pale-blue dancer) or tap <strong>[E] DISPATCH</strong> to send Security right over for a <code>PROTECTED</code> bonus.</dd>
+          </dl>
+        </article>
+
+        <!-- USB Wannabe DJ -->
+        <article class="enemy-card" style="--accent: #38f0ff">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <rect x="20" y="24" width="24" height="30" rx="3" />
+                <rect x="24" y="10" width="16" height="14" />
+                <path d="M28 15v4M36 15v4" stroke-linecap="round" />
+                <circle cx="32" cy="40" r="4" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 04 · TRENCH &amp; UP · CYAN</div>
+              <h3 class="enemy-name">USB WANNABE</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Cyan glow, blinking cyan USB stick held out forward, and overhead marker sneaking up the dark outer walls toward the booth stairs.</dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>Flanks around the pillars, climbs the side stairs, and rushes the decks behind DJ Forest — wrecking the mix and draining the floor fast.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>Lean along the catwalk with <strong>A / D</strong> to catch flanks early, or pop <strong>[C] FLOOD</strong> when the haze gets thick. Stopping them before they reach the booth earns <code>NOT ON LINEUP</code>.</dd>
+          </dl>
+        </article>
+
+        <!-- Deck Rusher -->
+        <article class="enemy-card" style="--accent: #ff1e00">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M32 6l6 8H26l6-8z" fill="currentColor" stroke="none" transform="rotate(180 32 10)" />
+                <circle cx="32" cy="24" r="5.5" />
+                <path d="M22 40l10-8 12 6M26 42l-8 14M34 40l10 16" stroke-linecap="round" />
+                <path d="M8 52h48" stroke-dasharray="6 4" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 04–05 · TRENCH/TANK · RED</div>
+              <h3 class="enemy-name">DECK RUSHER</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Bright signal-red glow, pulsing red ring, and a tall downward red chevron sprinting straight toward the front barrier gaps (<code>BREACH</code> alarm).</dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>Rushes the front rail and shakes it hard, draining Floor Integrity quickly until knocked back.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>Blast them backward with your strobe (<code>DECK SAVED</code>) or tap <strong>[E] DISPATCH</strong> to have Security pull them off the rail.</dd>
+          </dl>
+        </article>
+
+        <!-- Doomscroller -->
+        <article class="enemy-card" style="--accent: #e8f0ff">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="32" cy="18" r="5.5" />
+                <path d="M24 54V36c0-4 3-7 8-7s8 3 8 7v18" />
+                <rect x="27" y="34" width="10" height="14" rx="1.5" fill="rgba(232,240,255,0.22)" />
+                <path d="M24 34l4 6M40 34l-4 6" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 01 · GEIGER &amp; UP · 1 HIT · COLD WHITE</div>
+              <h3 class="enemy-name">DOOMSCROLLER</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Cold-white glow and ring, standing dead still mid-floor staring straight down at a bright phone at chest height. <strong>No camera flash or chevron.</strong></dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>Freezes like a pole in the middle of the crowd, killing the momentum around them and slowly draining the floor.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>One clean shot clears them (<code>LOGGED OFF</code>). Good easy target for keeping your combo rolling.</dd>
+          </dl>
+        </article>
+
+        <!-- Wired -->
+        <article class="enemy-card" style="--accent: #a8ff28">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <rect x="18" y="8" width="12" height="5" fill="currentColor" stroke="none" />
+                <rect x="34" y="8" width="12" height="5" fill="currentColor" stroke="none" />
+                <circle cx="32" cy="24" r="6" />
+                <rect x="23" y="21" width="18" height="6" rx="1" fill="#101214" />
+                <path d="M24 44l8-13 8 13M26 44l-5 12M38 44l5 12M14 26l6-2M44 24l6 2" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 02 · CARGO &amp; UP · 2 HITS · ACID LIME</div>
+              <h3 class="enemy-name">WIRED</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Acid-lime glow, lime ring, <strong>2 floating pips</strong>, dark shades, and frantic darting across the floor.</dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>Refuses to go down in one shot. Knock their shades off and they bolt even faster until you land a second hit.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>First hit pops the shades off (<code>SHADES OFF</code>); track the dash and land the second shot to clear them (<code>DE-SHADED</code>).</dd>
+          </dl>
+        </article>
+
+        <!-- PLUR Raver -->
+        <article class="enemy-card" style="--accent: #ff66cc">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <rect x="10" y="6" width="44" height="16" rx="2" stroke="#66ffff" />
+                <path d="M18 14h28" stroke="#ffff66" />
+                <circle cx="32" cy="33" r="5.5" />
+                <rect x="24" y="30" width="16" height="5" fill="#101214" />
+                <path d="M22 46l10-7 10 7M26 46l-4 11M38 46l4 11" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 02 · CARGO &amp; UP · 2 HITS · RAINBOW</div>
+              <h3 class="enemy-name">PLUR RAVER</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Cycling rainbow glow, goggles, <strong>2 floating pips</strong>, off-beat bouncing, and a loud speech bubble: <em>"THAT DROP SUCKED!"</em>, <em>"WHO HAS MOLLY?"</em>, <em>"WHERE'S THE EDM STAGE?"</em>, <em>"WHO IS THIS GUY?"</em></dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>Wanders through the dark warehouse asking for mainstage drops and ruining the mood until removed.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>First shot knocks off the goggles (<code>GOGGLES OFF</code>); second shot clears them (<code>WRONG STAGE</code>).</dd>
+          </dl>
+        </article>
+
+        <!-- Fan Clacker -->
+        <article class="enemy-card" style="--accent: #ff44ee">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M32 34L12 16a26 26 0 0 1 40 0L32 34z" fill="rgba(255,68,238,0.22)" />
+                <path d="M32 34V10M32 34L20 13M32 34l12-21" />
+                <circle cx="24" cy="40" r="5" />
+                <path d="M18 56V47c0-3 3-5 6-5s6 2 6 5v9" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 03 · RAZOR WIRE &amp; UP · 1 HIT · MAGENTA</div>
+              <h3 class="enemy-name">FAN CLACKER</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Hot-magenta glow, ring, overhead marker, and a giant folding fan snapping open with a sharp double <strong>CLACK-CLACK</strong> over the track.</dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>Clacks straight over the music off-beat, killing the groove and draining the floor.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>Follow the sound to the magenta fan. Hitting them <strong>on beat</strong> awards <code>FAN BANNED</code> and refunds a shot.</dd>
+          </dl>
+        </article>
+
+        <!-- The Plow -->
+        <article class="enemy-card" style="--accent: #c8d6e8">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <rect x="13" y="7" width="10" height="5" fill="currentColor" stroke="none" />
+                <rect x="27" y="7" width="10" height="5" fill="currentColor" stroke="none" />
+                <rect x="41" y="7" width="10" height="5" fill="currentColor" stroke="none" />
+                <circle cx="32" cy="22" r="6" />
+                <path d="M19 54V33c0-4 4-6 13-6s13 2 13 6v21" />
+                <path d="M10 40l-6 5 6 5M54 40l6 5-6 5" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 03 · RAZOR WIRE &amp; UP · 3 HITS · STEEL</div>
+              <h3 class="enemy-name">THE PLOW</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Towering steel-white body, <strong>3 floating pips</strong>, silver floor ring, and raised marker marching straight from the back wall toward the rail.</dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>Bulldozes straight through the dancefloor shoving dancers aside. If he reaches the front rail, he wears down the floor fast.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>Shoot <strong>on beat</strong> to stagger him back and crack two pips at once, then finish him off (<code>PLOW STOPPED</code>). Or send <strong>[E] DISPATCH</strong> to clear him immediately.</dd>
+          </dl>
+        </article>
+
+        <!-- Mosh Bro -->
+        <article class="enemy-card" style="--accent: #ff6420">
+          <div class="enemy-top">
+            <div class="enemy-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+                <rect x="18" y="8" width="12" height="5" fill="currentColor" stroke="none" />
+                <rect x="34" y="8" width="12" height="5" fill="currentColor" stroke="none" />
+                <circle cx="32" cy="24" r="6" />
+                <path d="M22 46V33c0-3 4-5 10-5s10 2 10 5v13M22 33L7 22M42 33l15-11M22 46l-7 11M42 46l7 11" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div>
+              <div class="enemy-meta">TRK 04 · TRENCH &amp; UP · 2 HITS · FIERY ORANGE</div>
+              <h3 class="enemy-name">MOSH BRO</h3>
+            </div>
+          </div>
+          <dl class="enemy-dl">
+            <dt>VISUAL / AUDIO TELL</dt>
+            <dd>Broad fiery-orange body spinning non-stop with arms flailing straight out and <strong>2 floating pips</strong>, opening a big empty hole in the crowd around him.</dd>
+            <dt>WHAT THEY DO</dt>
+            <dd>Shoves nearby dancers away in every direction and empties out the center of the floor.</dd>
+            <dt>HOW TO COMBAT</dt>
+            <dd>First hit shoves him back (<code>SHOVED BACK</code>); hit him again or send <strong>[E] DISPATCH</strong> straight into the pit.</dd>
+          </dl>
+        </article>
+
+      </div>
+    </section>
+
+    <section class="guide-section">
+      <h2 class="guide-h2">03 // CREW ABILITIES</h2>
+      <div class="ability-grid">
+        <div class="ability-card">
+          <div class="ab-card-head"><span class="ab-key">Q</span> <strong>EQ BASS KILL</strong> <span class="ab-unlock">TRK 02</span></div>
+          <p>Drops the bass out briefly and dims the room. Yappers stand out over the silence with louder chatter — clear them for <strong>CAUGHT IN 4K</strong>.</p>
+        </div>
+        <div class="ability-card">
+          <div class="ab-card-head"><span class="ab-key">E</span> <strong>SECURITY DISPATCH</strong> <span class="ab-unlock">TRK 03</span></div>
+          <p>Sends Security straight after whoever is near your crosshair (or the most urgent threat) to haul them out on the spot. Works great on Creeps, Rushers, and heavy targets.</p>
+        </div>
+        <div class="ability-card">
+          <div class="ab-card-head"><span class="ab-key">C</span> <strong>SHUTTER FLOOD</strong> <span class="ab-unlock">TRK 04</span></div>
+          <p>Blasts the warehouse bright to cut through heavy fog and light up every active offender's ring.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="guide-section">
+      <h2 class="guide-h2">04 // SCORING &amp; NIGHT SET</h2>
+      <div class="guide-two">
+        <div class="guide-box">
+          <h3>BONUS TIPS</h3>
+          <ul>
+            <li><strong>ON BEAT:</strong> Fire as the reticle ring glows orange on the kick to multiply your score and refund a shot.</li>
+            <li><strong>PINNED:</strong> Clean center hits pay extra.</li>
+            <li><strong>DROP:</strong> Heavy drops double your hit points.</li>
+            <li><strong>COMBO:</strong> Stack clean hits without blinding innocent dancers.</li>
+          </ul>
+        </div>
+        <div class="guide-box">
+          <h3>PLAY NIGHT (6-TRK MIX)</h3>
+          <ol>
+            <li><strong>02:00 GEIGER</strong> — Yappers · Camerabugs · Doomscrollers</li>
+            <li><strong>02:45 CARGO</strong> — + Spillers · Wired · PLUR · <code>[Q] EQ KILL</code></li>
+            <li><strong>03:30 RAZOR WIRE</strong> — + Creeps · The Plow · Clacker · <code>[E] DISPATCH</code></li>
+            <li><strong>04:15 TRENCH</strong> — + USB Wannabe · Mosh Bro · <code>[C] FLOOD</code></li>
+            <li><strong>05:00 TANK</strong> — Full crowd + Deck Rushers (Clear TRK 01–04)</li>
+            <li><strong>05:45 CORRODED</strong> — Keep the floor strong through Tank</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <footer class="guide-footer">
+      <a class="btn btn-primary" href="./">LAUNCH CLUB DEFENSE</a>
+      <a class="back-link" href="../">← ÜTIL.COM</a>
+    </footer>
+  </main>
+</body>
+
+</html>

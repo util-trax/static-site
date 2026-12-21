@@ -19,6 +19,7 @@ export class ClubAudioEngine {
     this.musicBus = null;
     this.sfxBus = null;
     this.musicFilter = null;
+    this.musicHighpass = null;
     this.analyser = null;
     this.fftData = null;
     this.noiseBuffer = null;
@@ -27,6 +28,18 @@ export class ClubAudioEngine {
     this.beatmapsPromise = null;
     this.bufferCache = new Map();
     this.currentSource = null;
+    this.incomingSource = null;
+    this.deckAGain = null;
+    this.deckBGain = null;
+    this.deckAFilter = null;
+    this.deckBFilter = null;
+    this.activeDeck = "A";
+    this.crossfadeActive = false;
+    this.crossfadeStartCtx = 0;
+    this.crossfadeDur = 4.0;
+    this.crossfadeNextLevel = null;
+    this.crossfadeNextOffset = 0;
+    this.crossfadeSwapped = false;
     this.activeTrackToken = 0;
 
     this.muted = false;
@@ -43,6 +56,9 @@ export class ClubAudioEngine {
     this.clockAnchored = false;
     this.muffledUntil = 0;
     this.duckUntil = 0;
+    this.eqKillUntil = 0;
+    this.scratchUntil = 0;
+    this.eqKillActive = false;
 
     this.kickEnv = 0;
     this.hatEnv = 0;
@@ -109,11 +125,16 @@ export class ClubAudioEngine {
     this.master.connect(comp);
     comp.connect(this.ctx.destination);
 
-    // Music bus with low-pass filter (muffles briefly on deck breach)
+    // Music bus with dual DJ filters: lowpass (breach muffle) + highpass (EQ bass kill!)
     this.musicFilter = this.ctx.createBiquadFilter();
     this.musicFilter.type = "lowpass";
     this.musicFilter.frequency.value = 20000;
     this.musicFilter.Q.value = 1.0;
+
+    this.musicHighpass = this.ctx.createBiquadFilter();
+    this.musicHighpass.type = "highpass";
+    this.musicHighpass.frequency.value = 20;
+    this.musicHighpass.Q.value = 1.8;
 
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 512;
@@ -122,7 +143,30 @@ export class ClubAudioEngine {
 
     this.musicBus = this.ctx.createGain();
     this.musicBus.gain.value = 0.90;
-    this.musicBus.connect(this.musicFilter);
+
+    this.deckAGain = this.ctx.createGain();
+    this.deckAGain.gain.value = 1.0;
+    this.deckBGain = this.ctx.createGain();
+    this.deckBGain.gain.value = 0.0;
+
+    // Per-deck filters allow clean DJ HPF-wash-out / LPF-sweep-in across different BPMs
+    this.deckAFilter = this.ctx.createBiquadFilter();
+    this.deckAFilter.type = "highpass";
+    this.deckAFilter.frequency.value = 20;
+    this.deckAFilter.Q.value = 1.2;
+
+    this.deckBFilter = this.ctx.createBiquadFilter();
+    this.deckBFilter.type = "highpass";
+    this.deckBFilter.frequency.value = 20;
+    this.deckBFilter.Q.value = 1.2;
+
+    this.deckAFilter.connect(this.deckAGain);
+    this.deckBFilter.connect(this.deckBGain);
+    this.deckAGain.connect(this.musicBus);
+    this.deckBGain.connect(this.musicBus);
+
+    this.musicBus.connect(this.musicHighpass);
+    this.musicHighpass.connect(this.musicFilter);
     this.musicFilter.connect(this.analyser);
     this.analyser.connect(this.master);
 
@@ -159,13 +203,43 @@ export class ClubAudioEngine {
       } catch (_) {}
       this.currentSource = null;
     }
+    if (this.incomingSource) {
+      try {
+        this.incomingSource.onended = null;
+        this.incomingSource.stop();
+        this.incomingSource.disconnect();
+      } catch (_) {}
+      this.incomingSource = null;
+    }
+    this.crossfadeActive = false;
+    this.crossfadeNextLevel = null;
+    this.crossfadeSwapped = false;
+    if (this.deckAGain && this.deckBGain && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.deckAGain.gain.cancelScheduledValues(now);
+      this.deckBGain.gain.cancelScheduledValues(now);
+      this.deckAGain.gain.setValueAtTime(1.0, now);
+      this.deckBGain.gain.setValueAtTime(0.0, now);
+      if (this.deckAFilter) {
+        this.deckAFilter.type = "highpass";
+        this.deckAFilter.frequency.cancelScheduledValues(now);
+        this.deckAFilter.frequency.setValueAtTime(20, now);
+      }
+      if (this.deckBFilter) {
+        this.deckBFilter.type = "highpass";
+        this.deckBFilter.frequency.cancelScheduledValues(now);
+        this.deckBFilter.frequency.setValueAtTime(20, now);
+      }
+      this.activeDeck = "A";
+    }
   }
 
-  async _decodeTrack(level) {
-    if (this.bufferCache.has(level.id)) {
+  async _decodeTrack(level, urlOverride = null) {
+    if (!urlOverride && this.bufferCache.has(level.id)) {
       return this.bufferCache.get(level.id);
     }
-    const url = level.audioUrl || `./audio/${level.id}.mp3`;
+    const url = urlOverride || level.audioUrl || `./audio/${level.id}.mp3`;
+    if (!url) throw new Error("No audio URL configured");
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const arr = await res.arrayBuffer();
@@ -179,7 +253,10 @@ export class ClubAudioEngine {
     if (!this.ctx || !buffer) return;
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
-    src.connect(this.musicBus);
+    this.activeDeck = "A";
+    this.deckAGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
+    this.deckBGain.gain.setValueAtTime(0.0, this.ctx.currentTime);
+    src.connect(this.deckAFilter || this.deckAGain);
     const safeOffset = Math.max(0, Math.min(buffer.duration - 0.05, offsetSec));
     const startAt = this.ctx.currentTime + 0.04;
     src.start(startAt, safeOffset);
@@ -188,7 +265,80 @@ export class ClubAudioEngine {
     this.clockAnchored = true;
   }
 
-  startTrack(level) {
+  /**
+   * Club DJ filter-wash transition across mismatched BPMs (zero clashing kicks!):
+   * - Outgoing deck sweeps UP through a high-pass filter (20 -> 2400 Hz) and ducks
+   *   out cleanly before the halfway point so the old kick leaves immediately.
+   * - Incoming deck starts right on a bar boundary after a brief HPF/LPF air gap,
+   *   sweeping OPEN through a low-pass filter (420 -> 20000 Hz) as it takes over.
+   */
+  startCrossfade(nextLevel, nextOffsetSec = 0, durSec = 4.0, urlOverride = null) {
+    if (!nextLevel || this.crossfadeActive || !this.ctx || !this.active) return false;
+    const buf = this.bufferCache.get(nextLevel.id);
+    if (!buf) {
+      this.preloadTrack(nextLevel, urlOverride);
+      return false;
+    }
+    const now = this.ctx.currentTime;
+    const outDeck = this.activeDeck === "A" ? this.deckAGain : this.deckBGain;
+    const inDeck = this.activeDeck === "A" ? this.deckBGain : this.deckAGain;
+    const outFilter = this.activeDeck === "A" ? this.deckAFilter : this.deckBFilter;
+    const inFilter = this.activeDeck === "A" ? this.deckBFilter : this.deckAFilter;
+
+    // Wait slightly so incoming track lands cleanly ~halfway through wash (no dual-kick mush!)
+    const startDelay = Math.min(durSec * 0.42, 1.65);
+    const inStartAt = now + startDelay;
+    const inSweepDur = Math.max(0.8, durSec - startDelay);
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(inFilter || inDeck);
+    const safeOff = Math.max(0, Math.min(buf.duration - 0.5, nextOffsetSec));
+    src.start(inStartAt, safeOff);
+
+    // Outgoing: fast HPF bass-kill wash-out + smooth fade to zero before incoming peaks
+    outDeck.gain.cancelScheduledValues(now);
+    outDeck.gain.setValueAtTime(1.0, now);
+    outDeck.gain.linearRampToValueAtTime(0.55, now + startDelay * 0.65);
+    outDeck.gain.exponentialRampToValueAtTime(0.001, now + durSec * 0.88);
+    outDeck.gain.setValueAtTime(0.0, now + durSec);
+
+    if (outFilter) {
+      outFilter.type = "highpass";
+      outFilter.Q.value = 1.6;
+      outFilter.frequency.cancelScheduledValues(now);
+      outFilter.frequency.setValueAtTime(20, now);
+      outFilter.frequency.exponentialRampToValueAtTime(480, now + 0.55);
+      outFilter.frequency.exponentialRampToValueAtTime(2600, now + durSec * 0.9);
+    }
+
+    // Incoming: tucked warm under LPF during gap, opens cleanly into full-range kick!
+    inDeck.gain.cancelScheduledValues(now);
+    inDeck.gain.setValueAtTime(0.0, now);
+    inDeck.gain.setValueAtTime(0.001, inStartAt);
+    inDeck.gain.linearRampToValueAtTime(1.0, inStartAt + Math.min(0.65, inSweepDur * 0.4));
+
+    if (inFilter) {
+      inFilter.type = "lowpass";
+      inFilter.Q.value = 1.1;
+      inFilter.frequency.cancelScheduledValues(now);
+      inFilter.frequency.setValueAtTime(420, now);
+      inFilter.frequency.setValueAtTime(420, inStartAt);
+      inFilter.frequency.exponentialRampToValueAtTime(20000, inStartAt + Math.min(1.6, inSweepDur * 0.85));
+    }
+
+    this.incomingSource = src;
+    this.crossfadeActive = true;
+    this.crossfadeStartCtx = inStartAt;
+    this.crossfadeFinishCtx = now + durSec;
+    this.crossfadeDur = durSec;
+    this.crossfadeNextLevel = nextLevel;
+    this.crossfadeNextOffset = safeOff;
+    this.crossfadeSwapped = false;
+    return true;
+  }
+
+  startTrack(level, startOffsetSec = 0, urlOverride = null) {
     this.ensureContext();
     this._stopSource();
     const token = ++this.activeTrackToken;
@@ -199,8 +349,11 @@ export class ClubAudioEngine {
     this.paused = false;
     this.loading = true;
     this.audioMode = "LOADING";
-    this.elapsedSec = 0;
+    this.elapsedSec = startOffsetSec;
     this.clockAnchored = false;
+    this.eqKillUntil = 0;
+    this.eqKillActive = false;
+    this.scratchUntil = 0;
     this.kickEnv = 0;
     this.hatEnv = 0;
     this.smoothSub = 0;
@@ -219,12 +372,12 @@ export class ClubAudioEngine {
           this.audioMode = "CLOCK ONLY";
           return;
         }
-        const buf = await this._decodeTrack(level);
+        const buf = await this._decodeTrack(level, urlOverride);
         if (token !== this.activeTrackToken || !this.active) return;
         this.loading = false;
-        this.audioMode = "MASTER 160K";
+        this.audioMode = urlOverride ? "VAULT STREAM" : "MASTER 160K";
         if (!this.paused) {
-          this._playBufferAt(buf, 0);
+          this._playBufferAt(buf, startOffsetSec);
         }
       } catch (_) {
         if (token !== this.activeTrackToken) return;
@@ -263,9 +416,11 @@ export class ClubAudioEngine {
   /**
    * Preload next track quietly during track summary so transitions feel instant.
    */
-  preloadTrack(level) {
-    if (!level || !this.ctx || this.bufferCache.has(level.id)) return;
-    this._decodeTrack(level).catch(() => {});
+  preloadTrack(level, urlOverride = null) {
+    if (!level || !this.ctx) return;
+    if (!urlOverride && this.bufferCache.has(level.id)) return;
+    if (!urlOverride && !level.audioUrl) return;
+    this._decodeTrack(level, urlOverride).catch(() => {});
   }
 
   /**
@@ -339,8 +494,48 @@ export class ClubAudioEngine {
 
       if (this.musicFilter && this.ctx) {
         const now = this.ctx.currentTime;
+        this.eqKillActive = now < this.eqKillUntil;
         this.musicFilter.frequency.setTargetAtTime(now < this.muffledUntil ? 420 : 20000, now, 0.08);
+        if (this.musicHighpass) {
+          this.musicHighpass.frequency.setTargetAtTime(this.eqKillActive ? 1420 : 20, now, this.eqKillActive ? 0.04 : 0.03);
+        }
         this.musicBus.gain.setTargetAtTime(now < this.duckUntil ? 0.35 : 0.90, now, 0.06);
+
+        // Subtle turntable wobble when Wannabe DJ hijacks the CDJs
+        if (this.currentSource && this.currentSource.playbackRate) {
+          const wob = now < this.scratchUntil ? 1 + Math.sin(now * 26) * 0.075 : 1.0;
+          this.currentSource.playbackRate.setTargetAtTime(wob, now, 0.03);
+        }
+
+        // Complete crossfade deck swap cleanly once filter-wash concludes
+        if (this.crossfadeActive && now >= (this.crossfadeFinishCtx || this.crossfadeStartCtx + this.crossfadeDur)) {
+          try {
+            this.currentSource?.stop();
+            this.currentSource?.disconnect();
+          } catch (_) {}
+          this.currentSource = this.incomingSource;
+          this.incomingSource = null;
+          this.activeDeck = this.activeDeck === "A" ? "B" : "A";
+          const newFilter = this.activeDeck === "A" ? this.deckAFilter : this.deckBFilter;
+          const oldFilter = this.activeDeck === "A" ? this.deckBFilter : this.deckAFilter;
+          if (newFilter) {
+            newFilter.type = "highpass";
+            newFilter.frequency.cancelScheduledValues(now);
+            newFilter.frequency.setValueAtTime(20, now);
+          }
+          if (oldFilter) {
+            oldFilter.type = "highpass";
+            oldFilter.frequency.cancelScheduledValues(now);
+            oldFilter.frequency.setValueAtTime(20, now);
+          }
+          this.level = this.crossfadeNextLevel;
+          this.beatmap = this.beatmaps ? this.beatmaps[this.level.id] || null : null;
+          this.trackStartCtxTime = this.crossfadeStartCtx - this.crossfadeNextOffset;
+          this.elapsedSec = Math.max(0, now - this.trackStartCtxTime);
+          this.crossfadeActive = false;
+          this.crossfadeNextLevel = null;
+          this.crossfadeSwapped = true;
+        }
       }
     }
 
@@ -396,7 +591,91 @@ export class ClubAudioEngine {
     this.state.progress = progress;
     this.state.loading = this.loading;
     this.state.audioMode = this.audioMode;
+    this.state.eqKillActive = this.eqKillActive;
+    this.state.crossfadeActive = this.crossfadeActive;
     return this.state;
+  }
+
+  triggerEqKill(durSec = 2.8) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.eqKillUntil = t + durSec;
+    this.eqKillActive = true;
+    if (!this.muted) {
+      // Crisp HPF swoosh + sub-kick slam cue on drop back in
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(160, t);
+      osc.frequency.exponentialRampToValueAtTime(58, t + 0.22);
+      g.gain.setValueAtTime(0.18, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(t);
+      osc.stop(t + 0.26);
+    }
+  }
+
+  triggerDeckScratch(durSec = 1.4) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.scratchUntil = t + durSec;
+    if (this.muted || !this.noiseBuffer) return;
+    // Audible vinyl backspin / USB trainwreck chirp
+    [0, 0.14, 0.28].forEach((off, i) => {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.Q.value = 6.5;
+      bp.frequency.setValueAtTime(i % 2 === 0 ? 1800 : 900, t + off);
+      bp.frequency.exponentialRampToValueAtTime(i % 2 === 0 ? 520 : 2400, t + off + 0.11);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.18, t + off);
+      g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.12);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxBus);
+      src.start(t + off);
+      src.stop(t + off + 0.13);
+    });
+  }
+
+  playFloodBurst() {
+    if (!this.ctx || this.muted || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 1800;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.24, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    src.connect(hp);
+    hp.connect(g);
+    g.connect(this.sfxBus);
+    src.start(t);
+    src.stop(t + 0.38);
+  }
+
+  playNextTrackCue() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    [220, 329.63, 440].forEach((f, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "sine";
+      const s = t + i * 0.06;
+      osc.frequency.setValueAtTime(f, s);
+      g.gain.setValueAtTime(0.09, s);
+      g.gain.exponentialRampToValueAtTime(0.001, s + 0.36);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(s);
+      osc.stop(s + 0.38);
+    });
   }
 
   // --- Gameplay SFX ---
@@ -700,6 +979,60 @@ export class ClubAudioEngine {
     g.connect(this.sfxBus);
     osc.start(t);
     osc.stop(t + 0.48);
+  }
+
+  playArmorCrack() {
+    if (!this.ctx || this.muted || this.ctx.state !== "running") return;
+    const t = this.ctx.currentTime;
+    // Crisp sunglasses / armor shatter crack + metallic dink
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 3200;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.24, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      src.connect(hp);
+      hp.connect(g);
+      g.connect(this.sfxBus);
+      src.start(t);
+      src.stop(t + 0.10);
+    }
+    const osc = this.ctx.createOscillator();
+    const g2 = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(1180, t);
+    osc.frequency.exponentialRampToValueAtTime(340, t + 0.08);
+    g2.gain.setValueAtTime(0.16, t);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    osc.connect(g2);
+    g2.connect(this.sfxBus);
+    osc.start(t);
+    osc.stop(t + 0.10);
+  }
+
+  playFanClack() {
+    if (!this.ctx || this.muted || this.ctx.state !== "running" || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    // Unmistakable sharp wooden folding-fan double CLACK cutting straight over the techno!
+    [0, 0.11].forEach((off, i) => {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = i === 0 ? 2400 : 2850;
+      bp.Q.value = 4.2;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.22, t + off);
+      g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.032);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxBus);
+      src.start(t + off);
+      src.stop(t + off + 0.038);
+    });
   }
 
   playTrackClear() {

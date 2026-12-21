@@ -82,10 +82,10 @@ const HAIR_COLORS = [
   ["#d9d1c1", 1.4], ["#8b867c", 0.6], ["#7c2c18", 0.9], ["#a85a74", 0.5], ["#283655", 0.4],
 ];
 const EYE_COLORS = ["#2a1a10", "#3a2818", "#4a5a3a", "#3a4a5a", "#1a1410", "#4a3a22"];
-const DARKS = ["#1f2023", "#26272b", "#2c2d31", "#232428", "#2a2826"];
-const MIDS = ["#4b4d52", "#5c5a55", "#6e6f72", "#3d4148", "#57524a"];
-const LIGHTS = ["#d9d4ca", "#c9c3b8", "#e4dfd6", "#bdb8ae"];
-const COLORS = ["#4a5036", "#7a7156", "#2a3448", "#5c2228", "#7c3a20", "#3e5a6a", "#5a3c5e", "#8a8f3a", "#b8401c", "#9a9ea2", "#2f4a3a", "#6e2e36", "#464c5a", "#785a4a"];
+const DARKS = ["#15161a", "#1c1d22", "#23252b", "#18191e", "#202026"];
+const MIDS = ["#3a3e46", "#4b4f58", "#5b5f68", "#2d3340", "#474a52"];
+const LIGHTS = ["#e6e0d6", "#d8d1c6", "#f0ebe2", "#c8c2b8"];
+const COLORS = ["#1e2838", "#4d1824", "#1b3a32", "#782028", "#a8afb8", "#2a3548", "#c8381a", "#3d2638", "#5a1e28", "#3e5566"];
 
 function makePicker(rand) {
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
@@ -120,26 +120,26 @@ function makeLook(seed, gender) {
   const look = {
     id: `${gender}${seed}`,
     gender,
-    build: f ? weighted([["slim", 3.2], ["avg", 3], ["curvy", 2.6]]) : weighted([["slim", 2], ["avg", 4], ["broad", 2.2]]),
-    bust: f ? 0.015 + rand() * 0.022 : 0,
+    build: f ? weighted([["slim", 4.2], ["avg", 2.8], ["curvy", 3.0]]) : weighted([["slim", 2.6], ["avg", 4.2], ["broad", 3.2]]),
+    bust: f ? 0.018 + rand() * 0.022 : 0,
     skin: pick(SKIN_TONES),
     eye: pick(EYE_COLORS),
     hairColor: weighted(HAIR_COLORS),
     hair: f
       ? weighted([
-          ["long", 3.6],
-          ["wolf_cut", 2.4],
-          ["bob", 2.4],
-          ["high_pony", 2.6],
+          ["long", 4.2],
+          ["wolf_cut", 2.8],
+          ["bob", 2.6],
+          ["high_pony", 3.0],
           ["ponytail", 2.0],
           ["space_buns", 1.8],
-          ["braids", 1.8],
+          ["braids", 2.0],
           ["bun", 1.8],
-          ["pixie", 1.2],
-          ["curly", 1.6],
-          ["buzz", 0.6],
+          ["pixie", 1.1],
+          ["curly", 1.8],
+          ["buzz", 0.12],
         ])
-      : weighted([["short", 4], ["buzz", 2.4], ["undercut", 2.2], ["curly", 1.4], ["long", 1.0], ["shaved", 0.9]]),
+      : weighted([["short", 4.2], ["undercut", 3.4], ["curly", 1.8], ["long", 1.5], ["buzz", 1.1], ["shaved", 0.15]]),
     top: f
       ? weighted([
           ["crop_top", 2.6],
@@ -173,7 +173,7 @@ function makeLook(seed, gender) {
     earrings: f && chance(0.45),
     tattoo: chance(0.22) ? pick(["l", "r"]) : null,
     gloves: chance(0.08),
-    glasses: chance(0.08),
+    glasses: chance(0.06),
     hat: null,
     facial: "none",
     makeup: null,
@@ -233,13 +233,13 @@ function makeLook(seed, gender) {
 
   if (f) {
     look.makeup = {
-      liner: chance(0.88),
-      wing: chance(0.62),
-      smoky: chance(0.48),
-      lips: weighted([["nude", 4.5], ["dark", 3.5], ["red", 2.4]]),
+      liner: chance(0.92),
+      wing: chance(0.72),
+      smoky: chance(0.45),
+      lips: weighted([["nude", 4.5], ["dark", 3.2], ["red", 3.0]]),
     };
   } else {
-    look.facial = weighted([["none", 3.5], ["stubble", 3.5], ["beard", 2], ["moustache", 1]]);
+    look.facial = weighted([["none", 4.5], ["stubble", 4.0], ["beard", 1.5], ["moustache", 0.15]]);
   }
 
   return look;
@@ -250,19 +250,19 @@ export function makeSpecialLook(kind) {
     return {
       id: "dj_forest",
       gender: "m",
-      build: "avg",
+      build: "broad",
       bust: 0,
       skin: "#b8957a",
       eye: "#2a1a10",
-      hairColor: "#2f2219",
+      hairColor: "#281c14",
       hair: "swept",
       top: "bomber",
-      topColor: "#333b4a",
+      topColor: "#111216", // True jet-black MA-1 bomber jacket
       topAccent: "#ff451f",
       bottom: "cargo",
-      bottomColor: "#2a2d33",
+      bottomColor: "#141519",
       shoes: "combat",
-      shoeColor: "#1a1b1d",
+      shoeColor: "#111214",
       legwear: "bare",
       print: "none",
       harness: false,
@@ -578,7 +578,7 @@ function paintTorso(ctx, look, L, rand) {
 
 function paintBottomsOnTorso(ctx, look, L, w, h, row, rand) {
   const c = look.bottomColor;
-  const yTop = look.bottom === "dress" ? L.torsoTop : L.beltY + (look.bottom === "latex_pants" || look.bottom === "leggings" ? 0.04 : 0.01);
+  const yTop = look.bottom === "dress" ? L.torsoTop : L.beltY + (look.bottom === "latex_pants" || look.bottom === "leggings" ? 0.055 : 0.032);
   ctx.fillStyle = c;
   ctx.fillRect(0, row(yTop), w, h - row(yTop));
   fabricShade(ctx, w, h, rand, { folds: 5, foldTop: row(yTop), foldLen: 10 });
@@ -915,7 +915,7 @@ function paintTop(ctx, look, L, w, h, row, rand) {
     case "windbreaker":
     case "leather":
     case "hoodie": {
-      const hem = L.beltY - (top === "hoodie" ? 0.08 : 0.05);
+      const hem = look.isDJ && top === "bomber" ? L.beltY + 0.015 : L.beltY - (top === "hoodie" ? 0.05 : 0.025);
       band(L.torsoTop, hem);
       fabricShade(ctx, w, row(hem), rand, { folds: 14, foldLen: 20 });
       paintJacketDetails(ctx, look, L, w, h, row, rand, false);
@@ -967,15 +967,46 @@ function paintJacketDetails(ctx, look, L, w, h, row, rand, printOnly) {
     return;
   }
   if (printOnly) return;
-  const hem = L.beltY - (top === "hoodie" ? 0.08 : 0.05);
+  const hem = look.isDJ && top === "bomber" ? L.beltY + 0.015 : L.beltY - (top === "hoodie" ? 0.05 : 0.025);
   if (top === "bomber" || top === "windbreaker" || top === "hoodie") {
-    // ribbed hem & collar
-    ctx.fillStyle = shade(c, -0.25);
-    ctx.fillRect(0, row(hem) - 6, w, 6);
-    ctx.fillStyle = "rgba(0,0,0,0.25)";
-    for (let x = 0; x < w; x += 2) ctx.fillRect(x, row(hem) - 6, 1, 6);
-    ctx.fillStyle = shade(c, -0.25);
-    ctx.fillRect(0, 0, w, 4);
+    // High-contrast ribbed hem & knit collar (unmistakable MA-1 bomber cue!)
+    const hemH = look.isDJ ? 8 : 6;
+    ctx.fillStyle = shade(c, look.isDJ ? -0.45 : -0.25);
+    ctx.fillRect(0, row(hem) - hemH, w, hemH);
+    ctx.fillStyle = look.isDJ ? "rgba(220,230,245,0.16)" : "rgba(0,0,0,0.25)";
+    for (let x = 0; x < w; x += 2) ctx.fillRect(x, row(hem) - hemH, 1, hemH);
+    ctx.fillStyle = shade(c, -0.32);
+    ctx.fillRect(0, 0, w, 5);
+    if (top === "bomber") {
+      // Back shoulder yoke seam, puff satin highlights & rear waist ruching (visible from sniper scaffold!)
+      const yokeY = row(L.armpitY + 0.02);
+      ctx.fillStyle = "rgba(210,224,240,0.18)";
+      ctx.fillRect(0, yokeY, w * 0.28, 1.5);
+      ctx.fillRect(w * 0.72, yokeY, w * 0.28, 1.5);
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(0, yokeY + 1.5, w * 0.28, 1.5);
+      ctx.fillRect(w * 0.72, yokeY + 1.5, w * 0.28, 1.5);
+      // Satin sheen sweeping across wide back shoulder blades
+      const bSheen = ctx.createLinearGradient(0, 0, w, 0);
+      bSheen.addColorStop(0.0, "rgba(210,222,238,0.03)");
+      bSheen.addColorStop(0.11, "rgba(210,222,238,0.22)");
+      bSheen.addColorStop(0.24, "rgba(210,222,238,0.04)");
+      bSheen.addColorStop(0.76, "rgba(210,222,238,0.04)");
+      bSheen.addColorStop(0.89, "rgba(210,222,238,0.22)");
+      bSheen.addColorStop(1.0, "rgba(210,222,238,0.03)");
+      ctx.fillStyle = bSheen;
+      ctx.fillRect(0, 6, w, row(hem) - hemH - 8);
+      // Gathered rear vertical seam & ruching above ribbed hem
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      ctx.fillRect(0, 5, 1.2, row(hem) - hemH - 5);
+      ctx.fillRect(w - 1.2, 5, 1.2, row(hem) - hemH - 5);
+      for (const rx of [6, 12, 18, w - 6, w - 12, w - 18]) {
+        ctx.fillStyle = "rgba(0,0,0,0.55)";
+        ctx.fillRect(rx, row(hem) - hemH - 12, 1.6, 12);
+        ctx.fillStyle = "rgba(220,232,248,0.14)";
+        ctx.fillRect(rx + 1.6, row(hem) - hemH - 12, 1, 10);
+      }
+    }
   }
   if (top === "windbreaker") {
     // retro rave color-blocking
@@ -1113,11 +1144,19 @@ function paintArm(ctx, look, L, rand) {
           ctx.fillRect(0, row(L.shoulderY - 0.02), w, 10);
         }
         if (top === "bomber" || top === "security") {
-          // MA-1 sleeve utility pocket on the outer side
-          ctx.fillStyle = shade(c, -0.15);
-          ctx.fillRect(w * 0.18, row(L.shoulderY - 0.06), 10, 8);
+          // MA-1 puffed nylon sheen + sleeve utility pocket + iconic orange ribbon tag on DJ!
+          if (look.isDJ) {
+            glossStreaks(ctx, w, ey, [0.22, 0.55, 0.80], 0.24);
+          }
+          ctx.fillStyle = shade(c, -0.18);
+          ctx.fillRect(w * 0.16, row(L.shoulderY - 0.07), 12, 10);
           ctx.fillStyle = look.isDJ ? look.topAccent : "#8a9096";
-          ctx.fillRect(w * 0.18, row(L.shoulderY - 0.06), 10, 1.5);
+          ctx.fillRect(w * 0.16, row(L.shoulderY - 0.07), 12, 2);
+          if (look.isDJ) {
+            // Iconic orange MA-1 pull ribbon hanging down outer sleeve (visible from behind!)
+            ctx.fillStyle = look.topAccent;
+            ctx.fillRect(w * 0.18, row(L.shoulderY - 0.08), 3, 14);
+          }
         }
       }
     }
@@ -1349,12 +1388,17 @@ function paintHead(ctx, look, L, rand) {
     jaw.addColorStop(1, "rgba(24,12,8,0.08)");
     ctx.fillStyle = jaw;
     ctx.fillRect(0, row(L.chinDy), w, row(L.chinDy - 0.04) - row(L.chinDy));
-    // Soft healthy cheek blush on women
+    // Soft luminous cheek blush & cheekbone highlight on women
     if (f) {
-      ctx.fillStyle = "rgba(195,88,82,0.10)";
+      ctx.fillStyle = "rgba(210,96,90,0.14)";
       ctx.beginPath();
-      ctx.ellipse(X(-0.044), row(L.noseDy + 0.008), 5.5, 3.0, 0, 0, Math.PI * 2);
-      ctx.ellipse(X(0.044), row(L.noseDy + 0.008), 5.5, 3.0, 0, 0, Math.PI * 2);
+      ctx.ellipse(X(-0.044), row(L.noseDy + 0.009), 5.8, 3.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(X(0.044), row(L.noseDy + 0.009), 5.8, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,248,240,0.20)";
+      ctx.beginPath();
+      ctx.ellipse(X(-0.044), row(L.noseDy + 0.017), 3.6, 1.4, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(X(0.044), row(L.noseDy + 0.017), 3.6, 1.4, 0.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -1461,7 +1505,7 @@ function paintHead(ctx, look, L, rand) {
     // Facial hair
     const hairInk = look.hairColor;
     if (look.facial === "stubble" || look.facial === "beard" || look.facial === "fullbeard") {
-      const dense = look.facial === "stubble" ? 0.32 : 0.95;
+      const dense = look.facial === "stubble" ? 0.26 : 0.90;
       ctx.fillStyle = rgba(hairInk, dense * 0.55);
       ctx.beginPath();
       ctx.moveTo(X(-0.07), row(L.noseDy - 0.005));
@@ -1541,10 +1585,10 @@ function paintHair(ctx, look, rand) {
       ctx.fillStyle = rand() < 0.5 ? rgba("#ffffff", 0.07 + rand() * 0.06) : "rgba(0,0,0,0.22)";
       ctx.fillRect(x, y, 1, len);
     }
-    // sheen band (classic PS2 hair highlight)
+    // sheen band (glossy PS2 styled hair highlight)
     const g = ctx.createLinearGradient(0, h * 0.12, 0, h * 0.42);
     g.addColorStop(0, "rgba(255,248,236,0)");
-    g.addColorStop(0.5, "rgba(255,248,236,0.16)");
+    g.addColorStop(0.5, "rgba(255,248,236,0.28)");
     g.addColorStop(1, "rgba(255,248,236,0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, h * 0.12, w, h * 0.3);
@@ -1664,13 +1708,13 @@ export function paintCharacterSpecMap(look) {
     ctx.fillRect(x / 2, y / 2, w / 2, h / 2);
   };
 
-  // MGS2-calibrated specular response: soft skin & hair, glossy leather/vinyl/boots/shades
+  // MGS2-calibrated specular response: matte skin, crisp satin nylon MA-1 bomber on DJ!
   const glossyTop = ["leather", "cropped_jacket", "slip_dress", "bodysuit", "corset", "tube_top"].includes(look.top);
   const glossyBot = ["latex_pants", "leggings", "hot_shorts", "dress"].includes(look.bottom) || (look.bottom === "mini_skirt" && look.vinylSkirt);
 
-  fillReg("torso", glossyTop ? "#828282" : look.top === "shirtless" ? "#2e2e2e" : "#181818");
-  fillReg("head", look.gender === "f" ? "#282828" : "#222222");
-  fillReg("arm", glossyTop ? "#747474" : "#222222");
+  fillReg("torso", look.isDJ && look.top === "bomber" ? "#b4b4b4" : glossyTop ? "#828282" : look.top === "shirtless" ? "#2e2e2e" : "#181818");
+  fillReg("head", "#121212");
+  fillReg("arm", look.isDJ && look.top === "bomber" ? "#a6a6a6" : glossyTop ? "#747474" : "#222222");
   fillReg("hand", look.gloves ? "#686868" : "#202020");
   fillReg("leg", glossyBot ? "#989898" : look.legwear === "tights" ? "#404040" : "#1c1c1c");
   fillReg("shoe", look.shoes === "platform" ? "#a4a4a4" : look.shoes === "combat" ? "#747474" : "#343434");

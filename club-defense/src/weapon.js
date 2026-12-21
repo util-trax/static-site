@@ -280,8 +280,9 @@ export function createStrobeRifle(scene, camera, textures) {
     for (const d of dancers) {
       if (d.state === "gone" || d.state === "escorted" || d.state === "exiting") continue;
       const rootPos = d.avatar.rig.root.position;
-      chestPt.set(rootPos.x, rootPos.y + 1.18, rootPos.z);
-      headPt.set(rootPos.x, rootPos.y + 1.62, rootPos.z);
+      const sy = (d.avatar.rig.root.scale?.y || 1) / (d.avatar.baseScale || 1);
+      chestPt.set(rootPos.x, rootPos.y + 1.18 * sy, rootPos.z);
+      headPt.set(rootPos.x, rootPos.y + 1.62 * sy, rootPos.z);
 
       ray.ray.closestPointToPoint(chestPt, closestPt);
       if (closestPt.distanceToSquared(ray.ray.origin) < 2.25) continue;

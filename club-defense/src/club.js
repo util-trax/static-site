@@ -505,23 +505,23 @@ export function buildClub(scene, textures) {
     });
   }
 
-  // 15. Darker underground club baseline (decay = 0) so tempo-synced lights punch dramatically!
-  const hemiLight = new THREE.HemisphereLight(0x6e8898, 0x161d22, 0.92);
+  // 15. High-contrast underground club baseline (decay = 0) so strobes slash sharply out of darkness!
+  const hemiLight = new THREE.HemisphereLight(0x526a7a, 0x0b1014, 0.44);
   scene.add(hemiLight);
 
-  const archFill = new THREE.DirectionalLight(0x88a2b2, 0.50);
+  const archFill = new THREE.DirectionalLight(0x6e8898, 0.24);
   archFill.position.set(-7, 13, -10);
   scene.add(archFill);
 
-  const crowdRim = new THREE.DirectionalLight(0x9ab4c4, 0.44);
+  const crowdRim = new THREE.DirectionalLight(0x9ab4c4, 0.38);
   crowdRim.position.set(8, 10, 14);
   scene.add(crowdRim);
 
-  const floorFill = new THREE.PointLight(0x708c9e, 0.48, 34, 0);
+  const floorFill = new THREE.PointLight(0x708c9e, 0.16, 34, 0);
   floorFill.position.set(0, 6.8, 9.5);
   scene.add(floorFill);
 
-  const djSpot = new THREE.SpotLight(0xf2ece2, 2.35, 24, Math.PI / 4.5, 0.72, 0);
+  const djSpot = new THREE.SpotLight(0xf2ece2, 1.85, 24, Math.PI / 4.5, 0.72, 0);
   djSpot.position.set(0, 7.2, -4.6);
   djSpot.target.position.set(0, 1.9, -6.35);
   scene.add(djSpot);
@@ -531,125 +531,230 @@ export function buildClub(scene, textures) {
   djRim.position.set(0, 3.1, -8.0);
   scene.add(djRim);
 
-  const boothBounce = new THREE.PointLight(0xff9c70, 0.95, 6.5, 0);
+  const boothBounce = new THREE.PointLight(0xff9c70, 0.85, 6.5, 0);
   boothBounce.position.set(0, 2.75, -5.25);
   scene.add(boothBounce);
 
-  const leftWash = new THREE.PointLight(0xff3614, 0.65, 28, 0);
+  const leftWash = new THREE.PointLight(0xff3614, 0.35, 28, 0);
   leftWash.position.set(-6.2, 6.4, 5.2);
   scene.add(leftWash);
 
-  const rightWash = new THREE.PointLight(0xb8ceda, 0.65, 28, 0);
+  const rightWash = new THREE.PointLight(0xb8ceda, 0.35, 28, 0);
   rightWash.position.set(6.2, 6.4, 5.2);
   scene.add(rightWash);
 
-  const strobeLight = new THREE.PointLight(0xffffff, 0, 38, 0);
+  const strobeLight = new THREE.PointLight(0xffffff, 0, 42, 0);
   strobeLight.position.set(0, 8.2, 3.0);
   scene.add(strobeLight);
 
-  const bannerLight = new THREE.PointLight(0xe8e2d8, 1.55, 22, 0);
+  const bannerLight = new THREE.PointLight(0xe8e2d8, 1.25, 22, 0);
   bannerLight.position.set(0, 5.6, 13.8);
   scene.add(bannerLight);
 
   const tmpColor = new THREE.Color();
 
-  function update(audioState, level, elapsedSec, rusherAlert = 0, camera) {
-    const { beat, bar, kickEnv, hatEnv, energy, isDrop, barPhase, beatPhase } = audioState;
+  // Symmetrical DMX truss presets for mirrored L/R pairs: [zAngle, xAngle]
+  const DMX_PRESETS = [
+    [0.58, -0.26], // Wide cathedral V fan
+    [-0.56, 0.08], // Razor X-cross
+    [0.02, -0.04], // Parallel vertical stab
+    [-0.34, 0.24], // Tight center funnel
+  ];
+
+  function update(audioState, level, elapsedSec, rusherAlert = 0, camera, fxOpts = {}) {
+    const { beat, bar, kickEnv, hatEnv, energy, isDrop, beatPhase } = audioState;
+    const { eqKill = false, flood = false, lowStrobe = false, usbHijack = 0 } = fxOpts;
     const accentHex = level ? level.accentHex : 0xff3614;
     const beatInBar = ((beat % 4) + 4) % 4;
+    const barIn8 = ((bar % 8) + 8) % 8;
     const beatFloat = beat + beatPhase;
-    const barAngle = (bar % 2 === 0 ? 1 : -1) * Math.sin(barPhase * Math.PI * 2);
+    const alarmActive = rusherAlert > 0.35 || usbHijack > 0.1;
 
-    const targetFog =
-      (level ? level.fogDensity : 0.036) + (isDrop ? level?.fogDropBoost || 0.012 : 0);
+    // Suppress fog temporarily during Shutter Strobe Flood so hidden silhouettes pop!
+    const baseFog = (level ? level.fogDensity : 0.032) + (isDrop ? level?.fogDropBoost || 0.012 : 0);
+    const targetFog = flood ? baseFog * 0.42 : baseFog;
     if (scene.fog) {
-      scene.fog.density += (targetFog - scene.fog.density) * 0.06;
+      scene.fog.density += (targetFog - scene.fog.density) * (flood ? 0.22 : 0.08);
     }
 
-    const bump = 1 + kickEnv * 0.055;
+    // Subwoofer thump (freezes during EQ Bass Kill!)
+    const bump = eqKill ? 1.0 : 1 + kickEnv * 0.06;
     wooferMeshes.forEach((m) => {
       m.scale.set(bump, 1, bump);
     });
 
-    // Mixer EQ bars locked strictly to kick / offbeat hat envelopes
+    // Mixer EQ bars (kill down to faint red tick during EQ Kill!)
     eqBars.forEach((barMesh, i) => {
-      const env = i % 2 === 0 ? kickEnv : hatEnv;
-      const h = 0.22 + env * (0.9 + energy * 1.1) * (0.7 + ((i * 3) % 4) * 0.14);
+      const env = eqKill ? 0.05 : (i % 2 === 0 ? kickEnv : hatEnv);
+      const h = eqKill ? 0.16 : 0.22 + env * (0.95 + energy * 1.15) * (0.7 + ((i * 3) % 4) * 0.14);
       barMesh.scale.set(1, 1, h);
     });
 
-    // Rear LED strips chase 1-2-3-4 across the monolith on every beat; slam all on drop kicks!
-    tmpColor.setHex(accentHex);
+    // Hard DMX shutter oscillators (sharp ON/OFF cuts — zero muddy sine drift!)
+    const eighthStep = Math.floor(beatFloat * 2);
+    const sixteenthFlash = Math.floor(beatFloat * 4) % 2 === 0;
+    const hardKick = beatPhase < 0.14 ? 1 : 0;
+    const isBuildFill = (bar % 4 === 3) && beatInBar >= 2;
+    const isBlinderProg = !isDrop && (barIn8 === 6 || barIn8 === 7);
+
+    // Rapid strobe shutter trigger (safety-capped when lowStrobe is enabled)
+    let strobeFire = 0;
+    if (flood) {
+      strobeFire = lowStrobe ? 0.72 : (Math.sin(elapsedSec * 72) > -0.15 ? 1.35 : 0.06);
+    } else if (eqKill) {
+      strobeFire = 0;
+    } else if (alarmActive) {
+      strobeFire = (Math.floor(elapsedSec * (lowStrobe ? 4 : 10)) % 2 === 0) ? 0.95 : 0;
+    } else if (isDrop) {
+      const dropCut = (sixteenthFlash && beatPhase < 0.11) || (beatInBar === 3 && Math.abs(beatPhase - 0.5) < 0.09);
+      strobeFire = dropCut ? (lowStrobe ? 0.38 : 1.0) * (level?.strobePower || 1.2) : 0;
+    } else if (isBuildFill) {
+      strobeFire = ((beatPhase < 0.09) || (Math.abs(beatPhase - 0.5) < 0.08))
+        ? (lowStrobe ? 0.32 : 0.85) * (level?.strobePower || 1.1)
+        : 0;
+    }
+
+    // Rear monolith chase strips: crisp binary chase on beat, all-slam white/orange on strobe!
+    tmpColor.setHex(alarmActive ? 0xff1e00 : flood ? 0xf6f8ff : accentHex);
     strips.forEach((s, idx) => {
-      const isChase = idx === beatInBar || idx === (3 - beatInBar);
-      const pulse = isDrop ? (0.15 + kickEnv * 1.45) : (isChase ? 0.2 + kickEnv * 1.15 : 0.06 + hatEnv * 0.28);
-      s.material.color.copy(tmpColor).multiplyScalar(pulse);
-    });
-    bannerLight.color.setHex(isDrop && beatInBar % 2 === 0 ? accentHex : 0xe8e2d8);
-    bannerLight.intensity = (isDrop ? 0.95 : 1.05) + kickEnv * (isDrop ? 4.2 : 1.85);
-
-    // Moving heads sweep strictly on 4-beat / 8-beat musical phrasing & flash crisp on kick/hat!
-    movingHeads.forEach((mh, idx) => {
-      const { pivot, cone, lens, def } = mh;
-      const odd = idx % 2 === 1;
-      const sideSign = idx % 2 === 0 ? 1 : -1;
-      const sweep = Math.sin(beatFloat * Math.PI * (isDrop ? 0.5 : 0.25) + (odd ? Math.PI : 0));
-      const tilt = Math.cos(beatFloat * Math.PI * 0.25 + idx * 0.7);
-      pivot.rotation.z = sweep * (isDrop ? 0.72 : 0.54) * sideSign;
-      pivot.rotation.x = def.basePitch + tilt * 0.32;
-
-      const fixtureBeat = odd ? (beatInBar % 2 === 1 ? kickEnv : hatEnv * 0.65) : (beatInBar % 2 === 0 ? kickEnv : hatEnv * 0.65);
-      const activeEnv = isDrop ? Math.max(kickEnv, fixtureBeat * 0.9) : fixtureBeat;
-      const coneOpacity = (0.014 + activeEnv * (isDrop ? 0.13 : 0.09)) * (level ? 0.85 + level.fogDensity * 10 : 1);
-      cone.material.uniforms.uOpacity.value = Math.min(0.20, coneOpacity);
-      if (def.color !== 0xe8e2d8 && def.color !== 0xbacbd6) {
-        cone.material.uniforms.uColor.value.setHex(accentHex);
-        lens.material.color.setHex(accentHex).multiplyScalar(0.25 + activeEnv * 1.1);
+      if (eqKill) {
+        s.material.color.setHex(accentHex).multiplyScalar(0.08);
+      } else if (strobeFire > 0.2) {
+        s.material.color.setHex(alarmActive ? 0xff1e00 : 0xf4f2ee).multiplyScalar(1.35);
+      } else if (isBlinderProg) {
+        const leftOn = eighthStep % 2 === 0;
+        const isLeft = idx < 2;
+        s.material.color.copy(tmpColor).multiplyScalar((isLeft === leftOn) ? 1.25 : 0.04);
       } else {
-        lens.material.color.setHex(def.color).multiplyScalar(0.28 + activeEnv * 1.0);
+        const isChase = idx === beatInBar || idx === (3 - beatInBar);
+        s.material.color.copy(tmpColor).multiplyScalar(isChase ? (hardKick ? 1.35 : 0.38) : 0.04);
       }
     });
 
-    // Crisp musical strobe hits on drops & bar-4 snare/fill build-ups (zero random flicker!)
-    const isBuildFill = (bar % 4 === 3) && beatInBar === 3;
-    const strobeHit =
-      (isDrop && (beatPhase < 0.085 || (beatInBar === 3 && Math.abs(beatPhase - 0.5) < 0.075))) ||
-      (isBuildFill && (beatPhase < 0.07 || Math.abs(beatPhase - 0.5) < 0.07))
-        ? (level?.strobePower || 1.0)
-        : 0;
-    strobeLight.intensity = strobeHit * 20.0;
-    strobeBars.forEach((b, i) => {
-      const lit = strobeHit > 0 && (isDrop || i === beatInBar % 3);
-      b.material.color.setHex(lit ? 0xf2eee8 : 0x1c2225);
+    bannerLight.color.setHex(alarmActive ? 0xff1e00 : flood ? 0xffffff : (isDrop && hardKick ? accentHex : 0xdce4ea));
+    bannerLight.intensity = eqKill
+      ? 0.22
+      : flood
+        ? 4.6
+        : strobeFire > 0.2
+          ? 5.2
+          : (isDrop ? 0.45 : 0.68) + hardKick * (isDrop ? 2.8 : 1.25);
+
+    // Symmetrical mirrored L/R DMX truss choreography (snaps crisply on beats!)
+    const presetIdx = isDrop
+      ? (beatInBar + (bar % 2) * 2) % DMX_PRESETS.length
+      : Math.floor(bar / 2 + beatInBar * 0.5) % DMX_PRESETS.length;
+    const [targetZ, targetX] = DMX_PRESETS[presetIdx];
+
+    movingHeads.forEach((mh, idx) => {
+      const { pivot, cone, lens, def } = mh;
+      const isLeft = idx % 2 === 0;
+      const sideSign = isLeft ? 1 : -1;
+      const pairIdx = Math.floor(idx / 2);
+
+      let goalZ;
+      let goalX;
+      if (alarmActive) {
+        // Lock all 6 heads straight onto DJ booth!
+        goalZ = isLeft ? -0.45 : 0.45;
+        goalX = pairIdx === 0 ? -0.25 : pairIdx === 1 ? -0.58 : -0.78;
+      } else if (flood) {
+        goalZ = sideSign * 0.14;
+        goalX = def.basePitch;
+      } else if (barIn8 < 2 && !isDrop) {
+        // FAN_HOLD breakdown: locked cathedral fan, subtle dim breathe
+        goalZ = sideSign * (0.48 + pairIdx * 0.12);
+        goalX = def.basePitch - 0.08;
+      } else {
+        // X_SNAP / strobe preset: crisp servo whip lock
+        goalZ = targetZ * sideSign * (pairIdx === 1 ? -1 : 1);
+        goalX = def.basePitch + targetX * (pairIdx === 2 ? 0.65 : 1.0);
+      }
+
+      const snapRate = alarmActive ? 0.45 : isDrop ? 0.55 : 0.34;
+      pivot.rotation.z += (goalZ - pivot.rotation.z) * snapRate;
+      pivot.rotation.x += (goalX - pivot.rotation.x) * snapRate;
+
+      // Hard shutter gating (no mushy fades!)
+      let shutter = 0;
+      if (eqKill) {
+        shutter = 0.02;
+      } else if (flood) {
+        shutter = lowStrobe ? 0.95 : (strobeFire > 0.2 ? 1.0 : 0.12);
+      } else if (alarmActive) {
+        shutter = strobeFire > 0.2 ? 1.0 : 0.08;
+      } else if (strobeFire > 0.2) {
+        shutter = 1.0;
+      } else if (isBlinderProg || isBuildFill) {
+        const leftBank = eighthStep % 2 === 0;
+        shutter = (isLeft === leftBank) ? 1.0 : 0.015;
+      } else if (isDrop) {
+        shutter = hardKick ? 0.92 : ((eighthStep + (isLeft ? 0 : 1)) % 2 === 0 ? 0.42 : 0.015);
+      } else if (barIn8 < 2) {
+        shutter = 0.24 + hardKick * 0.36;
+      } else {
+        shutter = (isLeft === (beatInBar % 2 === 0)) ? (hardKick ? 0.86 : 0.30) : 0.04;
+      }
+
+      const coneOpacity = shutter * (isDrop || flood ? 0.19 : 0.14) * (level ? 0.9 + level.fogDensity * 6 : 1);
+      cone.material.uniforms.uOpacity.value = Math.min(0.24, coneOpacity);
+
+      const beamHex = alarmActive
+        ? 0xff1e00
+        : flood || strobeFire > 0.2
+          ? 0xf4f8ff
+          : (def.color !== 0xe8e2d8 && def.color !== 0xbacbd6 ? accentHex : def.color);
+      cone.material.uniforms.uColor.value.setHex(beamHex);
+      lens.material.color.setHex(beamHex).multiplyScalar(0.12 + shutter * 1.35);
     });
 
-    // Alternating left / right washes punch HARD on beats 1+3 vs 2+4 for hypnotic club rhythm!
-    const evenBeat = beatInBar % 2 === 0;
-    leftWash.color.setHex(accentHex);
-    leftWash.intensity = (evenBeat ? 0.35 + kickEnv * (isDrop ? 4.8 : 2.9) : 0.18 + hatEnv * 0.95);
-    rightWash.intensity = (!evenBeat ? 0.38 + kickEnv * (isDrop ? 4.6 : 2.8) : 0.20 + hatEnv * 0.95);
+    // Ceiling strobe bars + room xenon flash (sharp contrast out of dark shadows!)
+    strobeLight.color.setHex(alarmActive ? 0xff1e00 : 0xf4f8ff);
+    strobeLight.intensity = strobeFire * (lowStrobe ? 10.0 : 28.0);
+    strobeBars.forEach((b, i) => {
+      const lit = strobeFire > 0.15 && (flood || isDrop || alarmActive || i === beatInBar % 3);
+      b.material.color.setHex(lit ? (alarmActive ? 0xff2810 : 0xffffff) : 0x101417);
+    });
 
-    // Focused DJ booth bounce breathes strictly with the kick
-    djSpot.intensity = 1.9 + kickEnv * (isDrop ? 1.4 : 0.75);
-    djRim.intensity = 1.6 + kickEnv * (isDrop ? 2.4 : 1.1);
-    boothBounce.intensity = 0.65 + kickEnv * 0.7;
-
-    // Gentle floor fill pulses on beat so crowd silhouettes emerge & drop back into shadow
-    floorFill.intensity = 0.26 + kickEnv * (isDrop ? 0.85 : 0.45) + barAngle * 0.0;
-
-    if (rusherAlert > 0.01) {
-      const blink = Math.sin(elapsedSec * 24) > 0 ? 1.0 : 0.2;
-      boothAlertMat.opacity = (0.35 + rusherAlert * 0.65) * blink;
-      boothAlertMat.color.setHex(0xff1e00);
+    // Crisp alternating L/R washes (die completely dark during EQ Kill!)
+    const leftOn = isBlinderProg ? (eighthStep % 2 === 0) : (beatInBar % 2 === 0);
+    leftWash.color.setHex(alarmActive ? 0xff1e00 : accentHex);
+    rightWash.color.setHex(alarmActive ? 0xff1e00 : 0xb8ceda);
+    if (eqKill) {
+      leftWash.intensity = 0.06;
+      rightWash.intensity = 0.06;
+    } else if (flood) {
+      leftWash.intensity = strobeFire > 0.2 ? 3.8 : 0.9;
+      rightWash.intensity = strobeFire > 0.2 ? 3.8 : 0.9;
     } else {
-      boothAlertMat.opacity = 0.10 + kickEnv * 0.32;
+      leftWash.intensity = leftOn ? (hardKick ? (isDrop ? 4.4 : 2.8) : 0.95) : 0.08;
+      rightWash.intensity = !leftOn ? (hardKick ? (isDrop ? 4.2 : 2.6) : 0.95) : 0.08;
+    }
+
+    // Forest's DJ booth always reads cleanly — even in EQ Kill!
+    djSpot.intensity = eqKill ? 1.45 : (1.55 + kickEnv * (isDrop ? 1.2 : 0.65));
+    djRim.color.setHex(alarmActive ? 0xff1e00 : 0xff5226);
+    djRim.intensity = eqKill ? 1.9 : (1.7 + kickEnv * (isDrop ? 2.4 : 1.0));
+    boothBounce.intensity = eqKill ? 0.55 : (0.55 + kickEnv * 0.65);
+
+    // Deep floor baseline — pops up cleanly on kicks & strobes instead of muddy constant gray
+    hemiLight.intensity = eqKill ? 0.26 : (flood ? 0.85 : (strobeFire > 0.2 ? 0.72 : 0.42));
+    floorFill.intensity = eqKill ? 0.04 : (flood ? 1.35 : (0.10 + hardKick * (isDrop ? 0.95 : 0.42)));
+
+    if (alarmActive) {
+      const blink = Math.sin(elapsedSec * 24) > 0 ? 1.0 : 0.15;
+      boothAlertMat.opacity = (0.4 + Math.max(rusherAlert, usbHijack) * 0.6) * blink;
+      boothAlertMat.color.setHex(usbHijack > rusherAlert ? 0x38f0ff : 0xff1e00);
+    } else {
+      boothAlertMat.opacity = eqKill ? 0.08 : (0.08 + hardKick * 0.36);
       boothAlertMat.color.setHex(accentHex);
     }
 
-    const fogFactor = Math.min(1, (level?.fogDensity || 0.036) * 10);
+    const fogFactor = Math.min(1, (level?.fogDensity || 0.032) * 10);
     fogPlanes.forEach((fp) => {
       fp.mesh.position.x = fp.baseX + Math.sin(elapsedSec * fp.speed + fp.phase) * 2.2;
-      fp.mesh.material.opacity = (0.09 + fogFactor * 0.22) * (isDrop ? 1.2 : 0.9);
+      const baseOp = (0.07 + fogFactor * 0.20) * (isDrop ? 1.18 : 0.88);
+      fp.mesh.material.opacity = flood ? baseOp * 0.32 : eqKill ? baseOp * 0.55 : baseOp;
       if (camera) {
         fp.mesh.lookAt(camera.position);
       }

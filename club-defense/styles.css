@@ -256,6 +256,103 @@ body {
   display: none;
 }
 
+.hud-center-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-night-banner {
+  font-family: var(--font-display);
+  font-size: 15px;
+  letter-spacing: 0.16em;
+  color: var(--bone);
+  padding: 6px 16px;
+  background: rgba(0, 0, 0, 0.8);
+  border: 1px solid var(--bone);
+  text-transform: uppercase;
+}
+
+.hud-night-banner[hidden] {
+  display: none;
+}
+
+/* Crew Abilities Bar */
+.hud-abilities {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.ab-pill {
+  position: relative;
+  overflow: hidden;
+  min-width: 96px;
+  padding: 6px 10px;
+  background: rgba(0, 0, 0, 0.62);
+  border: 1px solid rgba(244, 239, 232, 0.35);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  gap: 1px 6px;
+  align-items: center;
+}
+
+.ab-pill.locked {
+  opacity: 0.38;
+  border-color: rgba(182, 182, 182, 0.25);
+}
+
+.ab-pill.active {
+  border-color: #ffe28a;
+  box-shadow: 0 0 12px rgba(255, 226, 138, 0.4);
+}
+
+.ab-pill.ready {
+  border-color: var(--bone);
+}
+
+.ab-fill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  top: 0;
+  width: 0%;
+  background: rgba(244, 239, 232, 0.14);
+  pointer-events: none;
+}
+
+.ab-pill.active .ab-fill {
+  background: rgba(255, 226, 138, 0.28);
+}
+
+.ab-key {
+  position: relative;
+  grid-row: span 2;
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1;
+  color: var(--orange);
+  padding: 2px 5px;
+  border: 1px solid rgba(255, 54, 20, 0.55);
+}
+
+.ab-label {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--bone);
+}
+
+.ab-state {
+  position: relative;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--steel);
+}
+
 /* HUD */
 .hud {
   position: fixed;
@@ -555,6 +652,7 @@ body {
   border: 1px solid var(--bone);
   background: transparent;
   color: var(--bone);
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -581,10 +679,50 @@ body {
 }
 
 .picker-label {
-  margin-top: 18px;
+  margin-top: 16px;
   font-size: 10px;
   letter-spacing: 0.2em;
   color: var(--concrete);
+}
+
+.night-strip {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.night-chip {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  padding: 4px 7px;
+  border: 1px solid rgba(244, 239, 232, 0.25);
+  color: var(--steel);
+  text-transform: uppercase;
+}
+
+.night-chip.vault {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+.night-chip.unlocked {
+  border-color: #ffe28a;
+  color: #ffe28a;
+}
+
+.vault-panel {
+  border-color: var(--orange);
+}
+
+.lvl-btn.vault {
+  border-color: rgba(255, 54, 20, 0.65);
+  color: var(--orange);
+}
+
+.lvl-btn.vault:hover {
+  background: rgba(255, 54, 20, 0.14);
 }
 
 .level-picker {
@@ -686,15 +824,17 @@ body {
 
 .stat-list {
   display: grid;
-  gap: 5px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 18px;
+  row-gap: 5px;
   margin-bottom: 14px;
 }
 
 .stat-row {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+  letter-spacing: 0.1em;
   color: var(--steel);
   border-bottom: 1px dotted rgba(182, 182, 182, 0.18);
   padding-bottom: 3px;
@@ -732,4 +872,277 @@ body {
   font-family: var(--font-display);
   font-size: 28px;
   letter-spacing: 0.05em;
+}
+
+/* Field Guide Page (/club-defense/guide.html) */
+html:has(body.guide-body) {
+  overflow-y: auto;
+  height: auto;
+}
+
+body.guide-body {
+  height: auto;
+  min-height: 100%;
+  overflow-y: auto;
+  user-select: text;
+  background: radial-gradient(circle at top center, #111518 0%, #000000 58%);
+}
+
+.guide-shell {
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  padding: 28px 22px 56px;
+}
+
+.guide-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(244, 239, 232, 0.28);
+}
+
+.guide-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.guide-skull {
+  width: 54px;
+  height: auto;
+}
+
+.guide-title {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 5vw, 48px);
+  line-height: 0.95;
+  letter-spacing: 0.05em;
+  margin: 4px 0 0;
+  text-transform: uppercase;
+}
+
+.guide-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.guide-nav a,
+.guide-footer a.btn {
+  text-decoration: none;
+}
+
+.guide-section {
+  margin-top: 28px;
+}
+
+.guide-h2 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  color: var(--bone);
+  margin: 0 0 12px;
+  padding-left: 10px;
+  border-left: 3px solid var(--orange);
+  text-transform: uppercase;
+}
+
+.guide-intro {
+  color: var(--steel);
+  font-size: 15px;
+  line-height: 1.5;
+  max-width: 780px;
+  margin: 0 0 14px;
+}
+
+.guide-intro strong {
+  color: var(--bone);
+}
+
+.guide-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px 14px;
+  padding: 14px 16px;
+  background: rgba(12, 14, 16, 0.85);
+  border: 1px solid rgba(182, 182, 182, 0.24);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--steel);
+}
+
+.guide-controls strong {
+  color: var(--orange);
+}
+
+.enemy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.enemy-card {
+  background: rgba(10, 12, 14, 0.9);
+  border: 1px solid rgba(182, 182, 182, 0.24);
+  border-top: 3px solid var(--accent, var(--orange));
+  padding: 14px 16px;
+}
+
+.enemy-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(182, 182, 182, 0.16);
+}
+
+.enemy-icon {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  color: var(--accent, var(--bone));
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  place-items: center;
+  padding: 4px;
+}
+
+.enemy-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.enemy-meta {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--accent, var(--steel));
+  text-transform: uppercase;
+}
+
+.enemy-name {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  margin: 3px 0 0;
+  text-transform: uppercase;
+}
+
+.enemy-dl {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.enemy-dl dt {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--concrete);
+  margin-top: 6px;
+}
+
+.enemy-dl dt:first-child {
+  margin-top: 0;
+}
+
+.enemy-dl dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.42;
+  color: var(--steel);
+}
+
+.enemy-dl strong {
+  color: var(--bone);
+}
+
+.enemy-dl code,
+.ability-card code,
+.guide-box code {
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--accent, #ffe28a);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 1px 4px;
+}
+
+.ability-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.ability-card,
+.guide-box {
+  background: rgba(10, 12, 14, 0.9);
+  border: 1px solid rgba(182, 182, 182, 0.24);
+  padding: 14px 16px;
+}
+
+.ab-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+  font-size: 16px;
+}
+
+.ab-unlock {
+  margin-left: auto;
+  font-family: var(--font-body);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--concrete);
+}
+
+.ability-card p,
+.guide-box li {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--steel);
+}
+
+.guide-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.guide-box h3 {
+  font-family: var(--font-display);
+  font-size: 17px;
+  letter-spacing: 0.1em;
+  margin: 0 0 10px;
+  color: var(--bone);
+}
+
+.guide-box ul,
+.guide-box ol {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+
+.guide-box strong {
+  color: var(--bone);
+}
+
+.guide-footer {
+  margin-top: 32px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(244, 239, 232, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
