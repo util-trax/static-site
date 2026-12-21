@@ -16,20 +16,20 @@ window.SITE_CONFIG = {
   },
   musicEmbeds: [
     {
-      src: "https://bandcamp.com/EmbeddedPlayer/track=2649205117/size=small/bgcol=000000/linkcol=ff3614/artwork=none/transparent=true/",
-      title: "Trench by ÜTIL",
+      src: "https://bandcamp.com/EmbeddedPlayer/track=2401237805/size=small/bgcol=000000/linkcol=ff3614/artwork=none/transparent=true/",
+      title: "Geiger by ÜTIL",
       style: "border:0; width:42px; height:42px;",
       seamless: true
     },
     {
-      src: "https://bandcamp.com/EmbeddedPlayer/track=4106713169/size=small/bgcol=ffffff/linkcol=ff3614/artwork=none/transparent=true/",
-      title: "Carcinophrenic by ÜTIL",
+      src: "https://bandcamp.com/EmbeddedPlayer/track=3359814019/size=small/bgcol=ffffff/linkcol=ff3614/artwork=none/transparent=true/",
+      title: "Cargo by ÜTIL",
       style: "border:0; width:42px; height:42px;",
       seamless: true
     },
     {
-      src: "https://bandcamp.com/EmbeddedPlayer/track=2789963607/size=small/bgcol=000000/linkcol=0687f5/artwork=none/transparent=true/",
-      title: "Wirehead by ÜTIL",
+      src: "https://bandcamp.com/EmbeddedPlayer/track=1183307144/size=small/bgcol=000000/linkcol=0687f5/artwork=none/transparent=true/",
+      title: "Razor Wire by ÜTIL",
       style: "border:0; width:42px; height:42px;",
       seamless: true
     },
