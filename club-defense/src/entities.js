@@ -282,6 +282,7 @@ export function createClubEntities(scene, textures, callbacks) {
   let spawnTimer = 1.0;
   let breatherTimer = 0;
   let lastPhraseBar = -1;
+  let lastDanceBpm = 120;
   let camFlashAlpha = 0;
   let laserGlareAlpha = 0;
   let yapAudioCooldown = 0;
@@ -380,9 +381,11 @@ export function createClubEntities(scene, textures, callbacks) {
     prevIsDrop = false;
   }
 
-  function populateCrowd(count) {
+  function populateCrowd(count, initialBpm = 120) {
     clearAll();
     resetCrowdLookDeck();
+    lastDanceBpm = initialBpm || 120;
+    lastPhraseBar = -1;
     const placed = [];
     const maxHalfW = Math.max(4, CLUB_BOUNDS.floorMaxX - 1.0);
     const podiums = Array.isArray(CLUB_BOUNDS.podiums) ? CLUB_BOUNDS.podiums : [];
@@ -438,7 +441,7 @@ export function createClubEntities(scene, textures, callbacks) {
       const baseYaw = Math.atan2(-x, -6.3 - z) + (Math.random() - 0.5) * 0.55;
       avatar.rig.root.rotation.y = baseYaw;
 
-      const startDance = pickNextDance(zone, "");
+      const startDance = pickNextDance(zone, "", lastDanceBpm, false);
       const dancer = {
         id: i,
         avatar,
@@ -1670,6 +1673,7 @@ export function createClubEntities(scene, textures, callbacks) {
 
   function update(dt, audioState, level, isPlaying, camera = null, abilityState = {}) {
     const { beat, beatPhase, bar, energy, isDrop, elapsedSec, progress } = audioState;
+    const currentBpm = audioState.bpm || level?.bpm || 120;
     const {
       eqKill = false,
       flood = false,
@@ -1732,8 +1736,18 @@ export function createClubEntities(scene, textures, callbacks) {
       prevIsDrop = isDrop;
     }
 
-    const phraseTick = bar !== lastPhraseBar && bar % 4 === 0;
-    if (phraseTick) lastPhraseBar = bar;
+    const barChanged = bar !== lastPhraseBar;
+    if (barChanged) lastPhraseBar = bar;
+
+    // Detect tempo shifts (e.g. Trench 85->110 BPM or track crossfades) and stagger floor re-rolls!
+    if (Math.abs(currentBpm - lastDanceBpm) >= 8) {
+      lastDanceBpm = currentBpm;
+      dancers.forEach((d) => {
+        if (d.state === "dancing") {
+          d.nextPhraseBars = Math.min(d.nextPhraseBars, bar + 1 + Math.floor(Math.random() * 3));
+        }
+      });
+    }
 
     // Spawn escalating offenders (paused during breathers, relaxed during quiet musical breakdowns!)
     if (isPlaying && level && !audioState.loading && breatherTimer <= 0) {
@@ -2020,13 +2034,8 @@ export function createClubEntities(scene, textures, callbacks) {
       }
 
       if (d.state === "dancing") {
-        if (phraseTick && bar >= d.nextPhraseBars) {
-          if (isDrop && d.zone !== "edge" && Math.random() < 0.5) {
-            const dropMoves = ["double_drop_surge", "berghain_stomp", "hakken_step", "melbourne_shuffle"];
-            d.currentDance = dropMoves[Math.floor(Math.random() * dropMoves.length)];
-          } else {
-            d.currentDance = pickNextDance(d.zone, d.currentDance);
-          }
+        if (barChanged && bar >= d.nextPhraseBars) {
+          d.currentDance = pickNextDance(d.zone, d.currentDance, currentBpm, isDrop);
           d.nextPhraseBars = bar + 4 + Math.floor(Math.random() * 3) * 4;
         }
         const dx = d.homeX - rig.root.position.x;
@@ -2062,7 +2071,7 @@ export function createClubEntities(scene, textures, callbacks) {
             beatFloat + d.phaseOffset,
             energy,
             isDrop,
-            { dirSign: d.dirSign, grooveEnergy: d.grooveEnergy * hypeBoost, seed: d.seed }
+            { dirSign: d.dirSign, grooveEnergy: d.grooveEnergy * hypeBoost, seed: d.seed, bpm: currentBpm }
           );
           const danceBlend = dt > 0 ? 1 - Math.exp(-d.dampRate * dt) : 1;
           applyPose(rig, pose, danceBlend);

@@ -377,8 +377,9 @@ function applyVenue(venueId, repopulate = true) {
   input.pitch = CLUB_BOUNDS.basePitch;
   if (ui.venue) ui.venue.textContent = activeVenue.label;
   if (repopulate) {
-    const count = Math.max(58, (activeQueue[0]?.crowdCount || LEVELS[0].crowdCount));
-    entities.populateCrowd(count);
+    const firstLvl = activeQueue[0] || LEVELS[0];
+    const count = Math.max(58, firstLvl.crowdCount || LEVELS[0].crowdCount);
+    entities.populateCrowd(count, firstLvl.bpm || 120);
   }
 }
 
@@ -969,7 +970,7 @@ function _beginRunState(level, startOffset, urlOverride = null) {
   rifle.setMaxAmmo(CLUB_BOUNDS.maxAmmo || 6);
   rebuildAmmoHud(CLUB_BOUNDS.maxAmmo || 6);
   rifle.reset();
-  entities.populateCrowd(level.crowdCount || 74);
+  entities.populateCrowd(level.crowdCount || 74, level.bpm || 120);
   const preloadNext = () => {
     if (playMode === "night" && activeNightIdx < activeQueue.length - 1) {
       const nxt = activeQueue[activeNightIdx + 1];
@@ -1591,7 +1592,7 @@ handleResize();
 // Seed live background crowd for title screen attract mode
 activeQueue = buildQueueFromVenue(activeVenue);
 activeLevelObj = activeQueue[0];
-entities.populateCrowd(activeLevelObj.crowdCount || LEVELS[0].crowdCount);
+entities.populateCrowd(activeLevelObj.crowdCount || LEVELS[0].crowdCount, activeLevelObj.bpm || 120);
 audio.level = activeLevelObj;
 audio.active = false;
 if (ui.venue) ui.venue.textContent = activeVenue.label;
@@ -2431,7 +2432,8 @@ document.getElementById("btn-vault-title").addEventListener("click", () => {
   unlockPointerSafe();
   mode = "title";
   renderVenueTourUI();
-  entities.populateCrowd(getActiveLevel().crowdCount || LEVELS[0].crowdCount);
+  const curLvl = getActiveLevel();
+  entities.populateCrowd(curLvl.crowdCount || LEVELS[0].crowdCount, curLvl.bpm || 120);
   setOverlayVisible("title");
 });
 document.getElementById("btn-quit-title").addEventListener("click", () => {
@@ -2439,7 +2441,8 @@ document.getElementById("btn-quit-title").addEventListener("click", () => {
   unlockPointerSafe();
   mode = "title";
   renderVenueTourUI();
-  entities.populateCrowd(getActiveLevel().crowdCount || LEVELS[0].crowdCount);
+  const curLvl = getActiveLevel();
+  entities.populateCrowd(curLvl.crowdCount || LEVELS[0].crowdCount, curLvl.bpm || 120);
   setOverlayVisible("title");
 });
 ui.muteBtn.addEventListener("click", () => {
@@ -2769,13 +2772,26 @@ function tick(now) {
       gatekeepersActive: Boolean(ownedPerks.gatekeepers),
     }
   );
-  dj.update(audio.state, clockSec, Math.max(entState.rusherAlert, entState.usbHijack), isPlaying ? simDt : dt, lowStrobe);
+  const djTransitioning = Boolean(audio.state.crossfadeActive);
+  dj.update(
+    audio.state,
+    clockSec,
+    Math.max(entState.rusherAlert, entState.usbHijack),
+    isPlaying ? simDt : dt,
+    lowStrobe,
+    {
+      isTransitioning: djTransitioning,
+      eqKill: abilityState.eqActive > 0,
+      usbHijack: entState.usbHijack,
+    }
+  );
   club.update(audio.state, activeLevel, clockSec, entState.rusherAlert, camera, {
     eqKill: abilityState.eqActive > 0,
     flood: abilityState.floodActive > 0,
     lowStrobe,
     usbHijack: entState.usbHijack,
     encoreRed: Boolean(activeLevel.encoreRed),
+    djConsole: dj.getConsoleState(),
   });
   rifle.update(dt, input.zoomAlpha, steadyAim, clockSec, currentAspect);
 

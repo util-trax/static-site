@@ -1,21 +1,19 @@
 /**
- * 20 fluid, tempo-locked real underground techno & rave dance styles +
+ * 20 fluid, tempo-locked authentic underground EBM & Techno dance styles +
  * unmistakably stiff/off-beat yapper & offender states on the 17-bone MGS2 rig.
  *
- * What eliminates stiffness:
- *   1. Overlapping action / phase lag: motion cascades from pelvis -> spine ->
- *      chest -> neck -> head -> shoulders -> elbows -> wrists (never all in lockstep!).
- *   2. Full 3-axis articulation: torso counter-twist (Ry), hip turnout/swivel
- *      (lHipRy/rHipRy), forearm twists (ElRy/ElRz), wrist waves (WrRy/WrRz),
- *      and neck tilt/turn.
- *   3. Authentic style variety: Berghain stomp, Chicago jack, Melbourne shuffle,
- *      UK cutting shapes, Rotterdam hakken, Detroit glide, EBM industrial piston,
- *      liquid wave, Boiler Room bob, skank step, minimal isolation, acid roll,
- *      footwork box step, polyrhythmic hat tick, dub sub-melt, double-drop surge.
- *   4. Per-dancer variation (energy, mirror sign, subtle stance/improv seed).
+ * Tempo-driven probabilistic selection:
+ *   - Lower tempos (80-115 BPM) heavily favor grounded, heavy EBM / Industrial /
+ *     Darkwave choreography (heavy boot stomps, sharp snare shoulder-snaps,
+ *     DAF/Front 242 torso pumps, Boy Harsher slow hypnotic sways, bunker nods).
+ *   - Mid tempos (115-130 BPM) blend EBM groove, Berlin jacking, minimal iso,
+ *     and dark electro pocket bounce.
+ *   - Higher tempos (130-160 BPM) heavily favor relentless compact Techno /
+ *     Hardgroove / Berghain footwork (concrete stomps, tight heel-toe strides,
+ *     hakken knee-drive, 16th-note hi-hat flicks, acid rolls, tunnel surge).
  *
  * Visual gameplay rule (MUST KEEP):
- *   - ALL crowd dance arms stay below shoulder/head height (ShRx >= -0.92 rad)
+ *   - ALL crowd dance arms stay below shoulder/head height (ShRx >= -0.90 rad)
  *     so raised overhead hands stay reserved exclusively as the tell for
  *     `pic_taker` (phone camera) and `attention_seeker`.
  *   - YAPPERS lock knees straight with zero beat bounce, standing face-to-face
@@ -32,76 +30,109 @@
 
 const TAU = Math.PI * 2;
 
-export const DANCE_IDS = [
-  "berghain_stomp",
-  "berlin_jack",
-  "melbourne_shuffle",
-  "cutting_shapes",
-  "hakken_step",
-  "detroit_glide",
-  "industrial_piston",
-  "liquid_wave",
-  "boiler_room_bob",
-  "skank_step",
-  "minimal_iso",
-  "acid_roll",
-  "knee_drop_bounce",
-  "back_groove",
-  "two_step_pocket",
-  "arm_cross_sway",
-  "footwork_box",
-  "hat_tick_pump",
-  "sub_melt",
-  "double_drop_surge",
-];
+export const DANCE_META = {
+  // --- EBM / Industrial / Darkwave (80-116 BPM) ---
+  ebm_stomp:         { style: "ebm",    idealBpm: 98,  spread: 19, dropBoost: 1.75, djFriendly: true },
+  ebm_shoulder_snap: { style: "ebm",    idealBpm: 103, spread: 20, dropBoost: 1.50, djFriendly: true },
+  ebm_torso_pump:    { style: "ebm",    idealBpm: 96,  spread: 18, dropBoost: 1.70, djFriendly: true },
+  darkwave_sway:     { style: "ebm",    idealBpm: 94,  spread: 22, dropBoost: 0.70, djFriendly: true },
+  industrial_piston: { style: "ebm",    idealBpm: 106, spread: 22, dropBoost: 1.55, djFriendly: true },
+  bunker_nod:        { style: "ebm",    idealBpm: 100, spread: 24, dropBoost: 0.85, djFriendly: true },
+  cold_two_step:     { style: "ebm",    idealBpm: 108, spread: 20, dropBoost: 1.00, djFriendly: false },
+  heavy_sub_grind:   { style: "ebm",    idealBpm: 88,  spread: 18, dropBoost: 1.45, djFriendly: true },
+
+  // --- Bridge / Dark Electro / Warehouse Groove (114-130 BPM) ---
+  berlin_jack:       { style: "hybrid", idealBpm: 122, spread: 22, dropBoost: 1.25, djFriendly: true },
+  boiler_room_bob:   { style: "hybrid", idealBpm: 120, spread: 22, dropBoost: 1.15, djFriendly: true },
+  minimal_iso:       { style: "hybrid", idealBpm: 124, spread: 22, dropBoost: 0.80, djFriendly: true },
+  detroit_glide:     { style: "hybrid", idealBpm: 118, spread: 20, dropBoost: 0.90, djFriendly: false },
+  arm_cross_sway:    { style: "hybrid", idealBpm: 112, spread: 24, dropBoost: 0.75, djFriendly: false },
+
+  // --- Techno / Hardgroove / Driving Warehouse Rave (128-160 BPM) ---
+  berghain_stomp:    { style: "techno", idealBpm: 138, spread: 20, dropBoost: 1.75, djFriendly: true },
+  techno_stride:     { style: "techno", idealBpm: 136, spread: 20, dropBoost: 1.35, djFriendly: false },
+  hakken_step:       { style: "techno", idealBpm: 148, spread: 22, dropBoost: 1.80, djFriendly: false },
+  hat_tick_pump:     { style: "techno", idealBpm: 134, spread: 22, dropBoost: 1.20, djFriendly: true },
+  acid_roll:         { style: "techno", idealBpm: 136, spread: 20, dropBoost: 1.30, djFriendly: true },
+  techno_pivot:      { style: "techno", idealBpm: 138, spread: 20, dropBoost: 1.25, djFriendly: false },
+  double_drop_surge: { style: "techno", idealBpm: 144, spread: 22, dropBoost: 1.90, djFriendly: true },
+};
+
+export const DANCE_IDS = Object.keys(DANCE_META);
 
 export const MOVE_GROUPS = {
   rail: [
-    "berghain_stomp",
-    "hakken_step",
-    "berlin_jack",
+    "ebm_stomp",
+    "ebm_torso_pump",
+    "ebm_shoulder_snap",
     "industrial_piston",
+    "heavy_sub_grind",
+    "berlin_jack",
     "boiler_room_bob",
-    "double_drop_surge",
-    "cutting_shapes",
-    "melbourne_shuffle",
-    "knee_drop_bounce",
-    "footwork_box",
+    "berghain_stomp",
+    "techno_stride",
+    "hakken_step",
     "hat_tick_pump",
-    "skank_step",
+    "acid_roll",
+    "double_drop_surge",
   ],
   mid: [
-    "berlin_jack",
-    "berghain_stomp",
-    "melbourne_shuffle",
-    "cutting_shapes",
-    "hakken_step",
-    "detroit_glide",
+    "ebm_stomp",
+    "ebm_shoulder_snap",
+    "ebm_torso_pump",
+    "darkwave_sway",
     "industrial_piston",
-    "liquid_wave",
+    "cold_two_step",
+    "heavy_sub_grind",
+    "berlin_jack",
     "boiler_room_bob",
-    "skank_step",
     "minimal_iso",
-    "acid_roll",
-    "knee_drop_bounce",
-    "two_step_pocket",
-    "footwork_box",
+    "detroit_glide",
+    "berghain_stomp",
+    "techno_stride",
+    "hakken_step",
     "hat_tick_pump",
+    "acid_roll",
+    "techno_pivot",
     "double_drop_surge",
   ],
   edge: [
-    "detroit_glide",
+    "darkwave_sway",
+    "bunker_nod",
+    "cold_two_step",
+    "ebm_shoulder_snap",
+    "heavy_sub_grind",
     "minimal_iso",
-    "sub_melt",
+    "detroit_glide",
     "arm_cross_sway",
-    "back_groove",
-    "two_step_pocket",
-    "liquid_wave",
     "boiler_room_bob",
-    "acid_roll",
+    "berlin_jack",
     "hat_tick_pump",
+    "acid_roll",
+    "techno_pivot",
+  ],
+  dj: [
+    "ebm_stomp",
+    "ebm_shoulder_snap",
+    "ebm_torso_pump",
+    "darkwave_sway",
+    "industrial_piston",
+    "bunker_nod",
+    "heavy_sub_grind",
+    "berlin_jack",
+    "boiler_room_bob",
+    "minimal_iso",
+    "berghain_stomp",
+    "hat_tick_pump",
+    "acid_roll",
+    "double_drop_surge",
   ],
 };
+
+function smoothstep(a, b, x) {
+  const t = Math.max(0, Math.min(1, (x - a) / Math.max(0.0001, b - a)));
+  return t * t * (3 - 2 * t);
+}
 
 function ZERO() {
   return {
@@ -240,11 +271,17 @@ function clampDanceArms(p) {
 export function sampleDancePose(danceId, beatFloat, energy = 0.72, isDrop = false, style = null) {
   const p = ZERO();
   const dir = style?.dirSign || 1;
-  const vibe = (style?.grooveEnergy || 1.0) * (isDrop ? 1.18 : 1.0);
+  const vibe = (style?.grooveEnergy || 1.0) * (isDrop ? 1.16 : 1.0);
   const seed = style?.seed || 0;
+  const bpm = style?.bpm || 120;
   const bf = beatFloat;
 
-  // Overlapping action envelopes (hips lead, chest lags, head whips last!)
+  // Tempo-adaptive physical restraint: heavy weight-drop at EBM tempos (85-112 BPM),
+  // tight compact grounded footwork at fast Techno tempos (134-160 BPM) so nothing looks cartoonish!
+  const fastTight = 1.0 - smoothstep(126, 158, bpm) * 0.28;
+  const ebmWeight = 1.0 + (1.0 - smoothstep(90, 124, bpm)) * 0.22;
+
+  // Overlapping action envelopes (hips lead, spine/chest lag, head whips last!)
   const kd = kickDrop(bf);
   const kdS = kickDrop(bf - 0.06); // spine lag
   const kdC = kickDrop(bf - 0.12); // chest lag
@@ -260,178 +297,329 @@ export function sampleDancePose(danceId, beatFloat, energy = 0.72, isDrop = fals
   const bar = bf * (Math.PI * 0.5);
   const bar2 = bf * (Math.PI * 0.25);
   const ph2 = ((bf % 2) + 2) % 2;
-  const backbeat = ph2 >= 0.88 && ph2 <= 1.66 ? kickDrop(ph2 - 1.0) : 0;
-  const amp = (0.86 + energy * 0.30) * vibe;
+  // Crisp industrial snare/clap hit on beats 2 & 4
+  const backbeat = ph2 >= 0.90 && ph2 <= 1.68 ? kickDrop(ph2 - 1.0) : 0;
+  const snareLag = ph2 >= 0.96 && ph2 <= 1.76 ? kickDrop(ph2 - 1.08) : 0;
+  const amp = (0.85 + energy * 0.28) * vibe;
 
   // Natural subtle phrasing glance once every 8 bars (keeps crowd feeling human)
   const slowTurn = Math.sin(bar2 + seed) * 0.11;
 
   switch (danceId) {
-    case "berghain_stomp": {
-      // Heavy grounded Berlin bunker stomp: crushing alternating knee drop, wide
-      // shoulder roll, whip-lagged head bang, low driving arms.
-      const { s, c } = applyStep(p, bf, 0.28, kd * amp, 0.48, 0.14, 2, 0.18);
-      p.hipsRx = -0.06 + kd * 0.22;
-      p.spineRx = 0.12 + kdS * 0.18 - hp * 0.08;
-      p.spineRy = -s * 0.12;
-      p.chestRx = 0.06 + kdC * 0.16 - hp * 0.08;
-      p.chestRy = s * 0.28;
-      p.chestRz = c * 0.10;
+    // =========================================================================
+    // EBM / INDUSTRIAL / DARKWAVE STYLES (dominant at lower tempos 80-116 BPM)
+    // =========================================================================
+
+    case "ebm_stomp": {
+      // Heavy industrial boot-stomp (Nitzer Ebb / Front 242 / Tresor):
+      // Deliberate heavy alternating boot plant straight into concrete, aggressive
+      // forward lean, low driving fists pumping down on the snare, delayed head-whip.
+      const { s, c } = applyStep(p, bf, 0.26 * ebmWeight, kd * 0.95 * amp, 0.34 * fastTight, 0.14, 2, 0.14);
+      p.hipsRx = 0.06 + kd * 0.18 * ebmWeight;
+      p.spineRx = 0.15 + kdS * 0.16 + backbeat * 0.08;
+      p.spineRy = -s * 0.16;
+      p.chestRx = 0.08 + kdC * 0.14 - backbeat * 0.06;
+      p.chestRy = s * 0.30;
+      p.chestRz = c * 0.11;
       p.neckRx = 0.04 + kdC * 0.10;
-      p.headRx = kdH * 0.26 - hp * 0.10;
-      p.headRy = -s * 0.12 + slowTurn;
-      p.lShRx = -0.34 - s * 0.34 - kdA * 0.16;
-      p.rShRx = -0.34 + s * 0.34 - kdA * 0.16;
-      p.lShRz = -0.24 - Math.max(0, -s) * 0.12;
-      p.rShRz = 0.24 + Math.max(0, s) * 0.12;
-      p.lElRx = -1.28 - kdA * 0.22;
-      p.rElRx = -1.28 - kdA * 0.22;
-      p.lElRy = 0.24 * s;
-      p.rElRy = 0.24 * s;
-      p.lWrRx = hpA * 0.32 - kdA * 0.22;
-      p.rWrRx = hpA * 0.32 - kdA * 0.22;
+      p.headRx = kdH * 0.28 + snareLag * 0.12;
+      p.headRy = -s * 0.14 + slowTurn;
+      // Heavy low-slung driving forearms — clenched fists pumping down by waist/hips!
+      p.lShRx = -0.22 - Math.max(0, s) * 0.36 + backbeat * 0.14;
+      p.rShRx = -0.22 - Math.max(0, -s) * 0.36 + backbeat * 0.14;
+      p.lShRz = -0.22 - backbeat * 0.10;
+      p.rShRz = 0.22 + backbeat * 0.10;
+      p.lElRx = -1.08 - kdA * 0.24 + backbeat * 0.28;
+      p.rElRx = -1.08 - kdA * 0.24 + backbeat * 0.28;
+      p.lElRy = 0.20 * s;
+      p.rElRy = 0.20 * s;
+      p.lWrRx = backbeat * 0.30 - kdA * 0.18;
+      p.rWrRx = backbeat * 0.30 - kdA * 0.18;
       break;
     }
 
+    case "ebm_shoulder_snap": {
+      // Classic EBM Body Music shoulder-drop & snare snap:
+      // Wide rooted boots, cold upright poise, heavy hip weight shift across 2 beats,
+      // sharp angular shoulder drop & torso twist snapping right on beats 2 & 4!
+      const { s } = applyStep(p, bf, 0.20 * ebmWeight, kd * 0.72 * amp, 0.18, 0.16, 4, 0.12);
+      const snapSide = Math.sin(h) >= 0 ? 1 : -1;
+      const snap = Math.tanh(Math.sin(h) * 2.8);
+      p.rootYaw = 0.22 + snap * 0.16;
+      p.hipsRz = -s * 0.14;
+      p.hipsRy = -snap * 0.18;
+      p.spineRx = 0.04 + kdS * 0.10;
+      p.spineRz = s * 0.10;
+      p.chestRy = snap * 0.34 + snapSide * backbeat * 0.16;
+      p.chestRz = -snap * 0.15 - snapSide * backbeat * 0.08;
+      p.chestRx = -0.02 + backbeat * 0.14;
+      p.neckRz = snap * 0.12;
+      p.headRx = -0.06 + kdH * 0.16 + snareLag * 0.16;
+      p.headRy = -snap * 0.22 + slowTurn;
+      // Cool asymmetric low EBM arms: one hangs heavy near pocket, other snaps low by ribs
+      p.lShRx = -0.14 - Math.max(0, snap) * 0.32 - backbeat * 0.12;
+      p.lShRz = -0.18 - backbeat * 0.14;
+      p.lElRx = -0.58 - Math.max(0, snap) * 0.52;
+      p.rShRx = -0.26 - Math.max(0, -snap) * 0.30;
+      p.rShRz = 0.22 + backbeat * 0.10;
+      p.rElRx = -0.96 - backbeat * 0.28;
+      p.rWrRx = backbeat * 0.34;
+      break;
+    }
+
+    case "ebm_torso_pump": {
+      // DAF / Gesaffelstein / Kontravoid aggressive chest heave:
+      // Feet planted wide and rock-solid, knees sinking into sub-bass while chest
+      // drives forward/back on the mechanical sequence, elbows pulling sharply back on snare!
+      const { s } = applyStep(p, bf, 0.28 * ebmWeight, kd * 0.90 * amp, 0.16, 0.10, 4, 0.16);
+      const pump = Math.sin(b - 0.25);
+      const pumpLag = Math.sin(b - 0.85);
+      p.rootZ = pump * 0.065;
+      p.hipsRx = 0.10 + kd * 0.18;
+      p.spineRx = 0.12 + pump * 0.18 + backbeat * 0.12;
+      p.chestRx = 0.06 + pumpLag * 0.16 - backbeat * 0.10;
+      p.chestRy = s * 0.22;
+      p.chestRz = s * 0.08;
+      p.neckRx = -0.04 + pumpLag * 0.10;
+      p.headRx = kdH * 0.26 + snareLag * 0.14;
+      p.headRy = -s * 0.12 + slowTurn;
+      // Tight heavy elbows driving back on the snare, loose downward punch on kicks
+      p.lShRx = -0.24 - kdA * 0.24 + backbeat * 0.34;
+      p.rShRx = -0.24 - kdA * 0.24 + backbeat * 0.34;
+      p.lShRz = -0.24 - backbeat * 0.10;
+      p.rShRz = 0.24 + backbeat * 0.10;
+      p.lElRx = -1.12 - backbeat * 0.32;
+      p.rElRx = -1.12 - backbeat * 0.32;
+      p.lWrRx = -kdA * 0.22 + backbeat * 0.30;
+      p.rWrRx = -kdA * 0.22 + backbeat * 0.30;
+      break;
+    }
+
+    case "darkwave_sway": {
+      // Boy Harsher / darkwave / coldwave hypnotic trance sway:
+      // Sultry slow 4-beat figure-8 hip & rib roll, heavy grounded weight drag,
+      // loose low draped arms trailing behind hips, head tilting back with eyes closed!
+      const { s, c } = applyStep(p, bf, 0.18 * ebmWeight, kw * 0.62 * amp, 0.14, 0.20, 4, 0.12);
+      const w1 = Math.sin(bar - 0.55);
+      const w2 = Math.sin(bar - 1.15);
+      const w3 = Math.sin(bar - 1.75);
+      p.rootZ = c * 0.06;
+      p.hipsRz = -s * 0.16;
+      p.hipsRy = c * 0.20;
+      p.spineRz = w1 * 0.14;
+      p.spineRx = -0.04 + kw * 0.10;
+      p.chestRz = w2 * 0.14;
+      p.chestRy = -c * 0.22;
+      p.chestRx = -0.05 + Math.sin(b - 0.8) * 0.07;
+      p.neckRx = -0.10;
+      p.neckRz = -w2 * 0.12;
+      p.headRx = -0.14 + Math.sin(b - 1.0) * 0.12;
+      p.headRz = -w3 * 0.20;
+      p.headRy = Math.cos(bar2 + seed) * 0.26;
+      // Loose draped darkwave arms swaying close past waist/hips (super natural!)
+      p.lShRx = -0.14 + w2 * 0.20;
+      p.rShRx = -0.14 - w2 * 0.20;
+      p.lShRz = -0.12 - Math.max(0, w1) * 0.12;
+      p.rShRz = 0.12 + Math.max(0, -w1) * 0.12;
+      p.lElRx = -0.62 - kw * 0.20 + w3 * 0.16;
+      p.rElRx = -0.62 - kw * 0.20 - w3 * 0.16;
+      p.lWrRx = w3 * 0.34;
+      p.rWrRx = -w3 * 0.34;
+      p.lWrRz = w3 * 0.22;
+      p.rWrRz = w3 * 0.22;
+      break;
+    }
+
+    case "industrial_piston": {
+      // Sharp stop-start EBM industrial sequencer isolation:
+      // Crisp tanh-snapped shoulder counter-rotations & low rib-height forearm punches
+      // alternating with icy stillness holds!
+      const { s } = applyStep(p, bf, 0.24 * ebmWeight, kd * 0.85 * amp, 0.26 * fastTight, 0.10, 2, 0.12);
+      const snap = Math.tanh(Math.sin(h) * 3.8);
+      const snapLag = Math.tanh(Math.sin(h - 0.36) * 3.8);
+      p.spineRx = 0.10 + kd * 0.14;
+      p.chestRy = snap * 0.28;
+      p.chestRz = -snapLag * 0.13;
+      p.neckRy = -snapLag * 0.16;
+      p.headRx = kdH * 0.22;
+      p.headRy = snapLag * 0.20;
+      p.lShRx = -0.36 - snap * 0.36;
+      p.rShRx = -0.36 + snap * 0.36;
+      p.lShRz = -0.19;
+      p.rShRz = 0.19;
+      p.lElRx = -1.26 + snap * 0.30;
+      p.rElRx = -1.26 - snap * 0.30;
+      p.lWrRy = snap * 0.42;
+      p.rWrRy = -snap * 0.42;
+      p.rootYaw = s * 0.10;
+      break;
+    }
+
+    case "bunker_nod": {
+      // Classic too-cool Berlin / EBM concrete veteran stance:
+      // Planted slightly angled, loose relaxed arms hanging low near pockets/hips,
+      // weighted subtle knee drop + authoritative sharp head-nod & shoulder roll on snare!
+      const { s } = applyStep(p, bf, 0.18 * ebmWeight, kd * 0.72 * amp, 0.10, 0.08, 4, 0.14);
+      p.rootYaw = 0.42 + Math.sin(bar2 + seed) * 0.16;
+      p.hipsRz = s * 0.10;
+      p.hipsRy = -s * 0.12;
+      p.spineRx = 0.04 + kdS * 0.08;
+      p.chestRy = -0.18 + s * 0.16;
+      p.chestRz = -s * 0.08 + backbeat * 0.06;
+      p.chestRx = 0.02 + kdC * 0.10;
+      p.neckRx = 0.04 + kdC * 0.08;
+      p.headRx = kdH * 0.26 + snareLag * 0.12 - hp * 0.06;
+      p.headRy = -0.22 + slowTurn * 1.3;
+      p.headRz = -s * 0.08;
+      // One arm hanging super loose & cool near hip, other lightly bent keeping low time
+      p.lShRx = -0.10 - kdA * 0.10;
+      p.lShRz = -0.10;
+      p.lElRx = -0.56 - kdA * 0.14;
+      p.rShRx = -0.26 - backbeat * 0.16;
+      p.rShRz = 0.14;
+      p.rElRx = -0.88 - hpA * 0.18;
+      p.rWrRx = backbeat * 0.32 - kdA * 0.16;
+      break;
+    }
+
+    case "cold_two_step": {
+      // Swaggering EBM / dark-club wide step-touch:
+      // Heavy grounded 4-beat step with deep hip drop on 2 & 4, cool diagonal
+      // 3/4 stance, loose swinging low arms!
+      const { s, c } = applyStep(p, bf, 0.22 * ebmWeight, kd * 0.85 * amp, 0.28, 0.22, 4, 0.16);
+      p.rootYaw = 0.32 + c * 0.16;
+      p.hipsRz = s * 0.15;
+      p.hipsRy = -s * 0.22;
+      p.spineRz = -s * 0.11;
+      p.chestRy = -0.14 + s * 0.28;
+      p.chestRx = 0.06 + kdC * 0.11;
+      p.neckRz = -s * 0.09;
+      p.headRx = kdH * 0.18 + snareLag * 0.10;
+      p.headRz = -s * 0.11;
+      p.headRy = -0.16 - s * 0.12 + slowTurn;
+      p.lShRx = -0.20 - Math.max(0, s) * 0.28 - backbeat * 0.10;
+      p.rShRx = -0.18 - Math.max(0, -s) * 0.26;
+      p.lShRz = -0.20 - Math.max(0, c) * 0.12;
+      p.rShRz = 0.20 + Math.max(0, -c) * 0.12;
+      p.lElRx = -0.78 - backbeat * 0.26;
+      p.rElRx = -0.64 - hpA * 0.20;
+      p.lWrRx = backbeat * 0.34;
+      p.rWrRx = hpA * 0.26;
+      break;
+    }
+
+    case "heavy_sub_grind": {
+      // Ultra-heavy half-time 80-105 BPM concrete bassline grind (Trench / Razor Wire / ICBM):
+      // Deep 2-beat weighted drop on beat 1, thick elastic coil upward, fierce snare recoil on 3!
+      const halfDrop = kickDrop(bf * 0.5);
+      const halfLag = kickDrop(bf * 0.5 - 0.10);
+      const halfHead = kickDrop(bf * 0.5 - 0.18);
+      const { s } = applyStep(p, bf, 0.30 * ebmWeight, halfDrop * 1.15 * amp, 0.22, 0.16, 4, 0.18);
+      p.hipsRx = 0.14 + halfDrop * 0.22;
+      p.hipsRz = s * 0.14;
+      p.spineRx = 0.14 + halfLag * 0.18;
+      p.chestRx = 0.08 + halfLag * 0.14;
+      p.chestRy = s * 0.26;
+      p.chestRz = -s * 0.10;
+      p.headRx = halfHead * 0.30 - hp * 0.08;
+      p.headRy = -s * 0.16 + slowTurn;
+      p.lShRx = -0.28 - halfDrop * 0.28;
+      p.rShRx = -0.28 - halfDrop * 0.28;
+      p.lShRz = -0.26 - halfDrop * 0.14;
+      p.rShRz = 0.26 + halfDrop * 0.14;
+      p.lElRx = -0.92 - halfLag * 0.34;
+      p.rElRx = -0.92 - halfLag * 0.34;
+      p.lWrRx = halfLag * 0.30;
+      p.rWrRx = halfLag * 0.30;
+      break;
+    }
+
+    // =========================================================================
+    // BRIDGE / DARK ELECTRO / WAREHOUSE GROOVE STYLES (112-130 BPM)
+    // =========================================================================
+
     case "berlin_jack": {
       // Authentic Chicago/Berlin jacking: liquid S-wave undulating from pelvis
-      // up through spine -> chest -> head!
-      const { s } = applyStep(p, bf, 0.22, kd * amp, 0.28, 0.11, 2, 0.14);
+      // up through spine -> chest -> head, loose elbows floating near ribs!
+      const { s } = applyStep(p, bf, 0.21, kd * amp, 0.24 * fastTight, 0.12, 2, 0.14);
       const j0 = Math.sin(b);
       const j1 = Math.sin(b - 0.55);
       const j2 = Math.sin(b - 1.15);
       const j3 = Math.sin(b - 1.65);
-      p.rootZ = j0 * 0.065;
-      p.hipsRx = 0.16 * j0 + kd * 0.14;
+      p.rootZ = j0 * 0.06;
+      p.hipsRx = 0.15 * j0 + kd * 0.13;
       p.hipsRz = s * 0.10;
-      p.spineRx = 0.08 + 0.18 * j1;
+      p.spineRx = 0.08 + 0.17 * j1;
       p.spineRz = -s * 0.07;
-      p.chestRx = 0.04 + 0.16 * j2;
+      p.chestRx = 0.04 + 0.15 * j2;
       p.chestRy = s * 0.22;
       p.neckRx = 0.08 * j2;
       p.headRx = 0.16 * j3 + kdH * 0.14;
       p.headRy = -s * 0.10 + slowTurn;
-      p.lShRx = -0.32 - kdA * 0.22 + j1 * 0.16;
-      p.rShRx = -0.32 - kdA * 0.22 - j1 * 0.12;
-      p.lShRz = -0.24 + j0 * 0.06;
-      p.rShRz = 0.24 - j0 * 0.06;
-      p.lElRx = -1.16 - hpA * 0.26;
-      p.rElRx = -1.16 - hpA * 0.26;
-      p.lElRz = -0.18;
-      p.rElRz = 0.18;
-      p.lWrRx = hpA * 0.36 - kdA * 0.24;
-      p.rWrRx = hpA * 0.36 - kdA * 0.24;
+      p.lShRx = -0.26 - kdA * 0.20 + j1 * 0.15;
+      p.rShRx = -0.26 - kdA * 0.20 - j1 * 0.12;
+      p.lShRz = -0.22 + j0 * 0.06;
+      p.rShRz = 0.22 - j0 * 0.06;
+      p.lElRx = -0.98 - hpA * 0.24;
+      p.rElRx = -0.98 - hpA * 0.24;
+      p.lElRz = -0.16;
+      p.rElRz = 0.16;
+      p.lWrRx = hpA * 0.34 - kdA * 0.22;
+      p.rWrRx = hpA * 0.34 - kdA * 0.22;
       break;
     }
 
-    case "melbourne_shuffle": {
-      // Running-man / heel-toe Melbourne shuffle: snappy stride cycle + outward
-      // heel pivots + sweeping low counter-arms.
-      const cyc = bf * Math.PI;
-      const run = Math.sin(cyc);
-      const half = Math.cos(cyc);
-      const lHigh = Math.max(0, run);
-      const rHigh = Math.max(0, -run);
-      const hop = Math.abs(Math.sin(b));
-      p.rootX = Math.sin(bar) * 0.22;
-      p.rootZ = Math.cos(cyc) * 0.07;
-      p.rootYaw = half * 0.24;
-      p.hipsRy = -half * 0.22;
-      p.hipsRz = run * 0.10;
-      p.lHipRx = -0.18 - lHigh * 0.62 + rHigh * 0.36;
-      p.lKneeRx = 0.30 + lHigh * 0.88 + hop * 0.16;
-      p.lHipRy = -0.26 * (1 - lHigh) + 0.16 * lHigh;
-      p.lAnkRx = lHigh * 0.36 - rHigh * 0.16;
-      p.lAnkRy = half * 0.30;
-      p.rHipRx = -0.18 - rHigh * 0.62 + lHigh * 0.36;
-      p.rKneeRx = 0.30 + rHigh * 0.88 + hop * 0.16;
-      p.rHipRy = 0.26 * (1 - rHigh) - 0.16 * rHigh;
-      p.rAnkRx = rHigh * 0.36 - lHigh * 0.16;
-      p.rAnkRy = -half * 0.30;
-      p.spineRx = 0.10 + kdS * 0.10;
-      p.chestRy = half * 0.32;
-      p.chestRz = -run * 0.09;
-      p.headRx = kdH * 0.18;
-      p.headRy = -half * 0.14;
-      // Wide low shuffle arm glide
-      p.lShRx = -0.34 - rHigh * 0.38;
-      p.rShRx = -0.34 - lHigh * 0.38;
-      p.lShRz = -0.32 - Math.abs(half) * 0.14;
-      p.rShRz = 0.32 + Math.abs(half) * 0.14;
-      p.lElRx = -1.24 + lHigh * 0.36;
-      p.rElRx = -1.24 + rHigh * 0.36;
-      p.lWrRy = run * 0.32;
-      p.rWrRy = -run * 0.32;
+    case "boiler_room_bob": {
+      // Classic Boiler Room / Berghain front-row pocket bounce:
+      // Loose knee bounce, 3/4 angle, casual low groove hands keeping time on 2 & 4.
+      const { s } = applyStep(p, bf, 0.23, kd * amp, 0.26 * fastTight, 0.12, 2, 0.15);
+      p.rootYaw = 0.28 + Math.sin(bar2 + seed) * 0.22;
+      p.hipsRx = kd * 0.13;
+      p.spineRx = 0.08 + kdS * 0.13;
+      p.chestRy = -0.18 + s * 0.20;
+      p.chestRz = s * 0.08;
+      p.headRx = kdH * 0.22 - hp * 0.08;
+      p.headRy = -0.22 + Math.sin(bar + seed) * 0.30;
+      const spread = 0.16 + (1 - backbeat) * 0.20;
+      p.lShRx = -0.44 - backbeat * 0.18;
+      p.rShRx = -0.48 - backbeat * 0.20;
+      p.lShRz = -spread;
+      p.rShRz = spread;
+      p.lElRx = -1.04 + backbeat * 0.22;
+      p.rElRx = -1.00 + backbeat * 0.20;
+      p.lWrRx = kdA * 0.22 - hpA * 0.24;
+      p.rWrRx = kdA * 0.22 - hpA * 0.24;
       break;
     }
 
-    case "cutting_shapes": {
-      // Crisp UK tech-house cutting shapes: rapid double-time scissor heel-toe
-      // twists + snappy torso counter-rotation.
-      const tw = Math.sin(b);
-      const step2 = Math.sin(h);
-      const bend = 0.22 + kd * 0.30 * amp;
-      p.rootX = Math.sin(h) * 0.20;
-      p.rootZ = Math.cos(b) * 0.06;
-      p.rootYaw = tw * 0.28;
-      p.hipsRy = tw * 0.28;
-      p.hipsRz = step2 * 0.12;
-      p.lHipRx = -bend * 0.56 - Math.max(0, -step2) * 0.38;
-      p.lKneeRx = bend * 0.96 + Math.max(0, -step2) * 0.52;
-      p.lHipRy = tw * 0.36;
-      p.lHipRz = -0.06 - Math.max(0, -tw) * 0.14;
-      p.lAnkRy = -tw * 0.34;
-      p.rHipRx = -bend * 0.56 - Math.max(0, step2) * 0.38;
-      p.rKneeRx = bend * 0.96 + Math.max(0, step2) * 0.52;
-      p.rHipRy = -tw * 0.36;
-      p.rHipRz = 0.06 + Math.max(0, tw) * 0.14;
-      p.rAnkRy = tw * 0.34;
-      p.spineRy = -tw * 0.24;
-      p.chestRy = -tw * 0.30;
-      p.chestRx = 0.08 + kdC * 0.10;
-      p.chestRz = -step2 * 0.10;
-      p.headRx = kdH * 0.18;
-      p.headRy = tw * 0.16;
-      p.lShRx = -0.44 + tw * 0.28;
-      p.rShRx = -0.44 - tw * 0.28;
-      p.lShRz = -0.26 - hp * 0.14;
-      p.rShRz = 0.26 + hp * 0.14;
-      p.lElRx = -1.32 + hpA * 0.28;
-      p.rElRx = -1.32 - hpA * 0.12;
-      p.lWrRz = tw * 0.26;
-      p.rWrRz = -tw * 0.26;
-      break;
-    }
-
-    case "hakken_step": {
-      // Rotterdam/hard-techno hakken: frantic sharp knee drive, forward lean,
-      // ankle pops, tight rhythmic boxer-tuck elbows!
-      const { s } = applyStep(p, bf, 0.28, kd * amp, 0.62, 0.13, 2, 0.22);
-      const kick2 = Math.sin(b * 2);
-      p.spineRx = 0.18 + kdS * 0.14;
-      p.chestRx = 0.10 + kdC * 0.14;
-      p.chestRy = s * 0.30;
-      p.chestRz = Math.cos(h) * 0.12;
-      p.headRx = 0.08 + kdH * 0.24;
-      p.headRy = -s * 0.14;
-      p.lShRx = -0.58 - s * 0.30 - kdA * 0.10;
-      p.rShRx = -0.58 + s * 0.30 - kdA * 0.10;
-      p.lShRz = -0.28;
-      p.rShRz = 0.28;
-      p.lElRx = -1.52 + kick2 * 0.14;
-      p.rElRx = -1.52 - kick2 * 0.14;
-      p.lElRy = 0.28;
-      p.rElRy = -0.28;
-      p.lWrRx = hp * 0.28;
-      p.rWrRx = hp * 0.28;
+    case "minimal_iso": {
+      // Ultra-cool Berlin minimal isolation: feet rooted, crisp micro-pops
+      // hopping cleanly across left shoulder -> chest -> right shoulder -> head!
+      applyStep(p, bf, 0.17, kd * 0.62 * amp, 0.12, 0.08, 4, 0.10);
+      const pL = grooveAccent(bf, 0.0, 0.20);
+      const pC = grooveAccent(bf, 0.25, 0.20);
+      const pR = grooveAccent(bf, 0.50, 0.20);
+      const pH = grooveAccent(bf, 0.75, 0.20);
+      p.chestRy = (pL - pR) * 0.26;
+      p.chestRz = (pR - pL) * 0.14;
+      p.chestRx = 0.04 + pC * 0.14;
+      p.neckRy = (pR - pL) * 0.16;
+      p.headRx = pH * 0.18 + kdH * 0.10;
+      p.headRz = (pL - pR) * 0.16;
+      p.lShRx = -0.20 - pL * 0.30;
+      p.lShRz = -0.20 - pL * 0.18;
+      p.lElRx = -0.76 - pL * 0.30;
+      p.rShRx = -0.20 - pR * 0.30;
+      p.rShRz = 0.20 + pR * 0.18;
+      p.rElRx = -0.76 - pR * 0.30;
       break;
     }
 
     case "detroit_glide": {
-      // Cool Detroit electro/minimal step-glide: sweeping 4-beat skate, lazy hip
-      // drag, smooth diagonal forearm sweep, delayed chill head nod.
-      const { s, c } = applyStep(p, bf, 0.16, kw * 0.55 * amp, 0.20, 0.22, 4, 0.16);
-      p.rootZ = c * 0.08;
+      // Cool Detroit electro / dark electro step-glide: sweeping 4-beat skate,
+      // lazy hip drag, smooth diagonal low forearm sweep, delayed chill head nod.
+      const { s, c } = applyStep(p, bf, 0.16, kw * 0.55 * amp, 0.18, 0.20, 4, 0.16);
+      p.rootZ = c * 0.075;
       p.rootYaw = c * 0.20;
       p.hipsRy = -c * 0.18;
       p.hipsRz = -s * 0.12;
@@ -443,233 +631,20 @@ export function sampleDancePose(danceId, beatFloat, energy = 0.72, isDrop = fals
       p.headRx = kdH * 0.14;
       p.headRy = -s * 0.14 + slowTurn;
       p.headRz = -s * 0.12;
-      // Smooth low counter-glide forearms
-      p.lShRx = -0.28 - Math.sin(bar) * 0.24;
-      p.rShRx = -0.28 + Math.sin(bar) * 0.24;
-      p.lShRz = -0.22 - Math.max(0, c) * 0.16;
-      p.rShRz = 0.22 + Math.max(0, -c) * 0.16;
-      p.lElRx = -0.96 - Math.cos(bar - 0.5) * 0.28;
-      p.rElRx = -0.96 + Math.cos(bar - 0.5) * 0.28;
-      p.lWrRx = Math.sin(bar - 0.9) * 0.34;
-      p.rWrRx = -Math.sin(bar - 0.9) * 0.34;
-      break;
-    }
-
-    case "industrial_piston": {
-      // EBM / industrial techno: razor-sharp mechanical rib-level arm pistons +
-      // locked fierce side-drop shoulder pops & crisp neck snaps!
-      const { s } = applyStep(p, bf, 0.24, kd * amp, 0.34, 0.09, 2, 0.10);
-      const snap = Math.tanh(Math.sin(h) * 3.4); // crisp robotic stop-pop!
-      const snapLag = Math.tanh(Math.sin(h - 0.38) * 3.4);
-      p.spineRx = 0.10 + kd * 0.14;
-      p.chestRy = snap * 0.24;
-      p.chestRz = -snapLag * 0.12;
-      p.neckRy = -snapLag * 0.14;
-      p.headRx = kdH * 0.22;
-      p.headRy = snapLag * 0.18;
-      p.lShRx = -0.46 - snap * 0.38;
-      p.rShRx = -0.46 + snap * 0.38;
-      p.lShRz = -0.18;
-      p.rShRz = 0.18;
-      p.lElRx = -1.42 + snap * 0.26;
-      p.rElRx = -1.42 - snap * 0.26;
-      p.lWrRy = snap * 0.42;
-      p.rWrRy = -snap * 0.42;
-      p.rootYaw = s * 0.09;
-      break;
-    }
-
-    case "liquid_wave": {
-      // Hypnotic continuous sine wave propagating sideways & front-to-back across
-      // pelvis -> spine -> chest -> shoulders -> forearms -> wrists (hands stay LOW!).
-      const { s } = applyStep(p, bf, 0.18, kw * 0.6 * amp, 0.20, 0.16, 4, 0.12);
-      const w0 = Math.sin(h);
-      const w1 = Math.sin(h - 0.65);
-      const w2 = Math.sin(h - 1.30);
-      const w3 = Math.sin(h - 1.95);
-      const w4 = Math.sin(h - 2.60);
-      p.hipsRz = -w0 * 0.14;
-      p.hipsRy = Math.cos(bar) * 0.18;
-      p.spineRz = w1 * 0.12;
-      p.spineRx = Math.sin(b - 0.4) * 0.08 + kw * 0.06;
-      p.chestRz = w2 * 0.14;
-      p.chestRx = Math.sin(b - 1.0) * 0.08;
-      p.neckRz = -w2 * 0.12;
-      p.headRz = -w3 * 0.16;
-      p.headRx = kdH * 0.12;
-      p.headRy = Math.cos(bar) * 0.20;
-      p.lShRx = -0.46 + w2 * 0.18;
-      p.rShRx = -0.46 - w2 * 0.18;
-      p.lShRz = -0.34 - Math.abs(w2) * 0.20;
-      p.rShRz = 0.34 + Math.abs(w2) * 0.20;
-      p.lElRx = -1.04 + w3 * 0.36;
-      p.rElRx = -1.04 - w3 * 0.36;
-      p.lElRz = w3 * 0.22;
-      p.rElRz = w3 * 0.22;
-      p.lWrRx = w4 * 0.45;
-      p.rWrRx = -w4 * 0.45;
-      p.lWrRz = w4 * 0.32;
-      p.rWrRz = w4 * 0.32;
-      p.hipsRx = s * 0.04;
-      break;
-    }
-
-    case "boiler_room_bob": {
-      // Classic Boiler Room front-row dancer: deep loose knee bounce, 3/4 glance
-      // toward camera/friends, low rhythmic clap/finger pump on 2 & 4.
-      const { s } = applyStep(p, bf, 0.24, kd * amp, 0.30, 0.13, 2, 0.15);
-      p.rootYaw = 0.28 + Math.sin(bar2 + seed) * 0.22;
-      p.hipsRx = kd * 0.14;
-      p.spineRx = 0.08 + kdS * 0.14;
-      p.chestRy = -0.18 + s * 0.20;
-      p.chestRz = s * 0.08;
-      p.headRx = kdH * 0.22 - hp * 0.08;
-      p.headRy = -0.22 + Math.sin(bar + seed) * 0.32;
-      // Casual loose low groove with subtle chest-level bounce on 2 & 4
-      const spread = 0.14 + (1 - backbeat) * 0.26;
-      p.lShRx = -0.58 - backbeat * 0.18;
-      p.rShRx = -0.62 - backbeat * 0.20;
-      p.lShRz = spread;
-      p.rShRz = -spread;
-      p.lElRx = -1.24 + backbeat * 0.24;
-      p.rElRx = -1.20 + backbeat * 0.22;
-      p.lWrRx = kdA * 0.22 - hpA * 0.24;
-      p.rWrRx = kdA * 0.22 - hpA * 0.24;
-      break;
-    }
-
-    case "skank_step": {
-      // UK rave / dub-techno skank: snappy leaning hip-tilt, criss-crossing
-      // low forearm slices, alternating lifted kick-outs!
-      const { s } = applyStep(p, bf, 0.26, kd * amp, 0.44, 0.16, 2, 0.24);
-      const cross = Math.sin(h - 0.15);
-      p.hipsRz = -s * 0.14;
-      p.spineRz = s * 0.12;
-      p.spineRx = 0.12 + kdS * 0.10;
-      p.chestRy = s * 0.32;
-      p.headRx = kdH * 0.20;
-      p.headRz = -s * 0.12;
-      p.lShRx = -0.56 - Math.max(0, cross) * 0.22;
-      p.rShRx = -0.56 - Math.max(0, -cross) * 0.22;
-      p.lShRz = -0.24 + cross * 0.56;
-      p.rShRz = 0.24 - cross * 0.56;
-      p.lElRx = -1.28 + hpA * 0.28;
-      p.rElRx = -1.28 - hpA * 0.28;
-      p.lWrRz = cross * 0.30;
-      p.rWrRz = -cross * 0.30;
-      break;
-    }
-
-    case "minimal_iso": {
-      // Ultra-cool Berlin minimal isolation: feet stay solidly planted, crisp
-      // micro-pops hop sequentially from left shoulder -> chest -> right shoulder -> head!
-      applyStep(p, bf, 0.18, kd * 0.65 * amp, 0.14, 0.08, 4, 0.10);
-      const pL = grooveAccent(bf, 0.0, 0.20);
-      const pC = grooveAccent(bf, 0.25, 0.20);
-      const pR = grooveAccent(bf, 0.50, 0.20);
-      const pH = grooveAccent(bf, 0.75, 0.20);
-      p.chestRy = (pL - pR) * 0.26;
-      p.chestRz = (pR - pL) * 0.14;
-      p.chestRx = 0.04 + pC * 0.14;
-      p.neckRy = (pR - pL) * 0.16;
-      p.headRx = pH * 0.18 + kdH * 0.10;
-      p.headRz = (pL - pR) * 0.16;
-      p.lShRx = -0.26 - pL * 0.34;
-      p.lShRz = -0.22 - pL * 0.20;
-      p.lElRx = -0.92 - pL * 0.32;
-      p.rShRx = -0.26 - pR * 0.34;
-      p.rShRz = 0.22 + pR * 0.20;
-      p.rElRx = -0.92 - pR * 0.32;
-      break;
-    }
-
-    case "acid_roll": {
-      // Hypnotic acid-techno forearm figure-8 roll + rolling torso twist + 4-beat surge
-      applyStep(p, bf, 0.24, kd * amp, 0.30, 0.11, 2, 0.16);
-      p.rootZ = Math.sin(bar) * 0.11;
-      p.spineRx = 0.08 + kdS * 0.12;
-      p.chestRy = Math.sin(h) * 0.28;
-      p.chestRz = Math.cos(h) * 0.10;
-      p.headRx = kdH * 0.18;
-      p.headRy = -Math.sin(h - 0.5) * 0.16;
-      p.lShRx = -0.62 + Math.sin(b) * 0.18;
-      p.rShRx = -0.62 - Math.sin(b) * 0.18;
-      p.lShRz = -0.18 + Math.cos(b) * 0.12;
-      p.rShRz = 0.18 - Math.cos(b) * 0.12;
-      p.lElRx = -1.26 + Math.cos(b) * 0.36;
-      p.rElRx = -1.26 - Math.cos(b) * 0.36;
-      p.lElRy = Math.sin(b) * 0.35;
-      p.rElRy = -Math.sin(b) * 0.35;
-      p.lWrRx = Math.sin(b - 0.6) * 0.35;
-      p.rWrRx = -Math.sin(b - 0.6) * 0.35;
-      break;
-    }
-
-    case "knee_drop_bounce": {
-      // Deep warehouse squat-pulse dipping hard on kicks 1 & 3, springing out sideways on 2 & 4
-      const accent = Math.cos(bar) > 0 ? 1.25 : 0.85;
-      const { s } = applyStep(p, bf, 0.34, kd * accent * amp, 0.36, 0.16, 4, 0.22);
-      p.hipsRx = 0.12 + kd * 0.18 * accent;
-      p.spineRx = 0.14 + kdS * 0.16;
-      p.chestRx = 0.08 + kdC * 0.12;
-      p.chestRy = s * 0.24;
-      p.headRx = kdH * 0.22;
-      p.headRy = -s * 0.14;
-      p.lShRx = -0.42 - kdA * 0.26;
-      p.rShRx = -0.42 - kdA * 0.26;
-      p.lShRz = -0.32 - kdA * 0.14;
-      p.rShRz = 0.32 + kdA * 0.14;
-      p.lElRx = -1.12 - kdA * 0.28;
-      p.rElRx = -1.12 - kdA * 0.28;
-      break;
-    }
-
-    case "back_groove": {
-      // Angled 3/4 side-profile pocket groove glancing diagonally over shoulder
-      const { s } = applyStep(p, bf, 0.20, kd * amp, 0.26, 0.12, 2, 0.14);
-      p.rootYaw = 0.72 + Math.sin(bar2 + seed) * 0.20;
-      p.hipsRz = s * 0.12;
-      p.hipsRy = -s * 0.16;
-      p.chestRy = -0.34 + s * 0.18;
-      p.chestRx = 0.06 + kdC * 0.12;
-      p.neckRy = -0.18;
-      p.headRy = -0.26 + Math.sin(bar) * 0.14;
-      p.headRx = kdH * 0.18;
-      p.lShRx = -0.28 - kdA * 0.22;
-      p.rShRx = -0.32 + s * 0.28;
-      p.lShRz = -0.22;
-      p.rShRz = 0.24;
-      p.lElRx = -1.12 - hpA * 0.20;
-      p.rElRx = -1.04 + s * 0.20;
-      break;
-    }
-
-    case "two_step_pocket": {
-      // Silky 4-beat club two-step: big hip pendulum + rib counter-slide + low palm scoops
-      const { s, c } = applyStep(p, bf, 0.22, kd * amp, 0.34, 0.22, 4, 0.18);
-      p.hipsRz = s * 0.14;
-      p.hipsRy = -s * 0.20;
-      p.spineRz = -s * 0.12;
-      p.chestRy = s * 0.28;
-      p.chestRx = 0.04 + kdC * 0.10;
-      p.neckRz = -s * 0.10;
-      p.headRx = kdH * 0.16;
-      p.headRz = -s * 0.12;
-      p.headRy = -s * 0.12 + slowTurn;
-      p.lShRx = -0.30 - Math.max(0, s) * 0.28 - kdA * 0.10;
-      p.rShRx = -0.30 - Math.max(0, -s) * 0.28 - kdA * 0.10;
-      p.lShRz = -0.24 - Math.max(0, c) * 0.10;
-      p.rShRz = 0.24 + Math.max(0, -c) * 0.10;
-      p.lElRx = -1.08 - hpA * 0.24;
-      p.rElRx = -1.08 - hpA * 0.24;
-      p.lWrRx = hpA * 0.34;
-      p.rWrRx = hpA * 0.34;
+      p.lShRx = -0.24 - Math.sin(bar) * 0.22;
+      p.rShRx = -0.24 + Math.sin(bar) * 0.22;
+      p.lShRz = -0.20 - Math.max(0, c) * 0.14;
+      p.rShRz = 0.20 + Math.max(0, -c) * 0.14;
+      p.lElRx = -0.84 - Math.cos(bar - 0.5) * 0.26;
+      p.rElRx = -0.84 + Math.cos(bar - 0.5) * 0.26;
+      p.lWrRx = Math.sin(bar - 0.9) * 0.32;
+      p.rWrRx = -Math.sin(bar - 0.9) * 0.32;
       break;
     }
 
     case "arm_cross_sway": {
-      // Too-cool arms crossed at chest, deep rolling hips/shoulders + fierce head-nod
-      const { s } = applyStep(p, bf, 0.24, kd * amp, 0.28, 0.14, 4, 0.14);
+      // Too-cool arms crossed loosely at lower chest, deep rolling hips/shoulders + fierce head-nod
+      const { s } = applyStep(p, bf, 0.22, kd * 0.85 * amp, 0.20, 0.14, 4, 0.14);
       p.hipsRz = s * 0.12;
       p.hipsRy = -s * 0.14;
       p.spineRz = -s * 0.08;
@@ -679,103 +654,211 @@ export function sampleDancePose(danceId, beatFloat, energy = 0.72, isDrop = fals
       p.headRx = kdH * 0.24 - hp * 0.08;
       p.headRz = -s * 0.10;
       p.headRy = slowTurn * 1.4;
-      p.lShRx = -0.74 - kdA * 0.08;
-      p.lShRz = 0.52;
-      p.lElRx = -1.32;
-      p.rShRx = -0.74 - kdA * 0.08;
-      p.rShRz = -0.52;
-      p.rElRx = -1.32;
+      p.lShRx = -0.68 - kdA * 0.08;
+      p.lShRz = 0.50;
+      p.lElRx = -1.28;
+      p.rShRx = -0.68 - kdA * 0.08;
+      p.rShRz = -0.50;
+      p.rElRx = -1.28;
       break;
     }
 
-    case "footwork_box": {
-      // Chicago footwork-inspired quick 4-corner box step with crisp ankle swivels
-      const boxX = Math.sin(h) * 0.22;
-      const boxZ = Math.sin(bar) * 0.18;
-      const { s } = applyStep(p, bf, 0.24, kd * amp, 0.42, 0.08, 1, 0.22);
-      p.rootX = boxX;
-      p.rootZ = boxZ;
-      p.rootYaw = Math.cos(bar) * 0.22;
-      p.hipsRy = -s * 0.26;
-      p.lAnkRy = s * 0.24;
-      p.rAnkRy = -s * 0.24;
-      p.spineRx = 0.12 + kdS * 0.10;
-      p.chestRy = s * 0.30;
-      p.headRx = kdH * 0.16;
-      p.headRy = -s * 0.16;
-      p.lShRx = -0.36 + s * 0.26;
-      p.rShRx = -0.36 - s * 0.26;
+    // =========================================================================
+    // TECHNO / HARDGROOVE / WAREHOUSE RAVE STYLES (dominant at 128-160 BPM)
+    // =========================================================================
+
+    case "berghain_stomp": {
+      // Relentless driving Berlin techno stomp:
+      // Compact grounded weight-drive straight down through heels (feet stay low!),
+      // athletic forward lean, rapid alternating shoulder-roll & compact driving elbows.
+      const { s, c } = applyStep(p, bf, 0.26, kd * 0.95 * amp, 0.32 * fastTight, 0.12, 2, 0.16);
+      p.hipsRx = -0.04 + kd * 0.18;
+      p.spineRx = 0.14 + kdS * 0.15 - hp * 0.06;
+      p.spineRy = -s * 0.14;
+      p.chestRx = 0.08 + kdC * 0.14 - hp * 0.06;
+      p.chestRy = s * 0.28;
+      p.chestRz = c * 0.09;
+      p.neckRx = 0.04 + kdC * 0.09;
+      p.headRx = kdH * 0.24 - hp * 0.08;
+      p.headRy = -s * 0.12 + slowTurn;
+      p.lShRx = -0.34 - s * 0.28 - kdA * 0.14;
+      p.rShRx = -0.34 + s * 0.28 - kdA * 0.14;
+      p.lShRz = -0.24 - Math.max(0, -s) * 0.10;
+      p.rShRz = 0.24 + Math.max(0, s) * 0.10;
+      p.lElRx = -1.24 - kdA * 0.18;
+      p.rElRx = -1.24 - kdA * 0.18;
+      p.lElRy = 0.22 * s;
+      p.rElRy = 0.22 * s;
+      p.lWrRx = hpA * 0.28 - kdA * 0.20;
+      p.rWrRx = hpA * 0.28 - kdA * 0.20;
+      break;
+    }
+
+    case "techno_stride": {
+      // Authentic compact underground techno heel-toe stride / groove jog:
+      // Low center of gravity, quick crisp foot alternation close to floor (no goofy cartoon leaps!),
+      // fluid torso counter-twist & compact rhythmic elbows close to ribs!
+      const cyc = bf * Math.PI;
+      const run = Math.sin(cyc);
+      const half = Math.cos(cyc);
+      const lHigh = Math.max(0, run) * fastTight;
+      const rHigh = Math.max(0, -run) * fastTight;
+      p.rootX = Math.sin(bar) * 0.15;
+      p.rootZ = half * 0.05;
+      p.rootYaw = half * 0.20;
+      p.hipsRy = -half * 0.22;
+      p.hipsRz = run * 0.09;
+      p.lHipRx = -0.20 - lHigh * 0.42 + rHigh * 0.24;
+      p.lKneeRx = 0.34 + lHigh * 0.62 + kd * 0.16;
+      p.lHipRy = -0.22 * (1 - lHigh) + 0.12 * lHigh;
+      p.lAnkRx = lHigh * 0.28 - rHigh * 0.12;
+      p.lAnkRy = half * 0.24;
+      p.rHipRx = -0.20 - rHigh * 0.42 + lHigh * 0.24;
+      p.rKneeRx = 0.34 + rHigh * 0.62 + kd * 0.16;
+      p.rHipRy = 0.22 * (1 - rHigh) - 0.12 * rHigh;
+      p.rAnkRx = rHigh * 0.28 - lHigh * 0.12;
+      p.rAnkRy = -half * 0.24;
+      p.spineRx = 0.13 + kdS * 0.09;
+      p.chestRy = half * 0.30;
+      p.chestRz = -run * 0.08;
+      p.headRx = kdH * 0.18;
+      p.headRy = -half * 0.14;
+      p.lShRx = -0.32 - rHigh * 0.30;
+      p.rShRx = -0.32 - lHigh * 0.30;
+      p.lShRz = -0.24 - Math.abs(half) * 0.10;
+      p.rShRz = 0.24 + Math.abs(half) * 0.10;
+      p.lElRx = -1.18 + lHigh * 0.26;
+      p.rElRx = -1.18 + rHigh * 0.26;
+      p.lWrRy = run * 0.28;
+      p.rWrRy = -run * 0.28;
+      break;
+    }
+
+    case "hakken_step": {
+      // Rotterdam / hard-techno hakken (136-160 BPM):
+      // Rapid crisp knee pops, forward lean into bass stack, tight boxer-tuck forearms!
+      const { s } = applyStep(p, bf, 0.26, kd * amp, 0.44 * fastTight, 0.11, 2, 0.20);
+      const kick2 = Math.sin(b * 2);
+      p.spineRx = 0.18 + kdS * 0.12;
+      p.chestRx = 0.10 + kdC * 0.12;
+      p.chestRy = s * 0.28;
+      p.chestRz = Math.cos(h) * 0.10;
+      p.headRx = 0.08 + kdH * 0.22;
+      p.headRy = -s * 0.14;
+      p.lShRx = -0.54 - s * 0.26 - kdA * 0.10;
+      p.rShRx = -0.54 + s * 0.26 - kdA * 0.10;
       p.lShRz = -0.26;
       p.rShRz = 0.26;
-      p.lElRx = -1.16 - hpA * 0.20;
-      p.rElRx = -1.16 + hpA * 0.20;
+      p.lElRx = -1.48 + kick2 * 0.12;
+      p.rElRx = -1.48 - kick2 * 0.12;
+      p.lElRy = 0.26;
+      p.rElRy = -0.26;
+      p.lWrRx = hp * 0.26;
+      p.rWrRx = hp * 0.26;
       break;
     }
 
     case "hat_tick_pump": {
-      // Polyrhythmic: lazy half-time pelvis sway layered with jittering hi-hat wrist/shoulder pops!
-      const { s } = applyStep(p, bf, 0.20, kw * 0.7 * amp, 0.24, 0.13, 4, 0.12);
+      // Polyrhythmic hardgroove techno: steady half-time hip sway layered with
+      // crisp 8th/16th-note hi-hat shoulder & wrist pops!
+      const { s } = applyStep(p, bf, 0.20, kw * 0.68 * amp, 0.20 * fastTight, 0.12, 4, 0.12);
       p.hipsRz = s * 0.11;
       p.chestRx = 0.04 + kdC * 0.10;
       p.chestRz = (hp - 0.5) * 0.14 * s;
       p.chestRy = s * 0.18 + g16 * 0.12;
       p.headRx = kdH * 0.16 + hp * 0.12;
-      p.lShRx = -0.30 - hp * 0.28;
-      p.rShRx = -0.30 - hp * 0.28;
-      p.lShRz = -0.22 - g16 * 0.14;
-      p.rShRz = 0.22 + g16 * 0.14;
-      p.lElRx = -1.16 - hpA * 0.26;
-      p.rElRx = -1.16 - hpA * 0.26;
-      p.lWrRx = -kdA * 0.28 + hpA * 0.48;
-      p.rWrRx = -kdA * 0.28 + hpA * 0.48;
-      p.lWrRz = g16 * 0.30;
-      p.rWrRz = -g16 * 0.30;
+      p.lShRx = -0.28 - hp * 0.26;
+      p.rShRx = -0.28 - hp * 0.26;
+      p.lShRz = -0.20 - g16 * 0.14;
+      p.rShRz = 0.20 + g16 * 0.14;
+      p.lElRx = -1.12 - hpA * 0.24;
+      p.rElRx = -1.12 - hpA * 0.24;
+      p.lWrRx = -kdA * 0.26 + hpA * 0.44;
+      p.rWrRx = -kdA * 0.26 + hpA * 0.44;
+      p.lWrRz = g16 * 0.28;
+      p.rWrRz = -g16 * 0.28;
       break;
     }
 
-    case "sub_melt": {
-      // Deep dub-techno / hypnotic trance sway: melting knees, head tilted back
-      // rolling slowly side-to-side, draped fluid low arms.
-      const { s } = applyStep(p, bf, 0.22, kw * 0.65 * amp, 0.14, 0.16, 4, 0.10);
-      const roll = Math.sin(bar - 0.6);
-      p.hipsRz = -s * 0.14;
-      p.spineRz = roll * 0.14;
-      p.spineRx = -0.06 + kw * 0.10;
-      p.chestRz = Math.sin(bar - 1.1) * 0.12;
-      p.chestRx = -0.05 + kw * 0.08;
-      p.neckRx = -0.10;
-      p.headRx = -0.14 + Math.sin(b - 0.9) * 0.12;
-      p.headRz = -Math.sin(bar - 1.4) * 0.22;
-      p.headRy = Math.cos(bar2 + seed) * 0.28;
-      p.lShRx = -0.18 + Math.sin(bar) * 0.14;
-      p.rShRx = -0.18 - Math.sin(bar) * 0.14;
-      p.lShRz = -0.20 - Math.abs(roll) * 0.12;
-      p.rShRz = 0.20 + Math.abs(roll) * 0.12;
-      p.lElRx = -0.68 - kw * 0.18;
-      p.rElRx = -0.68 - kw * 0.18;
-      p.lWrRx = Math.sin(bar - 1.2) * 0.28;
-      p.rWrRx = -Math.sin(bar - 1.2) * 0.28;
+    case "acid_roll": {
+      // Hypnotic rolling 16th-note techno bassline trance: figure-8 forearm & shoulder
+      // roll + tight athletic knee pulse + 4-beat forward/back breath.
+      applyStep(p, bf, 0.23, kd * amp, 0.24 * fastTight, 0.10, 2, 0.15);
+      p.rootZ = Math.sin(bar) * 0.09;
+      p.spineRx = 0.10 + kdS * 0.11;
+      p.chestRy = Math.sin(h) * 0.26;
+      p.chestRz = Math.cos(h) * 0.09;
+      p.headRx = kdH * 0.18;
+      p.headRy = -Math.sin(h - 0.5) * 0.15;
+      p.lShRx = -0.54 + Math.sin(b) * 0.16;
+      p.rShRx = -0.54 - Math.sin(b) * 0.16;
+      p.lShRz = -0.18 + Math.cos(b) * 0.10;
+      p.rShRz = 0.18 - Math.cos(b) * 0.10;
+      p.lElRx = -1.20 + Math.cos(b) * 0.30;
+      p.rElRx = -1.20 - Math.cos(b) * 0.30;
+      p.lElRy = Math.sin(b) * 0.32;
+      p.rElRy = -Math.sin(b) * 0.32;
+      p.lWrRx = Math.sin(b - 0.6) * 0.32;
+      p.rWrRx = -Math.sin(b - 0.6) * 0.32;
+      break;
+    }
+
+    case "techno_pivot": {
+      // Crisp fast techno ankle/heel pivots & compact micro-box step with
+      // sharp torso counter-rotation & low balancing forearms!
+      const tw = Math.sin(b);
+      const step2 = Math.sin(h);
+      const bend = 0.22 + kd * 0.26 * amp;
+      p.rootX = Math.sin(h) * 0.16;
+      p.rootZ = Math.sin(bar) * 0.11;
+      p.rootYaw = tw * 0.24;
+      p.hipsRy = tw * 0.26;
+      p.hipsRz = step2 * 0.10;
+      p.lHipRx = -bend * 0.54 - Math.max(0, -step2) * 0.28 * fastTight;
+      p.lKneeRx = bend * 0.94 + Math.max(0, -step2) * 0.38 * fastTight;
+      p.lHipRy = tw * 0.32;
+      p.lHipRz = -0.05 - Math.max(0, -tw) * 0.10;
+      p.lAnkRy = -tw * 0.30;
+      p.rHipRx = -bend * 0.54 - Math.max(0, step2) * 0.28 * fastTight;
+      p.rKneeRx = bend * 0.94 + Math.max(0, step2) * 0.38 * fastTight;
+      p.rHipRy = -tw * 0.32;
+      p.rHipRz = 0.05 + Math.max(0, tw) * 0.10;
+      p.rAnkRy = tw * 0.30;
+      p.spineRy = -tw * 0.22;
+      p.chestRy = -tw * 0.28;
+      p.chestRx = 0.10 + kdC * 0.09;
+      p.chestRz = -step2 * 0.09;
+      p.headRx = kdH * 0.18;
+      p.headRy = tw * 0.16;
+      p.lShRx = -0.38 + tw * 0.24;
+      p.rShRx = -0.38 - tw * 0.24;
+      p.lShRz = -0.24 - hp * 0.10;
+      p.rShRz = 0.24 + hp * 0.10;
+      p.lElRx = -1.24 + hpA * 0.22;
+      p.rElRx = -1.24 - hpA * 0.12;
+      p.lWrRz = tw * 0.24;
+      p.rWrRz = -tw * 0.24;
       break;
     }
 
     case "double_drop_surge": {
-      // Explosive peak-hour low-elbow double stomp (NO overhead hands!)
-      const surge = isDrop ? 1.24 : 1.05;
-      const { s } = applyStep(p, bf, 0.32, kd * surge * amp, 0.56, 0.18, 2, 0.22);
-      p.spineRx = 0.14 + kdS * 0.18;
-      p.chestRx = 0.10 + kdC * 0.16;
-      p.chestRy = s * 0.32;
-      p.chestRz = -s * 0.12;
-      p.headRx = kdH * 0.28 - hp * 0.10;
-      p.headRy = -s * 0.16;
-      p.lShRx = -0.52 - kdA * 0.26 - s * 0.20;
-      p.rShRx = -0.52 - kdA * 0.26 + s * 0.20;
-      p.lShRz = -0.34 - kdA * 0.10;
-      p.rShRz = 0.34 + kdA * 0.10;
-      p.lElRx = -1.46 - hpA * 0.16;
-      p.rElRx = -1.46 - hpA * 0.16;
-      p.lWrRx = kdA * 0.34;
-      p.rWrRx = kdA * 0.34;
+      // Explosive peak-hour techno tunnel-vision drive (NO overhead hands!)
+      const surge = isDrop ? 1.20 : 1.04;
+      const { s } = applyStep(p, bf, 0.30, kd * surge * amp, 0.42 * fastTight, 0.14, 2, 0.18);
+      p.spineRx = 0.16 + kdS * 0.16;
+      p.chestRx = 0.10 + kdC * 0.14;
+      p.chestRy = s * 0.30;
+      p.chestRz = -s * 0.11;
+      p.headRx = kdH * 0.26 - hp * 0.08;
+      p.headRy = -s * 0.15;
+      p.lShRx = -0.48 - kdA * 0.24 - s * 0.18;
+      p.rShRx = -0.48 - kdA * 0.24 + s * 0.18;
+      p.lShRz = -0.30 - kdA * 0.10;
+      p.rShRz = 0.30 + kdA * 0.10;
+      p.lElRx = -1.42 - hpA * 0.16;
+      p.rElRx = -1.42 - hpA * 0.16;
+      p.lWrRx = kdA * 0.32;
+      p.rWrRx = kdA * 0.32;
       break;
     }
 
@@ -1356,12 +1439,55 @@ export function applyPose(rig, pose, blend = 0.5) {
   }
 }
 
-export function pickNextDance(zone, currentDance) {
+/**
+ * Probabilistic tempo-weighted dance picker:
+ *   - Lower tempos (80-115 BPM) strongly weight EBM / Industrial / Darkwave styles
+ *   - Mid tempos (115-130 BPM) blend EBM, Berlin jack, minimal iso & dark electro
+ *   - Higher tempos (130-160 BPM) strongly weight driving Techno / Hardgroove / Hakken
+ */
+export function pickNextDance(zone, currentDance = "", bpm = 120, isDrop = false) {
   const pool = MOVE_GROUPS[zone] || MOVE_GROUPS.mid;
   if (pool.length <= 1) return pool[0];
-  let next = currentDance;
-  for (let i = 0; i < 6 && next === currentDance; i++) {
-    next = pool[Math.floor(Math.random() * pool.length)];
+
+  const effBpm = Math.max(75, Math.min(170, Number(bpm) || 120));
+  // 0.0 = pure EBM tempo (<=95 BPM), 1.0 = pure fast techno tempo (>=142 BPM)
+  const technoT = smoothstep(95, 142, effBpm);
+
+  let totalW = 0;
+  const weights = new Array(pool.length);
+  for (let i = 0; i < pool.length; i++) {
+    const id = pool[i];
+    if (id === currentDance && pool.length > 1) {
+      weights[i] = 0;
+      continue;
+    }
+    const meta = DANCE_META[id];
+    if (!meta) {
+      weights[i] = 0.5;
+      totalW += 0.5;
+      continue;
+    }
+    const z = (effBpm - meta.idealBpm) / (meta.spread || 20);
+    let w = 0.08 + Math.exp(-0.5 * z * z) * 1.45;
+    if (meta.style === "ebm") {
+      w *= 0.14 + (1 - technoT) * 2.0;
+    } else if (meta.style === "techno") {
+      w *= 0.14 + technoT * 2.0;
+    } else {
+      // hybrid bridges smoothly across 110-130 BPM
+      w *= 0.52 + Math.sin(technoT * Math.PI) * 0.96;
+    }
+    if (isDrop && zone !== "edge") {
+      w *= meta.dropBoost || 1.0;
+    }
+    weights[i] = w;
+    totalW += w;
   }
-  return next;
+
+  let r = Math.random() * (totalW || 1);
+  for (let i = 0; i < pool.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return pool[i];
+  }
+  return pool[0];
 }

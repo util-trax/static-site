@@ -1,5 +1,7 @@
 import * as THREE from "../vendor/three.module.min.js";
+import { applyPose, pickNextDance, sampleDancePose } from "./dances.js";
 import {
+  BAGGY_BOTTOMS,
   JACKET_TOPS,
   SKIRT_BOTTOMS,
   getCrowdLooks,
@@ -119,64 +121,67 @@ function getProportions(look) {
     };
   }
   if (look.isDJ) {
-    // Heroic wide black MA-1 bomber V-taper + cinched high waist + long slim legs
+    // True rounded, puffed barrel MA-1 flight bomber silhouette:
+    // Smooth oval curve (`(` `)`) widest across lower-mid belly/ribs, softly rounding in at
+    // BOTH the dropped shoulders and the snug ribbed waist hem — zero dorito taper!
     return {
-      hipX: 0.092,
-      shoulderX: 0.252,
-      pelvisRx: 0.146,
-      pelvisRz: 0.100,
-      hipRx: 0.154,
-      hipRz: 0.104,
-      waistRx: 0.142,
-      waistRz: 0.098,
-      ribRx: 0.186,
-      ribRz: 0.124,
-      chestRx: 0.232,
-      chestRz: 0.142,
-      shoulderRx: 0.244,
+      hipX: 0.096,
+      shoulderX: 0.204,
+      pelvisRx: 0.158,
+      pelvisRz: 0.114,
+      hipRx: 0.166,
+      hipRz: 0.120,
+      waistRx: 0.194,
+      waistRz: 0.144,
+      ribRx: 0.206,
+      ribRz: 0.154,
+      chestRx: 0.200,
+      chestRz: 0.148,
+      shoulderRx: 0.180,
       shoulderRz: 0.122,
       neckRx: 0.054,
       neckRz: 0.054,
-      thighR: 0.082,
-      kneeR: 0.055,
-      calfR: 0.055,
-      ankleR: 0.038,
-      armR: 0.066,
-      elbowR: 0.054,
+      thighR: 0.086,
+      kneeR: 0.058,
+      calfR: 0.060,
+      ankleR: 0.041,
+      armR: 0.060,
+      elbowR: 0.052,
       wristR: 0.032,
       bust: 0,
-      headScale: 0.96,
+      headScale: 0.98,
       jawWidth: 0.96,
-      glutePush: 0.012,
+      glutePush: 0.014,
     };
   }
-  const broad = b === "heavy" ? 1.45 : b === "broad" ? 1.0 : b === "avg" ? 0.45 : 0.0;
+  const broad = b === "heavy" ? 1.35 : b === "broad" ? 0.88 : b === "athletic" ? 0.56 : b === "avg" ? 0.34 : 0.0;
+  const ath = b === "athletic" ? 1.0 : 0.0;
   return {
-    hipX: 0.094 + broad * 0.008,
-    shoulderX: 0.226 + broad * 0.022,
-    pelvisRx: 0.146 + broad * 0.016,
-    pelvisRz: 0.102 + broad * 0.014,
-    hipRx: 0.154 + broad * 0.018,
-    hipRz: 0.106 + broad * 0.016,
-    waistRx: 0.134 + broad * 0.015,
-    waistRz: 0.096 + broad * 0.012,
-    ribRx: 0.168 + broad * 0.022,
-    ribRz: 0.114 + broad * 0.016,
-    chestRx: 0.208 + broad * 0.026,
-    chestRz: 0.128 + broad * 0.018,
-    shoulderRx: 0.222 + broad * 0.028,
-    shoulderRz: 0.110 + broad * 0.012,
-    neckRx: 0.054 + broad * 0.005,
-    neckRz: 0.052 + broad * 0.005,
-    thighR: 0.082 + broad * 0.011,
-    kneeR: 0.055 + broad * 0.005,
-    calfR: 0.056 + broad * 0.007,
-    ankleR: 0.038 + broad * 0.003,
-    armR: 0.055 + broad * 0.009,
-    elbowR: 0.043 + broad * 0.005,
-    wristR: 0.032 + broad * 0.003,
+    hipX: 0.092 + broad * 0.007,
+    shoulderX: 0.192 + broad * 0.020 + ath * 0.006,
+    pelvisRx: 0.140 + broad * 0.014 - ath * 0.005,
+    pelvisRz: 0.100 + broad * 0.012,
+    hipRx: 0.148 + broad * 0.016 - ath * 0.004,
+    hipRz: 0.104 + broad * 0.014,
+    waistRx: 0.128 + broad * 0.015 - ath * 0.008,
+    waistRz: 0.092 + broad * 0.011 - ath * 0.003,
+    ribRx: 0.156 + broad * 0.018 + ath * 0.005,
+    ribRz: 0.108 + broad * 0.014 + ath * 0.003,
+    chestRx: 0.182 + broad * 0.021 + ath * 0.008,
+    chestRz: 0.118 + broad * 0.015 + ath * 0.006,
+    shoulderRx: 0.188 + broad * 0.021 + ath * 0.008,
+    shoulderRz: 0.104 + broad * 0.010,
+    neckRx: 0.052 + broad * 0.004,
+    neckRz: 0.050 + broad * 0.004,
+    thighR: 0.080 + broad * 0.010,
+    kneeR: 0.054 + broad * 0.004,
+    calfR: 0.055 + broad * 0.006,
+    ankleR: 0.037 + broad * 0.003,
+    armR: 0.048 + broad * 0.008 + ath * 0.004,
+    elbowR: 0.039 + broad * 0.004 + ath * 0.002,
+    wristR: 0.030 + broad * 0.003,
     bust: 0,
-    headScale: 0.97,
+    headScale: 0.98,
     jawWidth: 0.94,
     glutePush: 0.010,
   };
@@ -340,9 +345,15 @@ function buildBodyGeometry(look, P) {
   const bot = look.bottom;
   const jacket = JACKET_TOPS.has(top);
   const croppedJkt = top === "cropped_jacket";
-  const baggyPants = bot === "wide_trousers" || bot === "parachute";
+  const croppedVest = top === "cropped_vest";
+  const isBomber = top === "bomber";
+  const jsrFlare = bot === "baggy_camo" || bot === "jsr_cargo";
+  const parachute = bot === "parachute";
+  const wideTrousers = bot === "wide_trousers";
+  const baggyPants = BAGGY_BOTTOMS.has(bot);
   const cargo = bot === "cargo";
   const plat = look.shoes === "platform";
+  const chunkySnk = look.shoes === "chunky_sneaker";
 
   const torsoUV = regionUV("torso");
   const headUV = regionUV("head");
@@ -350,20 +361,26 @@ function buildBodyGeometry(look, P) {
   const handUV = regionUV("hand");
 
   // --- 1. Sculpted Torso + Pelvis (continuous hips -> spine -> chest -> collar)
-  const jPad = (y) => {
-    if (!jacket) return 1.0;
-    if (top === "bomber") {
-      // Iconic puffy cropped MA-1 flight jacket silhouette: tight waist rib, puffed upper body!
-      if (y < L.beltY + 0.01) return 1.0;
-      if (y < L.waistY - 0.02) return look.isDJ ? 1.05 : 1.03;
-      if (y < L.armpitY + 0.05) return look.isDJ ? 1.18 : 1.12;
-      return look.isDJ ? 1.13 : 1.08;
+  // Separate X/Z jacket padding so bombers blouse out in a ROUNDED barrel shape
+  // right above the snug ribbed waist hem (no sharp V-taper!).
+  const jPadXZ = (y) => {
+    if (!jacket) return [1.0, 1.0];
+    if (isBomber) {
+      if (y < L.beltY - 0.01) return [1.0, 1.0];
+      if (y < 1.06) return look.isDJ ? [1.12, 1.16] : [1.08, 1.12]; // snug knit rib waistband
+      if (y < 1.13) return look.isDJ ? [1.24, 1.28] : [1.22, 1.26]; // bloused puff right above rib!
+      if (y < 1.22) return look.isDJ ? [1.18, 1.22] : [1.22, 1.26]; // rounded full lower/mid barrel
+      if (y < 1.31) return look.isDJ ? [1.10, 1.14] : [1.16, 1.18]; // rounded ribcage
+      if (y < 1.40) return look.isDJ ? [1.06, 1.09] : [1.10, 1.12]; // rounded chest
+      if (y < 1.45) return look.isDJ ? [1.02, 1.05] : [1.04, 1.06]; // softly sloped shoulder dome
+      return [0.95, 0.98]; // smooth rounded bomber shoulder curve into collar
     }
-    if (croppedJkt) return y >= L.underbustY - 0.03 ? 1.11 : 1.0;
-    if (top === "hoodie") return y >= L.beltY - 0.04 ? 1.12 : 1.0;
-    return y >= L.beltY - 0.04 ? 1.08 : 1.0;
+    if (croppedJkt) return y >= L.underbustY - 0.03 ? [1.14, 1.16] : [1.0, 1.0];
+    if (croppedVest) return y >= (f ? L.underbustY - 0.03 : L.waistY - 0.04) ? [1.12, 1.14] : [1.0, 1.0];
+    if (top === "hoodie") return y >= L.beltY - 0.04 ? [1.16, 1.18] : [1.0, 1.0];
+    return y >= L.beltY - 0.04 ? [1.09, 1.10] : [1.0, 1.0];
   };
-  const bPad = (y) => (baggyPants && y < L.beltY + 0.02 ? 1.12 : cargo && y < L.beltY ? 1.04 : 1.0);
+  const bPad = (y) => (baggyPants && y < L.beltY + 0.025 ? 1.14 : cargo && y < L.beltY + 0.01 ? 1.06 : 1.0);
 
   const bustDeform = (theta, u, x, y, z) => {
     let oz = 0;
@@ -377,7 +394,14 @@ function buildBodyGeometry(look, P) {
     if (!f) {
       const front = Math.max(0, -Math.cos(theta));
       const hBlend = Math.exp(-Math.pow((y - (L.bustY - 0.01)) / 0.065, 2));
-      oz += (look.isDJ ? 0.018 : 0.014) * front * front * hBlend;
+      const pecBoost = top === "shirtless" || top === "tank" || top === "muscle_tank" ? 0.019 : 0.013;
+      oz += pecBoost * front * front * hBlend;
+      // Soft rounded back-blouse puff on MA-1 bomber jackets!
+      if (isBomber) {
+        const back = Math.max(0, Math.cos(theta));
+        const bBlend = Math.exp(-Math.pow((y - 1.19) / 0.13, 2));
+        oz -= (look.isDJ ? 0.024 : 0.018) * back * back * bBlend;
+      }
     }
     // Subtle glute curve at back lower pelvis
     const back = Math.max(0, Math.cos(theta));
@@ -390,19 +414,20 @@ function buildBodyGeometry(look, P) {
     { y: 0.89, rx: P.pelvisRx * 0.90, rz: P.pelvisRz * 0.92, oz: -0.008, w: [[B.hips, 1.0]] },
     { y: 0.96, rx: P.hipRx, rz: P.hipRz, oz: -0.006, w: [[B.hips, 0.92], [B.spine, 0.08]] },
     { y: 1.03, rx: P.pelvisRx, rz: P.pelvisRz, oz: -0.002, w: [[B.hips, 0.72], [B.spine, 0.28]] },
-    { y: 1.10, rx: (P.pelvisRx + P.waistRx) * 0.5, rz: (P.pelvisRz + P.waistRz) * 0.5, oz: 0, w: [[B.hips, 0.35], [B.spine, 0.65]] },
+    { y: 1.09, rx: (P.pelvisRx + P.waistRx) * 0.50, rz: (P.pelvisRz + P.waistRz) * 0.50, oz: 0, w: [[B.hips, 0.38], [B.spine, 0.62]] },
     { y: 1.16, rx: P.waistRx, rz: P.waistRz, oz: 0.003, w: [[B.spine, 0.80], [B.chest, 0.20]] },
     { y: 1.25, rx: P.ribRx, rz: P.ribRz, oz: 0.006, w: [[B.spine, 0.36], [B.chest, 0.64]] },
     { y: 1.34, rx: P.chestRx, rz: P.chestRz, oz: 0.010, w: [[B.spine, 0.12], [B.chest, 0.88]] },
-    { y: 1.425, rx: (P.chestRx + P.shoulderRx) * 0.52, rz: P.shoulderRz * 1.04, oz: 0.004, w: [[B.chest, 0.92], [B.neck, 0.08]] },
-    { y: 1.475, rx: P.shoulderRx * 0.95, rz: P.shoulderRz * 0.96, oz: 0.0, w: [[B.chest, 0.76], [B.neck, 0.24]] },
-    { y: 1.505, rx: P.neckRx * (look.isDJ ? 1.48 : 1.22), rz: P.neckRz * (look.isDJ ? 1.38 : 1.15), oz: -0.004, w: [[B.chest, 0.32], [B.neck, 0.68]] },
+    { y: 1.425, rx: (P.chestRx + P.shoulderRx) * 0.51, rz: P.shoulderRz * 1.04, oz: 0.004, w: [[B.chest, 0.92], [B.neck, 0.08]] },
+    { y: 1.475, rx: P.shoulderRx * 0.94, rz: P.shoulderRz * 0.96, oz: 0.0, w: [[B.chest, 0.76], [B.neck, 0.24]] },
+    { y: 1.505, rx: P.neckRx * (look.isDJ ? 1.36 : 1.22), rz: P.neckRz * (look.isDJ ? 1.28 : 1.15), oz: -0.004, w: [[B.chest, 0.32], [B.neck, 0.68]] },
   ].map((ring) => {
-    const scale = jPad(ring.y) * bPad(ring.y);
+    const [jx, jz] = jPadXZ(ring.y);
+    const bs = bPad(ring.y);
     return {
       ...ring,
-      rx: ring.rx * scale,
-      rz: ring.rz * scale,
+      rx: ring.rx * jx * bs,
+      rz: ring.rz * jz * bs,
       v: (ring.y - L.torsoBot) / (L.torsoTop - L.torsoBot),
       deform: bustDeform,
     };
@@ -485,16 +510,18 @@ function buildBodyGeometry(look, P) {
     const wrB = isRight ? B.rWrist : B.lWrist;
     const ax = side * P.shoulderX;
     const slPad = (y) => {
-      if (top === "bomber") {
-        // Puffed MA-1 bomber sleeves tapering into snug ribbed wrist cuffs!
-        if (y <= L.wristY + 0.04) return 0.96;
-        if (y < L.elbowY) return look.isDJ ? 1.24 : 1.18;
-        return look.isDJ ? 1.36 : 1.24;
+      if (isBomber) {
+        // Rounded puffed MA-1 bomber sleeves with gathered elbow volume & snug ribbed cuffs!
+        if (y <= L.wristY + 0.038) return 0.94;
+        if (y < L.elbowY - 0.04) return look.isDJ ? 1.22 : 1.18;
+        if (y < L.elbowY + 0.09) return look.isDJ ? 1.28 : 1.24;
+        return look.isDJ ? 1.24 : 1.20;
       }
+      if (croppedVest) return 1.0; // sleeveless!
       if (jacket && y >= L.wristY) return 1.18;
-      if (top === "oversized_tee" && y >= L.elbowY + 0.02) return 1.24;
-      if (["tee", "shirt", "security"].includes(top) && y >= L.shoulderY - 0.13) return 1.12;
-      if (look.armWarmers && y <= L.elbowY + 0.03 && y >= L.wristY) return 1.10;
+      if (top === "oversized_tee" && y >= L.elbowY + 0.01) return 1.32;
+      if (["tee", "shirt", "security"].includes(top) && y >= L.shoulderY - 0.13) return 1.14;
+      if (look.armWarmers && y <= L.elbowY + 0.03 && y >= L.wristY) return 1.14;
       return 1.0;
     };
 
@@ -542,28 +569,68 @@ function buildBodyGeometry(look, P) {
     const ankB = isRight ? B.rAnkle : B.lAnkle;
     const lx = side * P.hipX;
 
+    // Jet Set Radio / EBM stylized lower-leg silhouettes!
+    // jsr_cargo / baggy_camo: massive flared JSR rave-cargo bells hovering over chunky boots
+    // parachute: huge billowing balloon knees cinched tight above boots
+    // cargo: relaxed EBM combat pants bloused sharply over mid-calf combat boots
     const pPad = (y) => {
-      if (baggyPants) return y > 0.18 ? 1.32 + Math.sin(y * 3.8) * 0.08 : 1.08;
-      if (cargo) return y > 0.26 ? 1.15 : 1.05;
-      if (bot === "jeans" || bot === "track_pants") return y > 0.16 ? 1.08 : 1.02;
-      if (plat && y < 0.52) return 1.16; // Knee-high platform boot shaft!
-      if (look.shoes === "combat" && y < 0.275) return 1.12;
+      if (jsrFlare) {
+        if (y < 0.22) return 1.92;
+        if (y < 0.42) return 1.76;
+        if (y < 0.60) return 1.56;
+        if (y < 0.86) return 1.34;
+        return 1.18;
+      }
+      if (parachute) {
+        if (y < 0.15) return 1.06; // sharp drawcord ankle cinch!
+        if (y < 0.42) return 1.82; // huge JSR/rave balloon lower leg!
+        if (y < 0.62) return 1.72;
+        if (y < 0.86) return 1.44;
+        return 1.20;
+      }
+      if (wideTrousers) {
+        if (y < 0.22) return 1.72;
+        if (y < 0.45) return 1.62;
+        if (y < 0.65) return 1.44;
+        return 1.24;
+      }
+      if (cargo) {
+        if (y < 0.25) return 1.14; // tucked cleanly into combat boot shaft
+        if (y < 0.40) return 1.36; // dramatic bloused cuff puff over boot top!
+        if (y < 0.68) return 1.28;
+        return 1.16;
+      }
+      if (bot === "jeans" || bot === "track_pants") return y > 0.16 ? 1.14 : 1.08;
+      if (plat && y < 0.52) return 1.24; // Chunky knee-high platform boot shaft!
+      if (look.shoes === "combat" && y < 0.275) return 1.16;
       return 1.0;
     };
 
-    const lRing = (y, r, w, oz = 0) => ({
-      y,
-      rx: r * pPad(y) * 0.96,
-      rz: r * pPad(y) * 1.04,
-      cx: lx,
-      oz,
-      v: (y - L.legBot) / (L.legTop - L.legBot),
-      w,
-    });
+    // Slight outward cuff flare on giant JSR pants keeps inner hems crisp without clipping
+    const legOutX = (y) => {
+      if (jsrFlare || wideTrousers) return side * smoothstep(0.68, 0.12, y) * 0.020;
+      if (parachute) return side * smoothstep(0.75, 0.30, y) * 0.015;
+      return 0;
+    };
+
+    const lRing = (y, r, w, oz = 0) => {
+      const pad = pPad(y);
+      const rxMult = jsrFlare || parachute ? 0.90 : 0.96;
+      const rzMult = jsrFlare || parachute ? 1.14 : 1.04;
+      return {
+        y,
+        rx: r * pad * rxMult,
+        rz: r * pad * rzMult,
+        cx: lx + legOutX(y),
+        oz,
+        v: (y - L.legBot) / (L.legTop - L.legBot),
+        w,
+      };
+    };
 
     gb.addTube([
       lRing(L.legBot, P.ankleR, [[ankB, 0.85], [kneeB, 0.15]]),
-      lRing(0.17, P.ankleR * 1.10, [[kneeB, 0.95], [ankB, 0.05]]),
+      lRing(0.17, P.ankleR * 1.12, [[kneeB, 0.95], [ankB, 0.05]]),
       lRing(0.35, P.calfR, [[kneeB, 1.0]], -0.008),
       lRing(0.49, P.kneeR * 1.04, [[kneeB, 0.85], [hipB, 0.15]]),
       lRing(L.kneeY, P.kneeR, [[hipB, 0.45], [kneeB, 0.55]], 0.006),
@@ -572,28 +639,43 @@ function buildBodyGeometry(look, P) {
       lRing(L.legTop, P.thighR * 1.04, [[B.hips, 0.55], [hipB, 0.45]]),
     ], 10, legUV, { capBot: true, capTop: true });
 
-    // --- 6. Sculpted Shoes / Chunky Platform Boots (sole mapped to u near 0/1, top to u = 0.5)
-    const soleH = plat ? 0.048 : look.shoes === "combat" ? 0.028 : 0.020;
-    const shoeLen = plat ? 0.245 : 0.235;
-    const shoeW = plat ? 0.058 : 0.052;
-    const sRing = (z, yMid, rx, ry, v) => ({
-      y: yMid,
-      rx,
-      rz: ry,
-      v,
-      w: [[ankB, 1.0]],
-    });
-    // Build boot/sneaker directly oriented along +Z (heel at z=-0.055, toe at z=+0.18)
+    // Sculpted 3D boxy outer-thigh bellows pockets for baggy camo, JSR cargos & combat cargos!
+    if (jsrFlare || cargo || parachute) {
+      const bigPkt = jsrFlare || parachute;
+      const pw = bigPkt ? 0.036 : 0.026;
+      const ph = bigPkt ? 0.175 : 0.145;
+      const pd = bigPkt ? 0.115 : 0.092;
+      const pktGeo = new THREE.BoxGeometry(pw, ph, pd);
+      const px = lx + side * (P.thighR * (bigPkt ? 1.24 : 1.12) + pw * 0.32);
+      const pktMat = new THREE.Matrix4().makeTranslation(px, 0.69, 0.005);
+      // Map pocket into outer-leg pocket swatch area of legUV so camo/color matches seamlessly!
+      const [lu0, lv0, lu1, lv1] = legUV;
+      const pktRect = [
+        lu0 + (lu1 - lu0) * 0.14,
+        lv0 + (lv1 - lv0) * 0.56,
+        lu0 + (lu1 - lu0) * 0.36,
+        lv0 + (lv1 - lv0) * 0.78,
+      ];
+      gb.addRawGeo(pktGeo, pktRect, [[hipB, 0.92], [kneeB, 0.08]], { matrix: pktMat });
+      pktGeo.dispose();
+    }
+
+    // --- 6. Sculpted Chunky Stomper Boots / JSR Sneakers / Combat Boots
+    const soleH = plat ? 0.068 : chunkySnk ? 0.052 : look.shoes === "combat" ? 0.036 : 0.022;
+    const shoeLen = plat ? 0.275 : chunkySnk ? 0.285 : look.shoes === "combat" ? 0.265 : 0.240;
+    const shoeW = plat ? 0.072 : chunkySnk ? 0.076 : look.shoes === "combat" ? 0.064 : 0.054;
+    const footCx = lx + (jsrFlare || wideTrousers ? side * 0.012 : 0);
+    // Build boot/sneaker directly oriented along +Z (heel at z=-0.062, chunky toe forward)
     const [su0, sv0, su1, sv1] = shoeUV;
     const sPos = [];
     const sUv = [];
     const sIdx = [];
     const zSlices = [
-      { z: -0.055, rx: shoeW * 0.88, yBot: 0.0, yTop: 0.095, v: 0.08 },
-      { z: 0.015, rx: shoeW * 0.94, yBot: 0.0, yTop: 0.100, v: 0.35 },
-      { z: 0.088, rx: shoeW * 1.02, yBot: 0.0, yTop: 0.082, v: 0.65 },
-      { z: 0.145, rx: shoeW * 0.95, yBot: 0.0, yTop: 0.068 + soleH * 0.3, v: 0.86 },
-      { z: -0.055 + shoeLen, rx: shoeW * 0.65, yBot: 0.008, yTop: 0.046 + soleH * 0.4, v: 1.0 },
+      { z: -0.062, rx: shoeW * 0.90, yBot: 0.0, yTop: 0.098 + soleH * 0.25, v: 0.08 },
+      { z: 0.016, rx: shoeW * 0.96, yBot: 0.0, yTop: 0.104 + soleH * 0.25, v: 0.35 },
+      { z: 0.098, rx: shoeW * 1.06, yBot: 0.0, yTop: 0.088 + soleH * 0.35, v: 0.65 },
+      { z: 0.162, rx: shoeW * 1.02, yBot: 0.0, yTop: 0.076 + soleH * 0.45, v: 0.86 },
+      { z: -0.062 + shoeLen, rx: shoeW * 0.74, yBot: 0.008, yTop: 0.054 + soleH * 0.55, v: 1.0 },
     ];
     const sSegs = 8;
     const sCols = sSegs + 1;
@@ -605,7 +687,7 @@ function buildBodyGeometry(look, P) {
       for (let s = 0; s <= sSegs; s++) {
         const uLocal = s / sSegs;
         const th = uLocal * Math.PI * 2;
-        const x = lx - Math.sin(th) * sl.rx;
+        const x = footCx - Math.sin(th) * sl.rx;
         // Flat sole bottom
         const rawY = cy - Math.cos(th) * ry;
         const y = Math.cos(th) > 0.35 ? sl.yBot : rawY;
@@ -627,12 +709,12 @@ function buildBodyGeometry(look, P) {
     }
     // Cap heel (r=0, facing -Z) & toe (r=last, facing +Z)
     const heelC = sPos.length / 3;
-    sPos.push(lx, 0.048, -0.055);
+    sPos.push(footCx, 0.052, -0.062);
     sUv.push((su0 + su1) * 0.5, sv0);
     for (let s = 0; s < sSegs; s++) sIdx.push(heelC, s, s + 1);
     const tStart = (zSlices.length - 1) * sCols;
     const toeC = sPos.length / 3;
-    sPos.push(lx, 0.036, -0.055 + shoeLen);
+    sPos.push(footCx, 0.042, -0.062 + shoeLen);
     sUv.push((su0 + su1) * 0.5, sv1);
     for (let s = 0; s < sSegs; s++) sIdx.push(toeC, tStart + s + 1, tStart + s);
 
@@ -654,7 +736,9 @@ function buildExtrasGeometry(look, P) {
   const skirtUV = regionUV("skirt");
   const glassUV = regionUV("glasses");
   const hatUV = regionUV("hat");
-  const miscUV = regionUV("misc");
+  const chainUV = regionUV("chain");
+  const hardwareUV = regionUV("hardware");
+  const pouchUV = regionUV("pouch");
   const hY = (dy) => L.headBaseY + dy * hs;
 
   // --- 1. Skirts / Dresses (skinned smoothly across high-waisted hips / lHip / rHip!)
@@ -843,6 +927,81 @@ function buildExtrasGeometry(look, P) {
       gb.addRawGeo(tuft, hairUV, [[B.head, 1.0]]);
       tuft.dispose();
     }
+  } else if (style === "spiky" || style === "mohawk_fade") {
+    // Bold JSR / industrial punk sculpted hair spikes!
+    gb.addTube([
+      hRing(0.188, 0.096, 0.108, -0.008, 0, 0.20),
+      hRing(0.222, 0.096, 0.110, -0.006, 0, 0.70),
+      hRing(0.256, 0.048, 0.058, -0.008, 0, 1.0),
+    ], 12, hairUV, { capTop: true });
+    const spikes = style === "mohawk_fade"
+      ? [
+          [0, 0.268, 0.055, 0.25, 0, 0.030, 0.088],
+          [0, 0.280, 0.005, -0.05, 0, 0.032, 0.098],
+          [0, 0.268, -0.048, -0.35, 0, 0.030, 0.090],
+          [0, 0.232, -0.090, -0.78, 0, 0.026, 0.080],
+        ]
+      : [
+          [0, 0.268, 0.048, 0.38, 0, 0.032, 0.084],
+          [-0.052, 0.256, 0.024, 0.22, 0.45, 0.030, 0.082],
+          [0.052, 0.256, 0.024, 0.22, -0.45, 0.030, 0.082],
+          [-0.048, 0.254, -0.036, -0.32, 0.40, 0.030, 0.084],
+          [0.048, 0.254, -0.036, -0.32, -0.40, 0.030, 0.084],
+          [0, 0.270, -0.025, -0.20, 0, 0.034, 0.088],
+        ];
+    for (const [sx, sy, sz, rx, rz, rad, len] of spikes) {
+      const sp = new THREE.ConeGeometry(rad * hs, len * hs, 5);
+      sp.rotateX(rx);
+      sp.rotateZ(rz);
+      sp.applyMatrix4(new THREE.Matrix4().makeTranslation(sx * hs, hY(sy), sz * hs));
+      gb.addRawGeo(sp, hairUV, [[B.head, 1.0]]);
+      sp.dispose();
+    }
+  } else if (style === "mullet") {
+    // Classic Berlin dark-techno / EBM mullet: swept textured crown + flared feathered nape!
+    gb.addTube([
+      hRing(0.186, 0.098, 0.110, -0.008, 0, 0.25),
+      hRing(0.222, 0.100, 0.114, -0.006, 0, 0.72),
+      hRing(0.260, 0.054, 0.066, -0.008, 0, 1.0),
+    ], 12, hairUV, { capTop: true });
+    const mulletW = (u, x, y) => {
+      const t = smoothstep(L.headBaseY + 0.03, L.headBaseY - 0.10, y);
+      return [[B.head, 1 - t * 0.55], [B.chest, t * 0.55]];
+    };
+    gb.addTube([
+      { ...hRing(-0.085, 0.105, 0.082, -0.052, 0, 0.0), wf: mulletW },
+      { ...hRing(0.015, 0.108, 0.095, -0.036, 0, 0.35), wf: mulletW },
+      hRing(0.118, 0.104, 0.106, -0.020, 0, 0.70),
+      hRing(0.208, 0.098, 0.110, -0.008, 0, 0.94),
+    ], 12, hairUV, { arcStart: -1.65, arcEnd: 1.65 });
+    for (let i = -2; i <= 2; i++) {
+      const ang = i * 0.36;
+      const tail = new THREE.ConeGeometry(0.024 * hs, 0.095 * hs, 5);
+      tail.rotateX(Math.PI + 0.42);
+      tail.rotateY(ang);
+      tail.applyMatrix4(new THREE.Matrix4().makeTranslation(
+        -Math.sin(ang) * 0.084 * hs,
+        hY(-0.075),
+        -Math.cos(ang) * 0.108 * hs - 0.022 * hs
+      ));
+      gb.addRawGeo(tail, hairUV, [[B.head, 0.55], [B.chest, 0.45]]);
+      tail.dispose();
+    }
+  } else if (style === "twin_tails") {
+    // High dramatic Jet Set Radio twin rave tails!
+    gb.addTube([
+      hRing(0.184, 0.096, 0.108, -0.008, 0, 0.25),
+      hRing(0.218, 0.098, 0.110, -0.008, 0, 0.68),
+      hRing(0.258, 0.052, 0.060, -0.010, 0, 1.0),
+    ], 12, hairUV, { capTop: true });
+    for (const s of [-1, 1]) {
+      const tail = new THREE.ConeGeometry(0.044 * hs, 0.34 * hs, 7);
+      tail.rotateX(Math.PI - 0.28);
+      tail.rotateZ(s * -0.44);
+      tail.applyMatrix4(new THREE.Matrix4().makeTranslation(s * 0.145 * hs, hY(0.12), -0.075 * hs));
+      gb.addRawGeo(tail, hairUV, [[B.head, 0.72], [B.chest, 0.28]]);
+      tail.dispose();
+    }
   }
 
   // --- 3. Hats (bucket / cap / beanie)
@@ -871,26 +1030,128 @@ function buildExtrasGeometry(look, P) {
     brim.dispose();
   }
 
-  // --- 4. Wrapped Rave Shades / Sunglasses
+  // --- 4. Wrapped Rave Speed Shades & Jet Set Radio Forehead Goggles
   if (look.glasses) {
-    const visor = new THREE.BoxGeometry(0.142 * hs, 0.034 * hs, 0.022 * hs);
-    visor.applyMatrix4(new THREE.Matrix4().makeTranslation(0, hY(L.eyeDy), 0.108 * hs));
+    const visor = new THREE.BoxGeometry(0.156 * hs, 0.036 * hs, 0.026 * hs);
+    visor.applyMatrix4(new THREE.Matrix4().makeTranslation(0, hY(L.eyeDy), 0.110 * hs));
     gb.addRawGeo(visor, glassUV, [[B.head, 1.0]]);
     visor.dispose();
     for (const s of [-1, 1]) {
-      const arm = new THREE.BoxGeometry(0.008 * hs, 0.010 * hs, 0.105 * hs);
-      arm.applyMatrix4(new THREE.Matrix4().makeTranslation(s * 0.078 * hs, hY(L.eyeDy + 0.004), 0.055 * hs));
+      const arm = new THREE.BoxGeometry(0.009 * hs, 0.012 * hs, 0.110 * hs);
+      arm.applyMatrix4(new THREE.Matrix4().makeTranslation(s * 0.082 * hs, hY(L.eyeDy + 0.004), 0.055 * hs));
       gb.addRawGeo(arm, glassUV, [[B.head, 1.0]]);
       arm.dispose();
     }
   }
 
-  // --- 5. Bomber collar / Crossbody mini pouch 3D relief
+  if (look.goggles) {
+    // Iconic Jet Set Radio chrome-rimmed visor goggles pushed up on forehead!
+    const strap = new THREE.TorusGeometry(0.102 * hs, 0.010 * hs, 5, 14);
+    strap.rotateX(Math.PI / 2);
+    strap.applyMatrix4(new THREE.Matrix4().makeTranslation(0, hY(0.192), -0.004 * hs));
+    gb.addRawGeo(strap, hardwareUV, [[B.head, 1.0]]);
+    strap.dispose();
+    for (const s of [-1, 1]) {
+      const rim = new THREE.CylinderGeometry(0.034 * hs, 0.036 * hs, 0.022 * hs, 8);
+      rim.rotateX(Math.PI / 2 - 0.16);
+      rim.rotateY(s * 0.24);
+      rim.applyMatrix4(new THREE.Matrix4().makeTranslation(s * 0.040 * hs, hY(0.196), 0.104 * hs));
+      gb.addRawGeo(rim, chainUV, [[B.head, 1.0]]);
+      rim.dispose();
+      const lens = new THREE.CylinderGeometry(0.026 * hs, 0.026 * hs, 0.025 * hs, 8);
+      lens.rotateX(Math.PI / 2 - 0.16);
+      lens.rotateY(s * 0.24);
+      lens.applyMatrix4(new THREE.Matrix4().makeTranslation(s * 0.040 * hs, hY(0.196), 0.106 * hs));
+      gb.addRawGeo(lens, glassUV, [[B.head, 1.0]]);
+      lens.dispose();
+    }
+  }
+
+  // --- 5. 3D Sculpted Silver Chain Necklaces (Cuban / Layered / Dog-Tag)
+  if (look.chain) {
+    const chainW = [[B.chest, 0.80], [B.neck, 0.20]];
+    const jOff = JACKET_TOPS.has(look.top) ? 0.022 : 0.0;
+    const zFront = P.chestRz * (look.gender === "f" ? 0.98 : 1.05) + 0.016 + jOff;
+    const xSide = P.neckRx * 1.42;
+    const zBack = -(P.neckRz * 1.18 + 0.010);
+    const makeNeckChain = (dipY, rad, dipZBoost = 0) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 1.495, zBack),
+        new THREE.Vector3(-xSide, 1.482, 0.015),
+        new THREE.Vector3(-xSide * 0.65, (1.47 + dipY) * 0.5, zFront * 0.90 + dipZBoost),
+        new THREE.Vector3(0, dipY, zFront + dipZBoost),
+        new THREE.Vector3(xSide * 0.65, (1.47 + dipY) * 0.5, zFront * 0.90 + dipZBoost),
+        new THREE.Vector3(xSide, 1.482, 0.015),
+      ], true);
+      const tGeo = new THREE.TubeGeometry(curve, 18, rad, 5, true);
+      gb.addRawGeo(tGeo, chainUV, chainW);
+      tGeo.dispose();
+    };
+    const cStyle = look.chainStyle || "cuban";
+    if (cStyle === "cuban") {
+      makeNeckChain(1.375, 0.0125, 0.008);
+    } else if (cStyle === "layered") {
+      makeNeckChain(1.412, 0.0095, 0.004);
+      makeNeckChain(1.318, 0.0080, 0.014);
+    } else {
+      // EBM steel dog-tag / padlock pendant chain!
+      makeNeckChain(1.335, 0.0075, 0.010);
+      const tag = new THREE.BoxGeometry(0.032, 0.050, 0.010);
+      tag.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 1.310, zFront + 0.016));
+      gb.addRawGeo(tag, chainUV, [[B.chest, 1.0]]);
+      tag.dispose();
+    }
+  }
+
+  // --- 6. 3D Draped Silver Pant / Wallet Chain (JSR / EBM street detail!)
+  if (look.pantChain) {
+    const px = P.hipRx * (BAGGY_BOTTOMS.has(look.bottom) ? 1.18 : 1.08) + 0.012;
+    const pCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(px * 0.86, 1.02, 0.075),
+      new THREE.Vector3(px * 1.12, 0.84, 0.045),
+      new THREE.Vector3(px * 1.14, 0.78, -0.005),
+      new THREE.Vector3(px * 1.08, 0.86, -0.055),
+      new THREE.Vector3(px * 0.82, 1.00, -0.068),
+    ]);
+    const pcGeo = new THREE.TubeGeometry(pCurve, 12, 0.007, 4, false);
+    gb.addRawGeo(pcGeo, chainUV, [[B.hips, 0.55], [B.rHip, 0.45]]);
+    pcGeo.dispose();
+  }
+
+  // --- 7. 3D Oversized Neck Headphones (Jet Set Radio / club producer silhouette!)
+  if (look.neckPhones && !look.isDJ) {
+    const npW = [[B.chest, 0.82], [B.neck, 0.18]];
+    const band = new THREE.TorusGeometry(0.095, 0.011, 5, 12, Math.PI * 1.25);
+    band.rotateX(Math.PI / 2 + 0.28);
+    band.rotateZ(-Math.PI * 0.125);
+    band.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 1.475, -0.005));
+    gb.addRawGeo(band, hardwareUV, npW);
+    band.dispose();
+    for (const s of [-1, 1]) {
+      const cup = new THREE.CylinderGeometry(0.038, 0.038, 0.028, 8);
+      cup.rotateZ(Math.PI / 2 - s * 0.35);
+      cup.rotateY(s * 0.32);
+      cup.applyMatrix4(new THREE.Matrix4().makeTranslation(s * 0.088, 1.438, 0.088));
+      gb.addRawGeo(cup, pouchUV, npW);
+      cup.dispose();
+    }
+  }
+
+  // --- 8. 3D Crossbody Tactical Sling Pouch relief
+  if (look.bag) {
+    const pouch = new THREE.BoxGeometry(0.115, 0.082, 0.046);
+    pouch.rotateY(-0.55);
+    pouch.applyMatrix4(new THREE.Matrix4().makeTranslation(P.hipRx * 0.92, 1.05, 0.065));
+    gb.addRawGeo(pouch, pouchUV, [[B.hips, 0.55], [B.spine, 0.45]]);
+    pouch.dispose();
+  }
+
+  // --- 9. DJ Forest Ribbed MA-1 Bomber Collar (snug knit stand-up collar)
   if (look.isDJ) {
-    const collar = new THREE.TorusGeometry(0.078, 0.020, 6, 12);
+    const collar = new THREE.TorusGeometry(0.076, 0.019, 6, 14);
     collar.rotateX(Math.PI / 2);
-    collar.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 1.455, -0.006));
-    gb.addRawGeo(collar, miscUV, [[B.chest, 0.7], [B.neck, 0.3]]);
+    collar.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 1.488, -0.004));
+    gb.addRawGeo(collar, hardwareUV, [[B.chest, 0.65], [B.neck, 0.35]]);
     collar.dispose();
   }
 
@@ -916,12 +1177,33 @@ function getLookAssets(look) {
 }
 
 function getBuildGeo(look) {
+  const topClass =
+    look.top === "bomber" ? "bm" :
+    look.top === "cropped_jacket" ? "cj" :
+    look.top === "cropped_vest" ? "cv" :
+    look.top === "hoodie" ? "hd" :
+    JACKET_TOPS.has(look.top) ? "jk" :
+    look.top === "oversized_tee" ? "ot" :
+    (look.top === "shirtless" || look.top === "tank" || look.top === "muscle_tank") ? "tk" :
+    "st";
+  const botClass =
+    (look.bottom === "baggy_camo" || look.bottom === "jsr_cargo") ? "jf" :
+    look.bottom === "parachute" ? "pr" :
+    look.bottom === "wide_trousers" ? "wt" :
+    look.bottom === "cargo" ? "cg" :
+    "sk";
+  const shoeClass =
+    look.shoes === "platform" ? "pl" :
+    look.shoes === "chunky_sneaker" ? "cs" :
+    look.shoes === "combat" ? "cb" :
+    "sn";
   const key = [
+    look.isDJ ? "dj" : "cr",
     look.gender,
     look.build,
-    look.top === "cropped_jacket" ? "cj" : JACKET_TOPS.has(look.top) ? "jk" : look.top === "oversized_tee" ? "ot" : "st",
-    look.bottom === "wide_trousers" || look.bottom === "parachute" ? "bg" : look.bottom === "cargo" ? "cg" : "sk",
-    look.shoes === "platform" ? "pl" : look.shoes === "combat" ? "cb" : "sn",
+    topClass,
+    botClass,
+    shoeClass,
     look.armWarmers ? "aw" : "no",
     look.gender === "f" ? Math.round((look.bust || 0.02) * 200) : 0,
   ].join("_");
@@ -1028,12 +1310,20 @@ function buildRig(look, opts = {}) {
   const bodyMat = isDJ
     ? new THREE.MeshPhongMaterial({
         ...baseMatOpts,
-        specularMap: paintCharacterSpecMap(look),
-        specular: new THREE.Color(0x4a5664),
-        shininess: 26,
+        specularMap,
+        specular: new THREE.Color(0x283038),
+        shininess: 14,
       })
     : new THREE.MeshLambertMaterial(baseMatOpts);
-  const extrasMat = new THREE.MeshLambertMaterial({ ...baseMatOpts, side: THREE.DoubleSide });
+  // Extras carry silver 3D chain necklaces, goggles/shades, vinyl skirts & styled hair:
+  // calibrated specMap keeps matte hats flat while silver chains glint sharply under strobes!
+  const extrasMat = new THREE.MeshPhongMaterial({
+    ...baseMatOpts,
+    specularMap,
+    specular: new THREE.Color(0xb8c6d4),
+    shininess: 46,
+    side: THREE.DoubleSide,
+  });
 
   const bodyMesh = new THREE.SkinnedMesh(bodyGeo, bodyMat);
   bodyMesh.add(hips);
@@ -1140,6 +1430,21 @@ export function createDJAvatar(textures) {
   });
 
   let blindTimer = 0;
+  let djMode = "dance_crowd"; // dance_crowd | dance_back | lever_pull | mixing
+  let currentDance = "ebm_stomp";
+  let modeTimer = 4.6;
+  let leverActionTimer = 0;
+  let leverPos = 0.56;    // 0 = pulled back (idle/breakdown), 1 = slammed forward (afterburner/drop)
+  let leverTarget = 0.56;
+  let currentYaw = 0;
+  let crowdYawBias = 0;
+  let backYawBias = Math.PI + 0.24;
+  let djDirSign = 1;
+  let djSeed = 1.7;
+  let lastDjBpm = 120;
+  let prevIsDrop = false;
+  let prevEqKill = false;
+  let danceStanceBackZ = 0;
 
   function triggerBlind(dur = 2.5) {
     blindTimer = Math.max(blindTimer, dur);
@@ -1147,6 +1452,19 @@ export function createDJAvatar(textures) {
 
   function reset() {
     blindTimer = 0;
+    djMode = "dance_crowd";
+    currentDance = pickNextDance("dj", "", lastDjBpm, false);
+    modeTimer = 4.2 + Math.random() * 2.4;
+    leverActionTimer = 0;
+    leverPos = 0.56;
+    leverTarget = 0.56;
+    currentYaw = 0;
+    crowdYawBias = 0;
+    backYawBias = Math.PI + (Math.random() < 0.5 ? 0.26 : -0.26);
+    rig.root.rotation.y = 0;
+    prevIsDrop = false;
+    prevEqKill = false;
+    danceStanceBackZ = 0;
     if (rig.bodyMesh?.material?.emissive) {
       rig.bodyMesh.material.emissive.setHex(0x13171d);
       rig.bodyMesh.material.emissiveIntensity = 0.42;
@@ -1157,13 +1475,27 @@ export function createDJAvatar(textures) {
     }
   }
 
-  function update(audioState, elapsedSec, rusherAlert = 0, dt = 0.016, lowStrobe = false) {
+  function lerpAngle(cur, target, alpha) {
+    let diff = target - cur;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    return cur + diff * alpha;
+  }
+
+  function update(audioState, elapsedSec, rusherAlert = 0, dt = 0.016, lowStrobe = false, opts = {}) {
     const { beat, beatPhase, bar, barPhase, energy, isDrop } = audioState;
+    const { isTransitioning = false, eqKill = false, usbHijack = 0 } = opts;
+    const bpm = audioState.bpm || 120;
     const beatFloat = beat + beatPhase;
     const b = beatFloat * Math.PI * 2;
     const h = beatFloat * Math.PI;
     const kickDip = Math.pow(Math.max(0, 1 - beatPhase * 2.4), 1.8);
-    const { hips, spine, chest, neck, head, lShoulder, lElbow, lWrist, rShoulder, rElbow, rWrist, lHip, lKnee, rHip, rKnee } = rig.bones;
+    const {
+      hips, spine, chest, neck, head,
+      lShoulder, lElbow, lWrist,
+      rShoulder, rElbow, rWrist,
+      lHip, lKnee, lAnkle, rHip, rKnee, rAnkle,
+    } = rig.bones;
 
     if (blindTimer > 0) {
       blindTimer = Math.max(0, blindTimer - dt);
@@ -1216,46 +1548,216 @@ export function createDJAvatar(textures) {
       rig.extrasMesh.material.emissiveIntensity = 0.42;
     }
 
-    hips.position.y = rig.baseBodyY - kickDip * (isDrop ? 0.065 : 0.045);
-    hips.position.x = Math.sin(h) * 0.032;
-    hips.rotation.y = Math.sin(h * 0.5) * 0.09;
-
-    spine.rotation.x = 0.08 + kickDip * 0.06;
-    chest.rotation.x = 0.08 + kickDip * 0.07;
-    chest.rotation.y = Math.sin(h * 0.5) * 0.14;
-    chest.rotation.z = Math.sin(h) * 0.04;
-
-    neck.rotation.x = 0.06 + kickDip * 0.08;
-    head.rotation.x = 0.06 + kickDip * (isDrop ? 0.24 : 0.16);
-    head.rotation.y = rusherAlert > 0.2
-      ? Math.sin(elapsedSec * 4.2) * 0.42
-      : Math.sin(barPhase * Math.PI * 2) * 0.34;
-
-    // Slight knee bend synced cleanly with hip dip
-    lHip.rotation.x = -kickDip * 0.16;
-    lKnee.rotation.x = kickDip * 0.32;
-    rHip.rotation.x = -kickDip * 0.16;
-    rKnee.rotation.x = kickDip * 0.32;
-
-    // Tempo-locked DJ mixing / headphone-cue phrasing on 4-bar bars
-    const cueing = (bar % 8) >= 6;
-    if (cueing) {
-      // Holding left monitor cup to ear
-      lShoulder.rotation.x = -1.55;
-      lShoulder.rotation.z = -0.26;
-      lElbow.rotation.x = -1.42;
-      lWrist.rotation.x = 0.15;
-    } else {
-      lShoulder.rotation.x = -0.82 - Math.sin(b) * 0.08;
-      lShoulder.rotation.z = -0.16;
-      lElbow.rotation.x = -0.96 + Math.cos(b) * 0.14;
-      lWrist.rotation.x = Math.sin(b) * 0.14;
+    // Re-pick dance style if tempo shifts significantly
+    if (Math.abs(bpm - lastDjBpm) >= 8) {
+      lastDjBpm = bpm;
+      currentDance = pickNextDance("dj", currentDance, bpm, isDrop);
     }
 
-    rShoulder.rotation.x = -0.88 + Math.cos(b) * 0.10 * (0.8 + energy * 0.3);
-    rShoulder.rotation.z = 0.16;
-    rElbow.rotation.x = -0.94 + Math.sin(b) * 0.16;
-    rWrist.rotation.x = Math.cos(b) * 0.18;
+    const activeTransition = Boolean(isTransitioning || audioState.crossfadeActive || eqKill || usbHijack > 0.25);
+
+    // Trigger physical fighter-jet throttle slams on drops & breakdowns!
+    if (!activeTransition) {
+      if (isDrop && !prevIsDrop) {
+        djMode = "lever_pull";
+        leverTarget = 0.98;
+        leverActionTimer = 1.75;
+      } else if (!isDrop && prevIsDrop) {
+        djMode = "lever_pull";
+        leverTarget = 0.22;
+        leverActionTimer = 1.55;
+      }
+    }
+    if (eqKill && !prevEqKill) {
+      leverTarget = 0.06;
+    } else if (!eqKill && prevEqKill) {
+      leverTarget = isDrop ? 0.95 : 0.62;
+    }
+    prevIsDrop = Boolean(isDrop);
+    prevEqKill = Boolean(eqKill);
+
+    if (activeTransition) {
+      djMode = "mixing";
+      if (audioState.crossfadeActive) {
+        // Ride the throttle forward smoothly across the track transition!
+        leverTarget = 0.35 + 0.60 * (0.5 + 0.5 * Math.sin(elapsedSec * 1.4));
+      } else if (eqKill) {
+        leverTarget = 0.05;
+      }
+    } else if (djMode === "mixing") {
+      // Transition finished -> immediately drop back into dancing!
+      djMode = Math.random() < 0.38 ? "dance_back" : "dance_crowd";
+      currentDance = pickNextDance("dj", currentDance, bpm, isDrop);
+      modeTimer = 4.8 + Math.random() * 4.5;
+      crowdYawBias = (Math.random() - 0.5) * 0.44;
+      backYawBias = Math.PI + (Math.random() - 0.5) * 0.88;
+      djDirSign = Math.random() < 0.5 ? 1 : -1;
+    } else if (djMode === "lever_pull") {
+      leverActionTimer -= dt;
+      if (leverActionTimer <= 0) {
+        // After slamming/pulling the military throttle, drop right back into dancing!
+        djMode = Math.random() < 0.44 ? "dance_back" : "dance_crowd";
+        currentDance = pickNextDance("dj", currentDance, bpm, isDrop);
+        modeTimer = 4.6 + Math.random() * 5.2;
+        crowdYawBias = (Math.random() - 0.5) * 0.46;
+        backYawBias = Math.PI + (Math.random() - 0.5) * 0.92;
+        djDirSign = Math.random() < 0.5 ? 1 : -1;
+      }
+    } else {
+      modeTimer -= dt;
+      if (modeTimer <= 0) {
+        const roll = Math.random();
+        if (roll < 0.24) {
+          // Periodically step back to the console to push/pull the military throttle lever!
+          djMode = "lever_pull";
+          leverTarget = leverPos > 0.55 ? (0.14 + Math.random() * 0.22) : (0.76 + Math.random() * 0.24);
+          leverActionTimer = 1.65 + Math.random() * 0.65;
+        } else if ((djMode === "dance_crowd" && roll < 0.72) || (djMode === "dance_back" && roll < 0.42)) {
+          // Turn his back to the crowd while dancing (~35-42% of non-transition time!)
+          djMode = "dance_back";
+          backYawBias = Math.PI + (Math.random() - 0.5) * 0.92;
+          currentDance = pickNextDance("dj", currentDance, bpm, isDrop);
+          modeTimer = 4.8 + Math.random() * 5.4;
+          djDirSign = Math.random() < 0.5 ? 1 : -1;
+        } else {
+          djMode = "dance_crowd";
+          crowdYawBias = (Math.random() - 0.5) * 0.50;
+          currentDance = pickNextDance("dj", currentDance, bpm, isDrop);
+          modeTimer = 4.8 + Math.random() * 5.2;
+          djDirSign = Math.random() < 0.5 ? 1 : -1;
+        }
+      }
+    }
+
+    // Smoothly actuate physical throttle lever position (synced with club.js!)
+    const leverRate = djMode === "lever_pull" || activeTransition ? 5.8 : 2.2;
+    leverPos += (leverTarget - leverPos) * (1 - Math.exp(-leverRate * dt));
+
+    const poseBlend = 1 - Math.exp(-11.5 * dt);
+
+    if (djMode === "mixing" || djMode === "lever_pull") {
+      // Face console cleanly when actively mixing a transition or working the cockpit throttle lever
+      const targetYaw = djMode === "lever_pull" ? 0.14 : 0.0;
+      currentYaw = lerpAngle(currentYaw, targetYaw, 1 - Math.exp(-7.0 * dt));
+      rig.root.rotation.y = currentYaw;
+      danceStanceBackZ += (0 - danceStanceBackZ) * (1 - Math.exp(-7 * dt));
+
+      const lerpB = (cur, tgt) => cur + (tgt - cur) * poseBlend;
+      const leverReach = djMode === "lever_pull" || audioState.crossfadeActive || eqKill;
+      const forwardPush = leverPos; // 0 = pulled back, 1 = pushed forward
+
+      hips.position.y = lerpB(hips.position.y, rig.baseBodyY - kickDip * (isDrop ? 0.062 : 0.042));
+      hips.position.x = lerpB(hips.position.x, leverReach ? 0.13 + Math.sin(h) * 0.025 : Math.sin(h) * 0.035);
+      hips.position.z = lerpB(hips.position.z, leverReach ? 0.08 + forwardPush * 0.06 : 0.02);
+      hips.rotation.x = lerpB(hips.rotation.x, 0.04 + kickDip * 0.06);
+      hips.rotation.y = lerpB(hips.rotation.y, leverReach ? 0.12 : Math.sin(h * 0.5) * 0.10);
+      hips.rotation.z = lerpB(hips.rotation.z, Math.sin(h) * 0.04);
+
+      spine.rotation.x = lerpB(spine.rotation.x, 0.10 + (leverReach ? forwardPush * 0.10 : 0) + kickDip * 0.06);
+      spine.rotation.y = lerpB(spine.rotation.y, 0);
+      spine.rotation.z = lerpB(spine.rotation.z, 0);
+
+      chest.rotation.x = lerpB(chest.rotation.x, 0.08 + (leverReach ? forwardPush * 0.08 : 0) + kickDip * 0.07);
+      chest.rotation.y = lerpB(chest.rotation.y, leverReach ? 0.14 : Math.sin(h * 0.5) * 0.14);
+      chest.rotation.z = lerpB(chest.rotation.z, Math.sin(h) * 0.04);
+
+      neck.rotation.x = lerpB(neck.rotation.x, 0.08 + kickDip * 0.08);
+      neck.rotation.y = lerpB(neck.rotation.y, 0);
+      neck.rotation.z = lerpB(neck.rotation.z, 0);
+      head.rotation.x = lerpB(head.rotation.x, 0.10 + kickDip * (isDrop ? 0.24 : 0.16));
+      head.rotation.y = lerpB(
+        head.rotation.y,
+        rusherAlert > 0.2
+          ? Math.sin(elapsedSec * 4.2) * 0.42
+          : leverReach
+            ? 0.22 + Math.sin(h) * 0.08
+            : Math.sin(barPhase * Math.PI * 2) * 0.34
+      );
+      head.rotation.z = lerpB(head.rotation.z, 0);
+
+      lHip.rotation.x = lerpB(lHip.rotation.x, -kickDip * 0.18);
+      lHip.rotation.y = lerpB(lHip.rotation.y, 0);
+      lHip.rotation.z = lerpB(lHip.rotation.z, -0.04);
+      lKnee.rotation.x = lerpB(lKnee.rotation.x, kickDip * 0.36);
+      lAnkle.rotation.x = lerpB(lAnkle.rotation.x, -kickDip * 0.16);
+      rHip.rotation.x = lerpB(rHip.rotation.x, -kickDip * 0.18);
+      rHip.rotation.y = lerpB(rHip.rotation.y, 0);
+      rHip.rotation.z = lerpB(rHip.rotation.z, 0.04);
+      rKnee.rotation.x = lerpB(rKnee.rotation.x, kickDip * 0.36);
+      rAnkle.rotation.x = lerpB(rAnkle.rotation.x, -kickDip * 0.16);
+
+      // Left bone (-X, screen-right): cue headphone monitor or tweak right CDJ / EQ knobs
+      const cueing = djMode === "mixing" && (bar % 4) >= 2;
+      if (cueing) {
+        lShoulder.rotation.x = lerpB(lShoulder.rotation.x, -1.52);
+        lShoulder.rotation.y = lerpB(lShoulder.rotation.y, 0);
+        lShoulder.rotation.z = lerpB(lShoulder.rotation.z, -0.26);
+        lElbow.rotation.x = lerpB(lElbow.rotation.x, -1.42);
+        lElbow.rotation.y = lerpB(lElbow.rotation.y, 0);
+        lElbow.rotation.z = lerpB(lElbow.rotation.z, 0);
+        lWrist.rotation.x = lerpB(lWrist.rotation.x, 0.15);
+      } else {
+        lShoulder.rotation.x = lerpB(lShoulder.rotation.x, djMode === "lever_pull" ? -0.42 - kickDip * 0.14 : -0.84 - Math.sin(b) * 0.10);
+        lShoulder.rotation.y = lerpB(lShoulder.rotation.y, 0);
+        lShoulder.rotation.z = lerpB(lShoulder.rotation.z, djMode === "lever_pull" ? -0.22 : -0.16);
+        lElbow.rotation.x = lerpB(lElbow.rotation.x, djMode === "lever_pull" ? -1.04 : -0.96 + Math.cos(b) * 0.16);
+        lElbow.rotation.y = lerpB(lElbow.rotation.y, 0);
+        lElbow.rotation.z = lerpB(lElbow.rotation.z, 0);
+        lWrist.rotation.x = lerpB(lWrist.rotation.x, Math.sin(b) * 0.16);
+      }
+
+      // Right bone (+X, screen-left): physically grips & shoves/pulls the military throttle lever!
+      if (leverReach) {
+        rShoulder.rotation.x = lerpB(rShoulder.rotation.x, -0.78 - forwardPush * 0.56);
+        rShoulder.rotation.y = lerpB(rShoulder.rotation.y, -0.06);
+        rShoulder.rotation.z = lerpB(rShoulder.rotation.z, 0.16 + (1 - forwardPush) * 0.08);
+        rElbow.rotation.x = lerpB(rElbow.rotation.x, -1.16 + forwardPush * 0.78);
+        rElbow.rotation.y = lerpB(rElbow.rotation.y, 0);
+        rElbow.rotation.z = lerpB(rElbow.rotation.z, 0);
+        rWrist.rotation.x = lerpB(rWrist.rotation.x, 0.22 - forwardPush * 0.30);
+      } else {
+        rShoulder.rotation.x = lerpB(rShoulder.rotation.x, -0.88 + Math.cos(b) * 0.12 * (0.8 + energy * 0.3));
+        rShoulder.rotation.y = lerpB(rShoulder.rotation.y, 0);
+        rShoulder.rotation.z = lerpB(rShoulder.rotation.z, 0.16);
+        rElbow.rotation.x = lerpB(rElbow.rotation.x, -0.94 + Math.sin(b) * 0.18);
+        rElbow.rotation.y = lerpB(rElbow.rotation.y, 0);
+        rElbow.rotation.z = lerpB(rElbow.rotation.z, 0);
+        rWrist.rotation.x = lerpB(rWrist.rotation.x, Math.cos(b) * 0.18);
+      }
+      return;
+    }
+
+    // --- NON-TRANSITION: DJ FOREST IS DANCING BEHIND THE BOOTH! ---
+    const pose = sampleDancePose(currentDance, beatFloat, Math.max(0.65, energy), isDrop, {
+      dirSign: djDirSign,
+      grooveEnergy: isDrop ? 1.16 : 1.04,
+      seed: djSeed,
+      bpm,
+    });
+
+    // Keep DJ neatly centered behind console desk so arms/body never clip the hardware
+    pose.rootX *= 0.62;
+    const isBackToCrowd = djMode === "dance_back";
+    const targetBackZ = isBackToCrowd ? -0.14 : -0.06;
+    danceStanceBackZ += (targetBackZ - danceStanceBackZ) * (1 - Math.exp(-5.0 * dt));
+    pose.rootZ = pose.rootZ * 0.45 + danceStanceBackZ;
+
+    // Smoothly turn back to crowd (~35-42% of non-transition time) or groove facing crowd!
+    const baseTargetYaw = isBackToCrowd ? backYawBias : crowdYawBias;
+    const targetYaw = baseTargetYaw + (pose.rootYaw || 0) * 0.65;
+    currentYaw = lerpAngle(currentYaw, targetYaw, 1 - Math.exp(-4.8 * dt));
+    rig.root.rotation.y = currentYaw;
+
+    // Slight booth-friendly arm clearance when facing forward toward mixer console
+    if (!isBackToCrowd) {
+      pose.lShRx = Math.max(-0.68, pose.lShRx);
+      pose.rShRx = Math.max(-0.68, pose.rShRx);
+    }
+    if (rusherAlert > 0.25 && !isBackToCrowd) {
+      pose.headRy = Math.sin(elapsedSec * 4.5) * 0.45;
+    }
+
+    applyPose(rig, pose, poseBlend);
   }
 
   return {
@@ -1265,6 +1767,13 @@ export function createDJAvatar(textures) {
     reset,
     isBlinded: () => blindTimer > 0,
     getBlindTimer: () => blindTimer,
+    getConsoleState: () => ({
+      leverPos,
+      leverTarget,
+      djMode,
+      isLeverActive: djMode === "lever_pull" || djMode === "mixing",
+      isBackToCrowd: djMode === "dance_back",
+    }),
   };
 }
 

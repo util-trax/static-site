@@ -27,6 +27,9 @@ export const REGIONS = {
   shoe: [128, 128, 64, 32],
   hair: [128, 160, 64, 64],
   misc: [128, 224, 64, 32],
+  chain: [128, 224, 32, 32],
+  hardware: [160, 224, 16, 32],
+  pouch: [176, 224, 16, 32],
   skirt: [192, 128, 64, 64],
   glasses: [192, 192, 64, 16],
   hat: [192, 208, 64, 48],
@@ -109,8 +112,11 @@ function makePicker(rand) {
   return { pick, chance, weighted, garment };
 }
 
-export const JACKET_TOPS = new Set(["bomber", "hoodie", "windbreaker", "leather", "security", "cropped_jacket"]);
+export const JACKET_TOPS = new Set(["bomber", "hoodie", "windbreaker", "leather", "security", "cropped_jacket", "cropped_vest"]);
 export const SKIRT_BOTTOMS = new Set(["mini_skirt", "midi_skirt", "dress", "pleated_skirt", "cargo_skirt"]);
+export const BAGGY_BOTTOMS = new Set(["baggy_camo", "jsr_cargo", "parachute", "wide_trousers"]);
+
+const CAMO_VARIANTS = ["woodland", "urban", "desert", "tiger"];
 
 function makeLook(seed, gender) {
   const rand = mulberry32(seed * 9973 + 17);
@@ -120,126 +126,210 @@ function makeLook(seed, gender) {
   const look = {
     id: `${gender}${seed}`,
     gender,
-    build: f ? weighted([["slim", 4.2], ["avg", 2.8], ["curvy", 3.0]]) : weighted([["slim", 2.6], ["avg", 4.2], ["broad", 3.2]]),
+    build: f
+      ? weighted([["slim", 4.4], ["avg", 2.8], ["curvy", 2.8]])
+      : weighted([["slim", 2.2], ["avg", 3.6], ["athletic", 2.8], ["broad", 2.4]]),
     bust: f ? 0.018 + rand() * 0.022 : 0,
     skin: pick(SKIN_TONES),
     eye: pick(EYE_COLORS),
     hairColor: weighted(HAIR_COLORS),
     hair: f
       ? weighted([
-          ["long", 4.2],
-          ["wolf_cut", 2.8],
-          ["bob", 2.6],
-          ["high_pony", 3.0],
-          ["ponytail", 2.0],
+          ["long", 3.4],
+          ["wolf_cut", 3.2],
+          ["mullet", 2.2],
+          ["bob", 2.4],
+          ["high_pony", 2.6],
+          ["twin_tails", 2.0],
           ["space_buns", 1.8],
-          ["braids", 2.0],
-          ["bun", 1.8],
-          ["pixie", 1.1],
-          ["curly", 1.8],
-          ["buzz", 0.12],
+          ["braids", 1.8],
+          ["bun", 1.4],
+          ["pixie", 1.3],
+          ["spiky", 1.2],
+          ["curly", 1.5],
+          ["buzz", 0.2],
         ])
-      : weighted([["short", 4.2], ["undercut", 3.4], ["curly", 1.8], ["long", 1.5], ["buzz", 1.1], ["shaved", 0.15]]),
+      : weighted([
+          ["undercut", 3.4],
+          ["spiky", 2.4],
+          ["mullet", 2.4],
+          ["short", 2.8],
+          ["mohawk_fade", 1.6],
+          ["buzz", 2.2],
+          ["curly", 1.4],
+          ["long", 1.2],
+          ["shaved", 0.6],
+        ]),
     top: f
       ? weighted([
           ["crop_top", 2.6],
-          ["halter", 2.4],
-          ["tube_top", 1.8],
+          ["tank", 2.5],
+          ["halter", 2.3],
+          ["tube_top", 2.0],
           ["mesh_top", 2.5],
-          ["cutout_top", 2.0],
-          ["cropped_jacket", 2.2],
-          ["sports_bra", 1.6],
-          ["bodysuit", 2.0],
-          ["corset", 1.8],
-          ["slip_dress", 1.8],
-          ["tank", 1.3],
-          ["oversized_tee", 1.4],
-          ["tee", 1.1],
-          ["bomber", 1.0],
+          ["cutout_top", 1.8],
+          ["cropped_jacket", 2.4],
+          ["cropped_vest", 1.8],
+          ["sports_bra", 1.9],
+          ["bodysuit", 1.6],
+          ["corset", 1.6],
+          ["slip_dress", 1.3],
+          ["oversized_tee", 1.6],
+          ["bomber", 1.2],
           ["leather", 1.1],
         ])
-      : weighted([["tee", 3.6], ["tank", 2], ["mesh_tank", 1.6], ["shirtless", 1.1], ["bomber", 1.6], ["hoodie", 1.5], ["shirt", 1.4], ["windbreaker", 1.1], ["leather", 1.0]]),
+      : weighted([
+          ["shirtless", 9.0],
+          ["tank", 6.4],
+          ["muscle_tank", 4.2],
+          ["mesh_tank", 2.8],
+          ["cropped_vest", 2.2],
+          ["oversized_tee", 1.8],
+          ["bomber", 1.6],
+          ["tee", 1.1],
+          ["leather", 1.0],
+          ["hoodie", 0.7],
+          ["windbreaker", 0.7],
+        ]),
     topColor: garment(),
     topAccent: pick(COLORS),
     bottomColor: rand() < 0.66 ? pick(DARKS) : garment(),
+    camoVariant: null,
     shoeColor: "#1a1b1d",
     legwear: "bare",
-    print: weighted([["none", 4], ["util", 2], ["block", 2], ["stripe", 1]]),
+    print: weighted([["none", 3.6], ["util", 2.4], ["block", 2.2], ["stripe", 1.2]]),
     harness: false,
-    chain: chance(f ? 0.34 : 0.22),
-    choker: f && chance(0.42),
-    bag: f ? chance(0.28) : chance(0.12),
-    armWarmers: f && chance(0.24),
-    earrings: f && chance(0.45),
-    tattoo: chance(0.22) ? pick(["l", "r"]) : null,
-    gloves: chance(0.08),
-    glasses: chance(0.06),
+    chain: chance(f ? 0.48 : 0.62),
+    chainStyle: weighted([["cuban", 3.8], ["layered", 3.2], ["dogtag", 3.0]]),
+    pantChain: false,
+    choker: f && chance(0.44),
+    bag: f ? chance(0.32) : chance(0.20),
+    armWarmers: f && chance(0.28),
+    earrings: f ? chance(0.45) : chance(0.16),
+    tattoo: chance(0.34) ? pick(["l", "r", "both"]) : null,
+    chestTattoo: !f && chance(0.46),
+    gloves: chance(0.12),
+    glasses: chance(0.11),
+    goggles: false,
+    neckPhones: chance(0.11),
     hat: null,
     facial: "none",
     makeup: null,
     vinylSkirt: f && chance(0.42),
   };
 
-  // Bottoms
+  // Bottoms — rich baggy camo, Jet Set Radio wide-flare silhouettes, & EBM combat gear!
   if (look.top === "slip_dress") {
     look.bottom = "dress";
     look.bottomColor = look.topColor;
   } else if (f) {
+    const fittedTop = ["crop_top", "tank", "halter", "tube_top", "sports_bra", "cutout_top", "mesh_top", "bodysuit"].includes(look.top);
     look.bottom = weighted([
-      ["pleated_skirt", 2.6],
-      ["mini_skirt", 2.4],
+      ["baggy_camo", fittedTop ? 6.2 : 3.2],
+      ["jsr_cargo", fittedTop ? 3.8 : 2.0],
+      ["parachute", fittedTop ? 3.0 : 1.6],
+      ["pleated_skirt", 2.2],
+      ["mini_skirt", 2.0],
       ["cargo_skirt", 1.8],
-      ["hot_shorts", 1.8],
-      ["parachute", 2.2],
-      ["cargo", 2.0],
-      ["wide_trousers", 1.8],
-      ["leggings", 1.4],
-      ["bike_shorts", 1.0],
-      ["latex_pants", 1.6],
-      ["midi_skirt", 1.2],
-      ["jeans", 1.0],
+      ["hot_shorts", 1.5],
+      ["cargo", 1.6],
+      ["wide_trousers", 1.5],
+      ["latex_pants", 1.5],
+      ["midi_skirt", 0.8],
+      ["leggings", 0.7],
     ]);
   } else {
-    look.bottom = weighted([["cargo", 3.8], ["jeans", 2.4], ["wide_trousers", 1.6], ["parachute", 1.4], ["track_pants", 1.5], ["shorts", 1.1], ["latex_pants", 0.7]]);
+    const sleekTop = ["shirtless", "tank", "muscle_tank", "mesh_tank", "cropped_vest"].includes(look.top);
+    look.bottom = weighted([
+      ["baggy_camo", sleekTop ? 8.2 : 4.4],
+      ["jsr_cargo", sleekTop ? 4.2 : 2.4],
+      ["parachute", sleekTop ? 3.2 : 1.8],
+      ["cargo", 2.8],
+      ["wide_trousers", 1.6],
+      ["track_pants", 1.0],
+      ["jeans", 1.0],
+      ["latex_pants", 0.6],
+    ]);
   }
-  if (look.bottom === "cargo" && rand() < 0.5) look.bottomColor = pick(["#4a5036", "#5e5a48", "#7a7156", "#2c2d31", "#3d4148"]);
-  if (look.bottom === "cargo_skirt" && rand() < 0.55) look.bottomColor = pick(["#4a5036", "#2c2d31", "#5e5a48", "#3d4148", "#6e2e36"]);
-  if (look.bottom === "parachute" && rand() < 0.65) look.bottomColor = pick(["#2a2d33", "#4b5046", "#6c6e72", "#9a9ea2", "#3a404c"]);
-  if (look.bottom === "jeans") look.bottomColor = pick(["#3f5068", "#2e3a4e", "#5a6a80", "#26272b"]);
+
+  // Authentic military / urban / tiger-stripe camo patterns
+  if (look.bottom === "baggy_camo") {
+    look.camoVariant = weighted([["woodland", 3.6], ["urban", 3.4], ["tiger", 2.2], ["desert", 1.8]]);
+    look.bottomColor = look.camoVariant === "urban" ? "#3b4048" : look.camoVariant === "desert" ? "#6d654c" : "#3a442b";
+  } else if ((look.bottom === "cargo" || look.bottom === "cargo_skirt") && rand() < 0.45) {
+    look.camoVariant = pick(CAMO_VARIANTS);
+    look.bottomColor = look.camoVariant === "urban" ? "#3b4048" : "#3a442b";
+  } else if (look.bottom === "cargo" && rand() < 0.55) {
+    look.bottomColor = pick(["#4a5036", "#5e5a48", "#2c2d31", "#3d4148", "#1d1f23"]);
+  } else if (look.bottom === "jsr_cargo") {
+    look.bottomColor = pick(["#282c32", "#474d3b", "#646052", "#1c1e24", "#3d4450", "#7c7769"]);
+  } else if (look.bottom === "cargo_skirt" && rand() < 0.55) {
+    look.bottomColor = pick(["#4a5036", "#2c2d31", "#5e5a48", "#3d4148", "#6e2e36"]);
+  } else if (look.bottom === "parachute" && rand() < 0.7) {
+    look.bottomColor = pick(["#2a2d33", "#4b5046", "#6c6e72", "#9a9ea2", "#3a404c", "#595548"]);
+  } else if (look.bottom === "jeans") {
+    look.bottomColor = pick(["#2f3c4e", "#22262e", "#4a586b", "#1e2024"]);
+  }
+
+  // Tank-top & shirtless men wear classic bone/black/charcoal/olive EBM palettes & prominent chains!
+  if (!f && (look.top === "tank" || look.top === "muscle_tank")) {
+    look.topColor = weighted([
+      ["#15161a", 3.5],
+      ["#e6e0d6", 2.8],
+      ["#2a2d33", 2.0],
+      ["#424836", 1.4],
+      ["#d4cec4", 1.4],
+      ["#4e1b24", 0.9],
+    ]);
+    if (chance(0.76)) look.chain = true;
+  }
+  if (look.top === "shirtless") {
+    if (chance(0.84)) look.chain = true;
+    // Half bare chest + chunky chain + tattoos, half with classic Berlin leather harness!
+    look.harness = chance(0.52);
+  }
+
+  if (["baggy_camo", "jsr_cargo", "cargo", "wide_trousers", "jeans"].includes(look.bottom)) {
+    look.pantChain = chance(0.46);
+  }
 
   if (SKIRT_BOTTOMS.has(look.bottom) || look.bottom === "bike_shorts" || look.bottom === "shorts" || look.bottom === "hot_shorts") {
-    look.legwear = f ? weighted([["fishnet", 3.4], ["tights", 2.4], ["bare", 1.8]]) : "bare";
+    look.legwear = f ? weighted([["fishnet", 3.6], ["tights", 2.4], ["bare", 1.6]]) : "bare";
   }
 
-  // Shoes
+  // Shoes — bolder chunky stomper platforms, combat boots & chunky JSR sneakers!
   look.shoes = f
-    ? weighted([["platform", 3.8], ["combat", 2.8], ["sneaker_white", 1.8], ["sneaker_black", 1.2]])
-    : weighted([["combat", 3.2], ["sneaker_white", 2.4], ["sneaker_black", 2.4]]);
+    ? weighted([["platform", 4.4], ["combat", 3.0], ["chunky_sneaker", 2.2], ["sneaker_white", 1.2]])
+    : weighted([["combat", 4.2], ["platform", 1.6], ["chunky_sneaker", 2.6], ["sneaker_white", 1.2]]);
   if (look.shoes === "sneaker_white") look.shoeColor = "#d8d4cc";
+  if (look.shoes === "chunky_sneaker") look.shoeColor = pick(["#1a1c20", "#2f343c", "#c8c4bc", "#3b4232"]);
 
-  // Harness looks (Berlin classic)
-  if (["tank", "mesh_top", "mesh_tank", "shirtless", "bodysuit", "sports_bra", "halter", "tube_top", "cutout_top"].includes(look.top)) {
-    look.harness = look.top === "shirtless" ? true : chance(f ? 0.36 : 0.32);
+  // Harness looks (Berlin / EBM classic)
+  if (["tank", "muscle_tank", "mesh_top", "mesh_tank", "bodysuit", "sports_bra", "halter", "tube_top", "cutout_top"].includes(look.top)) {
+    look.harness = chance(f ? 0.34 : 0.30);
   }
-  if (!["tank", "mesh_tank", "crop_top", "sports_bra", "halter", "tube_top", "corset", "slip_dress"].includes(look.top)) {
+  if (!["tank", "muscle_tank", "mesh_tank", "crop_top", "sports_bra", "halter", "tube_top", "corset", "slip_dress"].includes(look.top)) {
     look.armWarmers = false;
   }
 
-  // Head accessories
-  if (chance(0.11) && !["bun", "space_buns", "high_pony", "braids"].includes(look.hair)) {
-    look.hat = weighted([["bucket", 5], ["cap", 3], ["beanie", 2]]);
+  // Head accessories (bucket hats, beanies, caps, & JSR forehead visor goggles!)
+  if (chance(0.16) && !["bun", "space_buns", "high_pony", "twin_tails", "braids"].includes(look.hair)) {
+    look.hat = weighted([["beanie", 4.0], ["bucket", 3.5], ["cap", 2.5]]);
     look.hatColor = rand() < 0.6 ? pick(DARKS) : garment();
+  }
+  if (!look.glasses && chance(0.11) && !["bucket", "cap"].includes(look.hat)) {
+    look.goggles = true;
   }
 
   if (f) {
     look.makeup = {
       liner: chance(0.92),
-      wing: chance(0.72),
-      smoky: chance(0.45),
-      lips: weighted([["nude", 4.5], ["dark", 3.2], ["red", 3.0]]),
+      wing: chance(0.74),
+      smoky: chance(0.48),
+      lips: weighted([["nude", 4.0], ["dark", 3.8], ["red", 3.0]]),
     };
   } else {
-    look.facial = weighted([["none", 4.5], ["stubble", 4.0], ["beard", 1.5], ["moustache", 0.15]]);
+    look.facial = weighted([["none", 4.2], ["stubble", 4.2], ["beard", 1.6], ["moustache", 0.25]]);
   }
 
   return look;
@@ -309,9 +399,9 @@ let crowdLookCache = null;
 export function getCrowdLooks() {
   if (crowdLookCache) return crowdLookCache;
   const looks = [];
-  // ~68.6% female crowd mix with varied club silhouettes & outfits
-  for (let i = 0; i < 48; i++) looks.push(makeLook(101 + i, "f"));
-  for (let i = 0; i < 22; i++) looks.push(makeLook(501 + i, "m"));
+  // ~61% female / ~39% male Berlin dark techno & EBM warehouse crowd mix
+  for (let i = 0; i < 44; i++) looks.push(makeLook(101 + i, "f"));
+  for (let i = 0; i < 28; i++) looks.push(makeLook(501 + i, "m"));
   crowdLookCache = looks;
   return looks;
 }
@@ -433,6 +523,60 @@ function netPattern(ctx, x, y, w, h, step, color, lineW = 0.8) {
   ctx.restore();
 }
 
+function paintCamoPattern(ctx, x0, y0, w, h, variant, rand) {
+  const palettes = {
+    woodland: ["#4b5a34", "#72804a", "#3a2e1f", "#141814", "#5c643c"],
+    urban: ["#58606a", "#9ca6b2", "#292e36", "#13161b", "#727c88"],
+    desert: ["#968968", "#6e6448", "#4e583c", "#26231a", "#ada07e"],
+    tiger: ["#38442f", "#606c4b", "#141815", "#4c4839", "#727c5a"],
+  };
+  const pal = palettes[variant] || palettes.woodland;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x0, y0, w, h);
+  ctx.clip();
+  ctx.fillStyle = pal[0];
+  ctx.fillRect(x0, y0, w, h);
+
+  if (variant === "tiger") {
+    // Jagged horizontal industrial tiger-stripe bands
+    for (let i = 0; i < 48; i++) {
+      ctx.fillStyle = pal[1 + (i % (pal.length - 1))];
+      const bx = x0 + rand() * w;
+      const by = y0 + rand() * h;
+      const bw = 12 + rand() * 24;
+      const bh = 2.5 + rand() * 5.5;
+      ctx.beginPath();
+      ctx.moveTo(bx - bw * 0.5, by);
+      ctx.quadraticCurveTo(bx, by - bh * 0.9, bx + bw * 0.5, by + (rand() - 0.5) * 3);
+      ctx.lineTo(bx + bw * 0.45, by + bh);
+      ctx.quadraticCurveTo(bx, by + bh * 0.3, bx - bw * 0.45, by + bh);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else {
+    // Bold organic M81 / Urban blotches readable from sniper distance!
+    const count = Math.max(24, Math.round((w * h) / 140));
+    for (let i = 0; i < count; i++) {
+      ctx.fillStyle = pal[1 + Math.floor(rand() * (pal.length - 1))];
+      const bx = x0 + rand() * w;
+      const by = y0 + rand() * h;
+      const rx = 5 + rand() * 11;
+      const ry = 3.5 + rand() * 8;
+      const rot = (rand() - 0.5) * Math.PI;
+      ctx.beginPath();
+      ctx.ellipse(bx, by, rx, ry, rot, 0, Math.PI * 2);
+      ctx.fill();
+      if (rand() < 0.6) {
+        ctx.beginPath();
+        ctx.ellipse(bx + (rand() - 0.5) * rx, by + (rand() - 0.5) * ry, rx * 0.65, ry * 0.7, rot + 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}
+
 function skinBase(ctx, w, h, skin) {
   ctx.fillStyle = skin;
   ctx.fillRect(0, 0, w, h);
@@ -481,13 +625,45 @@ function paintTorso(ctx, look, L, rand) {
       ctx.fill();
       ctx.fillRect(cx - 0.8, row(L.bustY) - 5, 1.6, 9);
     } else {
-      // pecs & abs
-      ctx.fillStyle = "rgba(40,20,14,0.22)";
-      ctx.fillRect(cx - 16, row(L.bustY) + 4, 13, 1.5);
-      ctx.fillRect(cx + 3, row(L.bustY) + 4, 13, 1.5);
+      // Sculpted EBM/techno male pecs, collarbones, obliques & abs (reads clean on shirtless/tank!)
+      ctx.fillStyle = "rgba(38,18,12,0.28)";
+      ctx.beginPath();
+      ctx.moveTo(cx - 19, row(L.bustY) + 3);
+      ctx.quadraticCurveTo(cx - 10, row(L.bustY) + 6, cx - 2, row(L.bustY) + 3);
+      ctx.lineTo(cx - 2, row(L.bustY) + 4.8);
+      ctx.quadraticCurveTo(cx - 10, row(L.bustY) + 7.5, cx - 19, row(L.bustY) + 4.4);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx + 19, row(L.bustY) + 3);
+      ctx.quadraticCurveTo(cx + 10, row(L.bustY) + 6, cx + 2, row(L.bustY) + 3);
+      ctx.lineTo(cx + 2, row(L.bustY) + 4.8);
+      ctx.quadraticCurveTo(cx + 10, row(L.bustY) + 7.5, cx + 19, row(L.bustY) + 4.4);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,240,224,0.12)";
+      ctx.fillRect(cx - 15, row(L.bustY) - 2, 11, 2.2);
+      ctx.fillRect(cx + 4, row(L.bustY) - 2, 11, 2.2);
+      // Abs & V-line
+      ctx.fillStyle = "rgba(38,18,12,0.22)";
       for (let i = 0; i < 3; i++) {
-        ctx.fillRect(cx - 7, row(L.underbustY) + 4 + i * 5, 5, 1);
-        ctx.fillRect(cx + 2, row(L.underbustY) + 4 + i * 5, 5, 1);
+        ctx.fillRect(cx - 8, row(L.underbustY) + 4 + i * 5.2, 6, 1.2);
+        ctx.fillRect(cx + 2, row(L.underbustY) + 4 + i * 5.2, 6, 1.2);
+      }
+      // Brutalist industrial blackwork chest/shoulder tattoo on bare-chested / tank dudes
+      if (look.chestTattoo) {
+        ctx.strokeStyle = "rgba(18,22,28,0.68)";
+        ctx.fillStyle = "rgba(18,22,28,0.58)";
+        ctx.lineWidth = 1.6;
+        // Bold angular cyber-brutalist / EBM stencil bars across pec & sternum
+        ctx.beginPath();
+        ctx.moveTo(cx - 16, row(L.bustY) - 1);
+        ctx.lineTo(cx - 4, row(L.bustY) - 5);
+        ctx.lineTo(cx, row(L.underbustY) + 2);
+        ctx.lineTo(cx + 4, row(L.bustY) - 5);
+        ctx.lineTo(cx + 16, row(L.bustY) - 1);
+        ctx.stroke();
+        ctx.fillRect(cx - 14, row(L.bustY) + 1, 8, 2);
+        ctx.fillRect(cx + 6, row(L.bustY) + 1, 8, 2);
+        ctx.fillRect(cx - 1.2, row(L.bustY) - 7, 2.4, 14);
       }
     }
     // navel
@@ -528,13 +704,26 @@ function paintTorso(ctx, look, L, rand) {
     }
 
     if (look.chain) {
-      ctx.strokeStyle = "rgba(215,220,224,0.88)";
-      ctx.lineWidth = 1.1;
-      ctx.setLineDash([1.2, 1]);
+      // Bold metallic painted base shadow + gleam behind the 3D sculpted chain mesh!
+      ctx.strokeStyle = "rgba(0,0,0,0.45)";
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.moveTo(cx - 13, 1);
-      ctx.quadraticCurveTo(cx, 19, cx + 13, 1);
+      ctx.moveTo(cx - 15, 2);
+      ctx.quadraticCurveTo(cx, 22, cx + 15, 2);
       ctx.stroke();
+      ctx.strokeStyle = "rgba(235,242,248,0.95)";
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([1.8, 1.1]);
+      ctx.beginPath();
+      ctx.moveTo(cx - 15, 1);
+      ctx.quadraticCurveTo(cx, 21, cx + 15, 1);
+      ctx.stroke();
+      if (look.chainStyle === "layered" || look.chainStyle === "dogtag") {
+        ctx.beginPath();
+        ctx.moveTo(cx - 11, 2);
+        ctx.quadraticCurveTo(cx, 33, cx + 11, 2);
+        ctx.stroke();
+      }
       ctx.setLineDash([]);
     }
 
@@ -579,13 +768,17 @@ function paintTorso(ctx, look, L, rand) {
 function paintBottomsOnTorso(ctx, look, L, w, h, row, rand) {
   const c = look.bottomColor;
   const yTop = look.bottom === "dress" ? L.torsoTop : L.beltY + (look.bottom === "latex_pants" || look.bottom === "leggings" ? 0.055 : 0.032);
-  ctx.fillStyle = c;
-  ctx.fillRect(0, row(yTop), w, h - row(yTop));
+  if (look.camoVariant && look.bottom !== "dress") {
+    paintCamoPattern(ctx, 0, row(yTop), w, h - row(yTop), look.camoVariant, rand);
+  } else {
+    ctx.fillStyle = c;
+    ctx.fillRect(0, row(yTop), w, h - row(yTop));
+  }
   fabricShade(ctx, w, h, rand, { folds: 5, foldTop: row(yTop), foldLen: 10 });
   if (look.bottom === "latex_pants" || look.bottom === "leggings") {
     glossStreaks(ctx, w, h, [0.38, 0.62, 0.12, 0.88], look.bottom === "latex_pants" ? 0.4 : 0.16);
   }
-  if (["cargo", "jeans", "wide_trousers", "parachute", "shorts", "hot_shorts", "track_pants", "cargo_skirt", "pleated_skirt", "mini_skirt"].includes(look.bottom)) {
+  if (["baggy_camo", "jsr_cargo", "cargo", "jeans", "wide_trousers", "parachute", "shorts", "hot_shorts", "track_pants", "cargo_skirt", "pleated_skirt", "mini_skirt"].includes(look.bottom)) {
     // waistband + belt
     const by = row(L.beltY + 0.005);
     ctx.fillStyle = shade(c, -0.35);
@@ -681,19 +874,58 @@ function paintTop(ctx, look, L, w, h, row, rand) {
       break;
     }
     case "tank":
+    case "muscle_tank":
     case "mesh_tank": {
-      const hem = L.beltY - 0.04;
+      const isMuscle = top === "muscle_tank";
+      const hem = isMuscle ? L.beltY + 0.01 : L.beltY - 0.04;
       if (top === "mesh_tank") {
         netPattern(ctx, 0, 0, w, row(hem), 3, rgba(c, 0.9), 1);
       } else {
         band(L.torsoTop, hem);
         fabricShade(ctx, w, row(hem), rand, { folds: 8 });
-        // rib knit
-        ctx.fillStyle = "rgba(0,0,0,0.08)";
+        // Crisp rib knit texture on EBM tank tops
+        ctx.fillStyle = "rgba(0,0,0,0.11)";
         for (let x = 0; x < w; x += 2) ctx.fillRect(x, 0, 1, row(hem));
       }
-      armHoles(5);
-      neckScoop(0.06, 13);
+      armHoles(isMuscle ? 4 : 5);
+      if (isMuscle) {
+        // Deeper side armhole cutouts showing ribs/lats (classic dark techno cutoff!)
+        const yDeep = row(L.underbustY + 0.02);
+        skinWindow(w * 0.25 - 10, 0, w * 0.25 + 10, yDeep);
+        skinWindow(w * 0.75 - 10, 0, w * 0.75 + 10, yDeep);
+      }
+      neckScoop(isMuscle ? 0.07 : 0.065, isMuscle ? 14 : 13);
+      ctx.fillStyle = "rgba(0,0,0,0.32)";
+      ctx.fillRect(0, row(hem) - 2, w, 2);
+      break;
+    }
+    case "cropped_vest": {
+      // Sleeveless boxy tactical / moto EBM vest (JSR + industrial silhouette!)
+      const hem = f ? L.underbustY - 0.03 : L.waistY - 0.04;
+      // Optional dark inner layer for women, bare skin / tank peek for men
+      if (f) {
+        ctx.fillStyle = "#141519";
+        ctx.fillRect(cx - 10, row(L.bustY + 0.04), 20, row(hem) - row(L.bustY + 0.04));
+      }
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, cx - 7, row(hem));
+      ctx.fillRect(cx + 7, 0, w - (cx + 7), row(hem));
+      fabricShade(ctx, w, row(hem), rand, { folds: 8, foldLen: 14 });
+      armHoles(7);
+      // Chest utility pockets, buckles & vertical zipper teeth
+      ctx.fillStyle = "#9da4ac";
+      ctx.fillRect(cx - 8, 0, 1.5, row(hem));
+      ctx.fillRect(cx + 6.5, 0, 1.5, row(hem));
+      ctx.fillStyle = shade(c, -0.22);
+      ctx.fillRect(cx - 24, row(L.bustY) - 2, 12, 11);
+      ctx.fillRect(cx + 12, row(L.bustY) - 2, 12, 11);
+      ctx.fillStyle = "#b8c0c8";
+      ctx.fillRect(cx - 21, row(L.bustY) + 1, 6, 2);
+      ctx.fillRect(cx + 15, row(L.bustY) + 1, 6, 2);
+      // Molle / buckle straps across back
+      ctx.fillStyle = shade(c, -0.35);
+      ctx.fillRect(0, row(L.underbustY), 22, 3);
+      ctx.fillRect(w - 22, row(L.underbustY), 22, 3);
       break;
     }
     case "oversized_tee": {
@@ -925,8 +1157,8 @@ function paintTop(ctx, look, L, w, h, row, rand) {
       break;
   }
 
-  // Front prints for tees / hoodies / crop tops
-  if (["tee", "oversized_tee", "hoodie", "crop_top", "tank"].includes(top) && look.print !== "none") {
+  // Front prints for tees / hoodies / crop tops / muscle tanks
+  if (["tee", "oversized_tee", "hoodie", "crop_top", "tank", "muscle_tank"].includes(top) && look.print !== "none") {
     const py = row(L.bustY) - 2;
     const ink = shade(c, 0).startsWith("rgb(2") || LIGHTS.includes(c) ? "#1a1a1c" : "#e2ddd4";
     if (look.print === "util") {
@@ -978,33 +1210,39 @@ function paintJacketDetails(ctx, look, L, w, h, row, rand, printOnly) {
     ctx.fillStyle = shade(c, -0.32);
     ctx.fillRect(0, 0, w, 5);
     if (top === "bomber") {
-      // Back shoulder yoke seam, puff satin highlights & rear waist ruching (visible from sniper scaffold!)
+      // Authentic rounded MA-1 flight jacket details: quilted horizontal seams, bloused hem ruching, soft satin wrap!
       const yokeY = row(L.armpitY + 0.02);
-      ctx.fillStyle = "rgba(210,224,240,0.18)";
-      ctx.fillRect(0, yokeY, w * 0.28, 1.5);
-      ctx.fillRect(w * 0.72, yokeY, w * 0.28, 1.5);
-      ctx.fillStyle = "rgba(0,0,0,0.55)";
-      ctx.fillRect(0, yokeY + 1.5, w * 0.28, 1.5);
-      ctx.fillRect(w * 0.72, yokeY + 1.5, w * 0.28, 1.5);
-      // Satin sheen sweeping across wide back shoulder blades
+      ctx.fillStyle = "rgba(210,224,240,0.16)";
+      ctx.fillRect(0, yokeY, w, 1.5);
+      ctx.fillStyle = "rgba(0,0,0,0.52)";
+      ctx.fillRect(0, yokeY + 1.5, w, 1.5);
+      // Soft rounded barrel sheen across back and chest
       const bSheen = ctx.createLinearGradient(0, 0, w, 0);
-      bSheen.addColorStop(0.0, "rgba(210,222,238,0.03)");
-      bSheen.addColorStop(0.11, "rgba(210,222,238,0.22)");
-      bSheen.addColorStop(0.24, "rgba(210,222,238,0.04)");
-      bSheen.addColorStop(0.76, "rgba(210,222,238,0.04)");
-      bSheen.addColorStop(0.89, "rgba(210,222,238,0.22)");
-      bSheen.addColorStop(1.0, "rgba(210,222,238,0.03)");
+      bSheen.addColorStop(0.0, "rgba(210,222,238,0.08)");
+      bSheen.addColorStop(0.14, "rgba(210,222,238,0.22)");
+      bSheen.addColorStop(0.30, "rgba(210,222,238,0.05)");
+      bSheen.addColorStop(0.50, "rgba(210,222,238,0.12)");
+      bSheen.addColorStop(0.70, "rgba(210,222,238,0.05)");
+      bSheen.addColorStop(0.86, "rgba(210,222,238,0.22)");
+      bSheen.addColorStop(1.0, "rgba(210,222,238,0.08)");
       ctx.fillStyle = bSheen;
       ctx.fillRect(0, 6, w, row(hem) - hemH - 8);
-      // Gathered rear vertical seam & ruching above ribbed hem
+      // Subtle horizontal bloused puff folds above the snug ribbed waist hem
+      for (let fy = row(L.waistY) - 4; fy < row(hem) - hemH - 2; fy += 7) {
+        ctx.fillStyle = "rgba(0,0,0,0.34)";
+        ctx.fillRect(0, fy, w, 1.6);
+        ctx.fillStyle = "rgba(220,232,248,0.11)";
+        ctx.fillRect(0, fy + 1.6, w, 1.2);
+      }
+      // Gathered rear vertical seam & ruching right above ribbed knit waistband
       ctx.fillStyle = "rgba(255,255,255,0.14)";
       ctx.fillRect(0, 5, 1.2, row(hem) - hemH - 5);
       ctx.fillRect(w - 1.2, 5, 1.2, row(hem) - hemH - 5);
-      for (const rx of [6, 12, 18, w - 6, w - 12, w - 18]) {
+      for (const rx of [6, 13, 20, w - 6, w - 13, w - 20]) {
         ctx.fillStyle = "rgba(0,0,0,0.55)";
-        ctx.fillRect(rx, row(hem) - hemH - 12, 1.6, 12);
+        ctx.fillRect(rx, row(hem) - hemH - 11, 1.8, 11);
         ctx.fillStyle = "rgba(220,232,248,0.14)";
-        ctx.fillRect(rx + 1.6, row(hem) - hemH - 12, 1, 10);
+        ctx.fillRect(rx + 1.8, row(hem) - hemH - 11, 1, 9);
       }
     }
   }
@@ -1212,15 +1450,19 @@ function paintLeg(ctx, look, L, rand) {
     }
 
     let pantsEnd = null;
-    if (["cargo", "jeans", "wide_trousers", "parachute", "track_pants", "leggings", "latex_pants"].includes(b)) pantsEnd = L.legBot;
+    if (["baggy_camo", "jsr_cargo", "cargo", "jeans", "wide_trousers", "parachute", "track_pants", "leggings", "latex_pants"].includes(b)) pantsEnd = L.legBot;
     if (b === "bike_shorts") pantsEnd = L.kneeY + 0.14;
     if (b === "shorts") pantsEnd = L.kneeY + 0.04;
     if (b === "hot_shorts") pantsEnd = L.kneeY + 0.24;
     if (b === "bodysuit") pantsEnd = null;
     if (pantsEnd !== null) {
       const ey = row(pantsEnd);
-      ctx.fillStyle = c;
-      ctx.fillRect(0, 0, w, ey);
+      if (look.camoVariant) {
+        paintCamoPattern(ctx, 0, 0, w, ey, look.camoVariant, rand);
+      } else {
+        ctx.fillStyle = c;
+        ctx.fillRect(0, 0, w, ey);
+      }
       const tight = b === "leggings" || b === "latex_pants" || b === "bike_shorts";
       fabricShade(ctx, w, ey, rand, { folds: tight ? 3 : 12, foldLen: 12 });
       if (tight) glossStreaks(ctx, w, ey, [0.5, 0.3], b === "latex_pants" ? 0.42 : 0.14);
@@ -1234,20 +1476,34 @@ function paintLeg(ctx, look, L, rand) {
         stitchLine(ctx, w * 0.25, 0, w * 0.25, ey, "rgba(200,170,110,0.45)");
         stitchLine(ctx, w * 0.75, 0, w * 0.75, ey, "rgba(200,170,110,0.45)");
       }
-      if (b === "cargo") {
-        // outer-side bellows pocket (u = 0.25 is the outer side for both legs)
-        const py = row(L.kneeY + 0.2);
-        ctx.fillStyle = shade(c, 0.06);
-        ctx.fillRect(w * 0.25 - 7, py, 14, 15);
-        ctx.strokeStyle = "rgba(0,0,0,0.45)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(w * 0.25 - 7, py, 14, 15);
-        ctx.fillStyle = shade(c, -0.2);
-        ctx.fillRect(w * 0.25 - 7.5, py - 2, 15, 4);
+      if (b === "cargo" || b === "baggy_camo" || b === "jsr_cargo") {
+        // Bold outer-side bellows pocket (u = 0.25 is outer side for both legs)
+        const py = row(L.kneeY + 0.20);
+        const pw = b === "cargo" ? 14 : 18;
+        const ph = b === "cargo" ? 15 : 21;
+        ctx.fillStyle = look.camoVariant ? "rgba(0,0,0,0.18)" : shade(c, 0.08);
+        ctx.fillRect(w * 0.25 - pw / 2, py, pw, ph);
+        ctx.strokeStyle = "rgba(0,0,0,0.58)";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(w * 0.25 - pw / 2, py, pw, ph);
+        ctx.fillStyle = shade(c, -0.25);
+        ctx.fillRect(w * 0.25 - pw / 2 - 0.5, py - 2, pw + 1, 4.5);
         stitchLine(ctx, w * 0.25, 0, w * 0.25, py - 2);
-        // knee panel
-        ctx.strokeStyle = "rgba(0,0,0,0.25)";
-        ctx.strokeRect(w * 0.38, row(L.kneeY + 0.06), w * 0.24, 14);
+        // Articulated knee darts + JSR / EBM bondage-style webbing straps on wide flares!
+        ctx.strokeStyle = "rgba(0,0,0,0.36)";
+        ctx.strokeRect(w * 0.36, row(L.kneeY + 0.06), w * 0.28, 15);
+        if (b === "jsr_cargo" || b === "baggy_camo") {
+          // Contrast webbing strap & chrome D-ring buckle below thigh pocket
+          ctx.fillStyle = "#121316";
+          ctx.fillRect(w * 0.25 - 2, py + ph - 2, 4, 18);
+          ctx.fillStyle = "#c8d0d8";
+          ctx.fillRect(w * 0.25 - 3, py + ph + 4, 6, 3);
+          // Heavy wide-flare lower cuff seam & crease shadows
+          ctx.fillStyle = "rgba(0,0,0,0.42)";
+          ctx.fillRect(0, ey - 5, w, 2.5);
+          ctx.fillStyle = "rgba(255,255,255,0.08)";
+          ctx.fillRect(0, ey - 7, w, 1.5);
+        }
       }
       if (b === "track_pants") {
         ctx.fillStyle = "#e2ddd4";
@@ -1282,13 +1538,14 @@ function paintLeg(ctx, look, L, rand) {
       }
     }
 
-    // Footwear shafts (combat boots to mid-calf, platform boots to the knee)
+    // Footwear shafts (combat boots to mid-calf, platform boots to the knee; wide baggy flares drape OVER shafts!)
+    const drapesOverBoot = BAGGY_BOTTOMS.has(b);
     if (look.shoes === "combat" || look.shoes === "platform") {
       const top = look.shoes === "platform" ? L.kneeY - 0.03 : L.ankleY + 0.17;
-      const tucked = pantsEnd === L.legBot && !["wide_trousers", "parachute"].includes(b);
+      const tucked = pantsEnd === L.legBot && !drapesOverBoot;
       if (!tucked || b === "cargo" || look.shoes === "platform") {
         const ty = row(top);
-        if (b !== "wide_trousers" && b !== "parachute") {
+        if (!drapesOverBoot) {
           ctx.fillStyle = look.shoeColor;
           ctx.fillRect(0, ty, w, h - ty);
           glossStreaks(ctx, w, h, [0.5, 0.3], look.shoes === "platform" ? 0.34 : 0.2);
@@ -1341,11 +1598,20 @@ function paintShoe(ctx, look, rand) {
     ctx.fillRect(0, 0, w, h);
     fabricShade(ctx, w, h, rand, { folds: 3 });
     const white = look.shoes === "sneaker_white";
-    const sole = look.shoes === "platform" ? 0.24 : look.shoes === "combat" ? 0.17 : 0.14;
+    const chunky = look.shoes === "chunky_sneaker";
+    const sole = look.shoes === "platform" ? 0.28 : chunky ? 0.24 : look.shoes === "combat" ? 0.19 : 0.14;
     // sole around the bottom (u near 0/1)
-    ctx.fillStyle = white ? "#ece8e0" : look.shoes === "sneaker_black" ? "#e0dcd4" : "#0f1011";
+    ctx.fillStyle = white ? "#ece8e0" : chunky ? "#dcd8d0" : look.shoes === "sneaker_black" ? "#e0dcd4" : "#0f1011";
     ctx.fillRect(0, 0, w * sole, h);
     ctx.fillRect(w * (1 - sole), 0, w * sole, h);
+    if (chunky) {
+      // Sculpted chunky JSR tread notches & contrast midsole bar
+      ctx.fillStyle = "#181b20";
+      for (let y = 2; y < h; y += 5) {
+        ctx.fillRect(0, y, w * sole * 0.55, 2.2);
+        ctx.fillRect(w * (1 - sole * 0.55), y, w * sole * 0.55, 2.2);
+      }
+    }
     ctx.fillStyle = "rgba(0,0,0,0.35)";
     ctx.fillRect(w * sole, 0, 1, h);
     ctx.fillRect(w * (1 - sole) - 1, 0, 1, h);
@@ -1560,11 +1826,11 @@ function paintHead(ctx, look, L, rand) {
           ctx.fillRect(rand() * w, rand() * row(hairlineDy), 1, 1);
         }
       }
-      if (style === "undercut") {
+      if (style === "undercut" || style === "mullet" || style === "mohawk_fade") {
         // shaved sides fade
         ctx.fillStyle = rgba(look.skin, 0.55);
-        ctx.fillRect(w * 0.12, row(L.browDy + 0.05), w * 0.24, row(L.chinDy) - row(L.browDy + 0.05));
-        ctx.fillRect(w * 0.64, row(L.browDy + 0.05), w * 0.24, row(L.chinDy) - row(L.browDy + 0.05));
+        ctx.fillRect(w * 0.14, row(L.browDy + 0.05), w * 0.22, row(L.chinDy) - row(L.browDy + 0.05));
+        ctx.fillRect(w * 0.64, row(L.browDy + 0.05), w * 0.22, row(L.chinDy) - row(L.browDy + 0.05));
       }
     } else {
       ctx.fillStyle = "rgba(255,240,228,0.12)";
@@ -1606,6 +1872,10 @@ function paintSkirt(ctx, look, rand) {
     ctx.fillStyle = c;
     ctx.fillRect(0, 0, w, h);
     fabricShade(ctx, w, h, rand, { folds: 10, vertical: true, foldLen: 30 });
+    if (look.bottom === "cargo_skirt" && look.camoVariant) {
+      paintCamoPattern(ctx, 0, 0, w, h, look.camoVariant, rand);
+      fabricShade(ctx, w, h, rand, { folds: 8, vertical: true, foldLen: 26 });
+    }
     if (look.bottom === "dress") {
       glossStreaks(ctx, w, h, [0.3, 0.52, 0.72], 0.24);
     } else if (look.bottom === "cargo_skirt") {
@@ -1670,9 +1940,48 @@ function paintAccessories(ctx, look, rand) {
       for (let y = 4; y < h; y += 5) stitchLine(ctx, 0, y, w, y);
     }
   });
-  inRegion(ctx, "misc", (w, h) => {
-    ctx.fillStyle = look.hairColor;
+  inRegion(ctx, "chain", (w, h) => {
+    // High-contrast brushed sterling silver / chrome link texture for 3D chain necklaces & pant chains!
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0.0, "#eef3f8");
+    g.addColorStop(0.32, "#bfc9d2");
+    g.addColorStop(0.55, "#ffffff");
+    g.addColorStop(0.80, "#7c8792");
+    g.addColorStop(1.0, "#cfd8e0");
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+    // Crisp dark link grooves so Cuban / ball / curb chains read unmistakably metallic
+    for (let x = 0; x < w; x += 3) {
+      ctx.fillStyle = "rgba(18,22,28,0.62)";
+      ctx.fillRect(x, 0, 1.1, h);
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.fillRect(x + 1.1, 0, 0.9, h);
+    }
+    for (let y = 0; y < h; y += 5) {
+      ctx.fillStyle = "rgba(18,22,28,0.34)";
+      ctx.fillRect(0, y, w, 1);
+    }
+  });
+  inRegion(ctx, "hardware", (w, h) => {
+    // Matte tactical straps, bomber knit collar, headphone band & dark buckles
+    ctx.fillStyle = look.isDJ ? "#14161b" : "#181a1f";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "rgba(220,230,242,0.14)";
+    for (let x = 0; x < w; x += 2) ctx.fillRect(x, 0, 1, h);
+    if (look.isDJ) {
+      // Subtle bomber collar orange lining lip
+      ctx.fillStyle = "#ff451f";
+      ctx.fillRect(0, h - 4, w, 4);
+    }
+  });
+  inRegion(ctx, "pouch", (w, h) => {
+    // Tactical nylon chest rig / pocket / headphone accent trim
+    ctx.fillStyle = "#1d2026";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#9aa4ae";
+    ctx.fillRect(0, h * 0.4, w, 2);
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fillRect(0, 0, w, 3);
   });
 }
 
@@ -1722,7 +2031,9 @@ export function paintCharacterSpecMap(look) {
   fillReg("skirt", glossyBot ? "#9c9c9c" : "#1e1e1e");
   fillReg("glasses", "#dcdcdc");
   fillReg("hat", "#141414");
-  fillReg("misc", "#464646");
+  fillReg("chain", "#ffffff");
+  fillReg("hardware", "#424242");
+  fillReg("pouch", "#6a6a6a");
 
   const tex = new THREE.CanvasTexture(c);
   tex.magFilter = THREE.LinearFilter;

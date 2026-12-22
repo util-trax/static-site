@@ -647,7 +647,7 @@ function buildVenueContents(scene, textures, venue) {
   const barLight = addLight(new THREE.PointLight(isFriedkreuz ? 0x5c90bc : 0xd99b2a, isFriedkreuz ? 0.9 : 1.25, 12, 0));
   barLight.position.set(barX + 1.0, 2.4, 1.2);
 
-  // 8. DJ Booth Monolith Riser, Steel Rails, & Tactile CDJ/Mixer Deck (consistent hero anchor!)
+  // 8. Military Fighter-Jet Cockpit / Club DJ Console on Brutalist Riser (consistent hero anchor!)
   const riser = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.0, 3.0), darkConcreteMat);
   riser.position.set(0, 0.5, -6.5);
   root.add(riser);
@@ -661,56 +661,341 @@ function buildVenueContents(scene, textures, venue) {
     root.add(step);
   });
 
-  const desk = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.06, 0.96), boothFrontMat);
+  // Heavy military hardware materials
+  const oliveArmorMat = new THREE.MeshPhongMaterial({
+    map: textures.gunMetal,
+    color: isBunker ? 0x56543c : isFriedkreuz ? 0x3b484e : 0x424c38,
+    specular: 0x526058,
+    shininess: 24,
+  });
+  const anodizedMat = new THREE.MeshPhongMaterial({
+    color: 0x151a1f,
+    specular: 0x62727e,
+    shininess: 42,
+  });
+  const cockpitPanelMat = new THREE.MeshBasicMaterial({
+    map: textures.cockpitPanel,
+    color: 0xe6f0ec,
+  });
+  const hudGlassMat = new THREE.MeshBasicMaterial({
+    map: textures.hudGlass,
+    color: 0x72ffb8,
+    transparent: true,
+    opacity: 0.52,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+
+  // Main armored console bulkhead + recessed flight-deck top plate
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(4.1, 1.06, 0.96), boothFrontMat);
   desk.position.set(0, 1.53, -5.28);
   root.add(desk);
-  const deckSurface = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.78), deckTopMat);
+  const deckSurface = new THREE.Mesh(new THREE.PlaneGeometry(3.88, 0.80), deckTopMat);
   deckSurface.rotation.x = -Math.PI / 2;
-  deckSurface.position.set(0, 2.075, -5.28);
+  deckSurface.position.set(0, 2.068, -5.28);
   root.add(deckSurface);
 
-  [-1.24, 1.24].forEach((cx) => {
-    const cdjBody = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.08, 0.62), blackSteelMat);
-    cdjBody.position.set(cx, 2.09, -5.28);
+  // Stealth-faceted ballistic glare-shield coaming along front edge (low profile: clears all sightlines!)
+  const coaming = new THREE.Mesh(new THREE.BoxGeometry(4.16, 0.10, 0.16), oliveArmorMat);
+  coaming.position.set(0, 2.11, -4.84);
+  coaming.rotation.x = 0.26;
+  root.add(coaming);
+  [-1.7, 1.7].forEach((rx) => {
+    const lipCheek = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.11, 0.18), steelMat);
+    lipCheek.position.set(rx, 2.115, -4.85);
+    lipCheek.rotation.x = 0.24;
+    root.add(lipCheek);
+  });
+
+  // Wrap-around canted Fighter-Jet Avionics Side Wings (angled 25° inward around DJ, clear of usbRiserX = ±2.35!)
+  const cockpitStatusMats = [];
+  [-1, 1].forEach((side) => {
+    const wing = new THREE.Group();
+    wing.position.set(side * 1.94, 1.53, -5.54);
+    wing.rotation.y = side * 0.44;
+
+    const wingBody = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.04, 0.84), oliveArmorMat);
+    wing.add(wingBody);
+    const wingTrim = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.08, 0.88), blackSteelMat);
+    wingTrim.position.y = 0.52;
+    wing.add(wingTrim);
+
+    // Sloped cockpit instrumentation pod tilted cleanly UP & BACK toward DJ & sniper!
+    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.14, 0.56), anodizedMat);
+    pod.position.set(0, 0.60, 0.04);
+    pod.rotation.x = -0.32;
+    wing.add(pod);
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.44), cockpitPanelMat);
+    panel.rotation.order = "YXZ";
+    panel.rotation.y = Math.PI;
+    panel.rotation.x = -(Math.PI / 2 - 0.32);
+    panel.position.set(0, 0.678, 0.02);
+    wing.add(panel);
+
+    // Anti-glare avionics sun-hood framing upper front edge of side instrument panel
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.07, 0.10), blackSteelMat);
+    hood.position.set(0, 0.74, 0.27);
+    wing.add(hood);
+
+    // Physical brushed-metal fighter-jet toggle switches & flip-up RED missile safety covers!
+    for (let t = 0; t < 4; t++) {
+      const sw = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.010, 0.045, 5), steelMat);
+      sw.position.set(-0.18 + t * 0.12, 0.61, -0.28);
+      sw.rotation.x = t % 2 === 0 ? 0.35 : -0.35;
+      wing.add(sw);
+    }
+    const redGuardMat = new THREE.MeshBasicMaterial({ color: 0xff3614 });
+    [-0.14, 0.14].forEach((gx) => {
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.045, 0.065), redGuardMat);
+      guard.position.set(gx, 0.62, -0.18);
+      guard.rotation.x = -0.35;
+      wing.add(guard);
+    });
+
+    // Armored grab-rail handle bolted along outer flank of cockpit wing
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.66, 6), steelMat);
+    rail.rotation.x = Math.PI / 2;
+    rail.position.set(side * 0.37, 0.46, 0.0);
+    wing.add(rail);
+
+    // Pulsing avionics status lamps
+    for (let l = 0; l < 2; l++) {
+      const lm = new THREE.MeshBasicMaterial({ color: l === 0 ? 0x38ee8c : 0xff7a1e });
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.025, 0.035), lm);
+      lamp.position.set(-0.12 + l * 0.24, 0.66, -0.33);
+      wing.add(lamp);
+      cockpitStatusMats.push(lm);
+    }
+
+    root.add(wing);
+  });
+
+  // Armored umbilical cable conduits snaking out rear of console into riser floor junction boxes
+  [-1.05, 1.05].forEach((cx) => {
+    const jBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.24), oliveArmorMat);
+    jBox.position.set(cx, 1.07, -5.92);
+    root.add(jBox);
+    const cableCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(cx, 1.56, -5.74),
+      new THREE.Vector3(cx * 1.06, 1.32, -5.88),
+      new THREE.Vector3(cx, 1.12, -5.92),
+    ]);
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 8, 0.036, 6, false), blackSteelMat);
+    root.add(cable);
+  });
+
+  // Center 4-Channel Club Mixer Chassis (tactile 3D rotary EQ knobs, faders, crossfader & VU bridge)
+  const mixerChassis = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.085, 0.72), anodizedMat);
+  mixerChassis.position.set(0, 2.095, -5.28);
+  root.add(mixerChassis);
+  // Brushed aluminum rack side rails framing mixer
+  [-0.49, 0.49].forEach((mx) => {
+    const ear = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.10, 0.74), steelMat);
+    ear.position.set(mx, 2.10, -5.28);
+    root.add(ear);
+  });
+  // 12 physical 3D rotary EQ knobs + 4 channel fader caps + crossfader
+  const knobGeo = new THREE.CylinderGeometry(0.020, 0.023, 0.034, 7);
+  const faderCapGeo = new THREE.BoxGeometry(0.056, 0.026, 0.028);
+  const faderCaps = [];
+  for (let ch = 0; ch < 4; ch++) {
+    const kx = -0.30 + ch * 0.20;
+    for (let row = 0; row < 3; row++) {
+      const knob = new THREE.Mesh(knobGeo, row === 0 ? steelMat : blackSteelMat);
+      knob.position.set(kx, 2.15, -5.06 - row * 0.11);
+      root.add(knob);
+    }
+    const fader = new THREE.Mesh(faderCapGeo, ch === 1 || ch === 2 ? steelMat : oliveArmorMat);
+    fader.position.set(kx, 2.15, -5.45 - (ch % 2) * 0.07);
+    root.add(fader);
+    faderCaps.push(fader);
+  }
+  const crossfader = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.028, 0.062), steelMat);
+  crossfader.position.set(0, 2.15, -5.58);
+  root.add(crossfader);
+
+  // Translucent Green-Phosphor Fighter-Jet HUD Combiner Glass mounted low above center mixer!
+  const hudFrameGroup = new THREE.Group();
+  hudFrameGroup.position.set(0, 2.16, -4.93);
+  [-0.26, 0.26].forEach((hx) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.14, 0.028), steelMat);
+    post.position.set(hx, 0.05, 0);
+    hudFrameGroup.add(post);
+  });
+  const hudBaseBar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.026, 0.042), anodizedMat);
+  hudBaseBar.position.set(0, 0.0, 0);
+  hudFrameGroup.add(hudBaseBar);
+  const hudPane = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 0.21), hudGlassMat);
+  hudPane.rotation.order = "YXZ";
+  hudPane.rotation.y = Math.PI;
+  hudPane.rotation.x = -0.26;
+  hudPane.position.set(0, 0.125, -0.02);
+  hudFrameGroup.add(hudPane);
+  root.add(hudFrameGroup);
+
+  // HERO MILITARY PIECE: Large Fighter-Jet Accelerator / Throttle Quadrant Lever!
+  // Mounted at x = +0.58, z = -5.48 (screen-left of mixer, aligned cleanly with DJ's +X palm!)
+  const throttleBase = new THREE.Group();
+  throttleBase.position.set(0.58, 2.08, -5.48);
+  const quadHousing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.13, 0.48), oliveArmorMat);
+  quadHousing.position.y = 0.055;
+  throttleBase.add(quadHousing);
+  const quadBezel = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.50), steelMat);
+  quadBezel.position.y = 0.115;
+  throttleBase.add(quadBezel);
+  // Dark recessed detent slot down center of throttle quadrant
+  const quadSlot = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.04, 0.38), blackSteelMat);
+  quadSlot.position.y = 0.122;
+  throttleBase.add(quadSlot);
+  // Flanking graduated amber/orange thrust scale LEDs along the throttle track
+  const throttleLedMats = [];
+  for (let i = 0; i < 5; i++) {
+    const lm = new THREE.MeshBasicMaterial({ color: i >= 3 ? 0xff3614 : 0xffaa24 });
+    const pip = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.012, 0.048), lm);
+    // z runs from -0.15 (IDLE / pulled back) to +0.15 (AFTERBURNER / slammed forward)
+    pip.position.set(-0.075, 0.134, -0.15 + i * 0.075);
+    throttleBase.add(pip);
+    throttleLedMats.push(lm);
+  }
+  const afterburnerLampMat = new THREE.MeshBasicMaterial({ color: 0xff3614 });
+  const afterburnerLamp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.020, 0.042), afterburnerLampMat);
+  afterburnerLamp.position.set(0, 0.135, 0.21);
+  throttleBase.add(afterburnerLamp);
+
+  // Pivoting heavy fighter-jet accelerator arm & T-bar throttle grip!
+  const throttlePivot = new THREE.Group();
+  throttlePivot.position.set(0, 0.10, 0);
+  // Twin heavy steel linkage struts rising out of the slot
+  [-0.045, 0.045].forEach((sx) => {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.26, 0.042), steelMat);
+    arm.position.set(sx, 0.13, 0);
+    throttlePivot.add(arm);
+  });
+  // Contoured black/gunmetal horizontal fighter-jet T-bar throttle handle
+  const tGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.24, 10), anodizedMat);
+  tGrip.rotation.z = Math.PI / 2;
+  tGrip.position.set(0, 0.27, 0.01);
+  throttlePivot.add(tGrip);
+  // Machined metallic end-caps & bold signal-orange safety detent band
+  [-0.12, 0.12].forEach((ex) => {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.040, 0.024, 10), steelMat);
+    cap.rotation.z = Math.PI / 2;
+    cap.position.set(ex, 0.27, 0.01);
+    throttlePivot.add(cap);
+  });
+  const detentStripe = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.039, 0.039, 0.048, 10),
+    new THREE.MeshBasicMaterial({ color: 0xff3614 })
+  );
+  detentStripe.rotation.z = Math.PI / 2;
+  detentStripe.position.set(0, 0.27, 0.01);
+  throttlePivot.add(detentStripe);
+  // Tactical finger-lift afterburner trigger paddle on front of grip
+  const triggerPaddle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.045, 0.024), steelMat);
+  triggerPaddle.position.set(0, 0.23, 0.048);
+  throttlePivot.add(triggerPaddle);
+  throttleBase.add(throttlePivot);
+  root.add(throttleBase);
+
+  // Twin Military-Spec CDJ Decks (armored flight bumpers, rotating platters, tilted waveform screens!)
+  const cdjPlatters = [];
+  const cdjScreenMats = [];
+  [-1.28, 1.28].forEach((cx) => {
+    const cdjBody = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.095, 0.66), anodizedMat);
+    cdjBody.position.set(cx, 2.095, -5.28);
     root.add(cdjBody);
-    const jog = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.22, 0.04, 12), steelMat);
-    jog.position.set(cx, 2.13, -5.24);
-    root.add(jog);
+    // Protective brushed-steel side bumper bars (military rack guards)
+    [-0.41, 0.41].forEach((bx) => {
+      const bumper = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.11, 0.64), steelMat);
+      bumper.position.set(cx + bx, 2.11, -5.28);
+      root.add(bumper);
+    });
+
+    // Rotating jog platter group with live beat-synced orange tempo marker!
+    const platterGroup = new THREE.Group();
+    platterGroup.position.set(cx, 2.15, -5.33);
+    const jog = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.225, 0.042, 14), steelMat);
+    platterGroup.add(jog);
+    const jogCenter = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.046, 12), blackSteelMat);
+    platterGroup.add(jogCenter);
+    const jogMarker = new THREE.Mesh(
+      new THREE.BoxGeometry(0.026, 0.050, 0.095),
+      new THREE.MeshBasicMaterial({ color: 0xff451f })
+    );
+    jogMarker.position.set(0, 0.004, 0.145);
+    platterGroup.add(jogMarker);
+    root.add(platterGroup);
+    cdjPlatters.push(platterGroup);
+
     const jogGlow = new THREE.Mesh(
-      new THREE.TorusGeometry(0.2, 0.012, 4, 14),
+      new THREE.TorusGeometry(0.21, 0.013, 5, 16),
       new THREE.MeshBasicMaterial({ color: 0xe8e2d8 })
     );
     jogGlow.rotation.x = Math.PI / 2;
-    jogGlow.position.set(cx, 2.14, -5.24);
+    jogGlow.position.set(cx, 2.158, -5.33);
     root.add(jogGlow);
+
+    // Tilted tactical waveform LCD display angled UP & BACK toward DJ & sniper!
+    const scrFrame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.15, 0.045), blackSteelMat);
+    scrFrame.position.set(cx, 2.195, -5.02);
+    scrFrame.rotation.x = 0.52;
+    root.add(scrFrame);
+    const scrMat = new THREE.MeshBasicMaterial({
+      map: textures.cdjScreen,
+      color: cx < 0 ? 0xffd0b0 : 0xc0ffe2,
+    });
+    const scrGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.105), scrMat);
+    scrGlow.rotation.order = "YXZ";
+    scrGlow.rotation.y = Math.PI;
+    scrGlow.rotation.x = -0.52;
+    scrGlow.position.set(cx, 2.208, -5.048);
+    root.add(scrGlow);
+    cdjScreenMats.push(scrMat);
+
+    // Tactile backlit PLAY / CUE buttons
+    const playPad = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.024, 0.06), new THREE.MeshBasicMaterial({ color: 0x38ee8c }));
+    playPad.position.set(cx - 0.25, 2.148, -5.52);
+    root.add(playPad);
+    const cuePad = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.024, 0.06), new THREE.MeshBasicMaterial({ color: 0xff8c24 }));
+    cuePad.position.set(cx - 0.14, 2.148, -5.52);
+    root.add(cuePad);
   });
 
+  // Upgraded armored wedge booth monitors with steel roll-cages
   const wooferMeshes = [];
-  [-2.75, 2.75].forEach((mx) => {
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.36, 6), blackSteelMat);
-    stand.position.set(mx, 1.18, -5.65);
+  [-2.74, 2.74].forEach((mx) => {
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.16, 0.38, 6), oliveArmorMat);
+    stand.position.set(mx, 1.19, -5.68);
     root.add(stand);
-    const mon = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.68, 0.6), speakerMat);
-    mon.position.set(mx, 1.56, -5.65);
-    mon.rotation.y = mx < 0 ? 0.55 : -0.55;
+    const mon = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.70, 0.62), speakerMat);
+    mon.position.set(mx, 1.58, -5.68);
+    mon.rotation.y = mx < 0 ? 0.56 : -0.56;
     mon.rotation.x = -0.22;
     root.add(mon);
+    const cage = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.05, 0.66), steelMat);
+    cage.position.set(mx, 1.94, -5.68);
+    cage.rotation.y = mx < 0 ? 0.56 : -0.56;
+    cage.rotation.x = -0.22;
+    root.add(cage);
     wooferMeshes.push(mon);
   });
 
+  // Crisp recessed 8-channel stereo LED VU meter bridge on center mixer
   const eqBars = [];
-  const eqBarGeo = new THREE.BoxGeometry(0.075, 0.04, 0.16);
-  for (let i = 0; i < 6; i++) {
-    const m = new THREE.MeshBasicMaterial({ color: i > 3 ? 0xff3c1a : 0xe8e2d8 });
+  const eqBarGeo = new THREE.BoxGeometry(0.036, 0.018, 0.17);
+  for (let i = 0; i < 8; i++) {
+    const barCol = i >= 6 ? 0xff3614 : i >= 4 ? 0xffa824 : 0x3ce88c;
+    const m = new THREE.MeshBasicMaterial({ color: barCol });
     const bar = new THREE.Mesh(eqBarGeo, m);
-    bar.position.set(-0.28 + i * 0.11, 2.12, -5.36);
+    bar.position.set(-0.28 + i * 0.08, 2.144, -5.30);
     root.add(bar);
     eqBars.push(bar);
   }
 
   const boothAlertMat = new THREE.MeshBasicMaterial({ color: venue.accentHex, transparent: true, opacity: 0.25 });
-  const boothAlertStrip = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.08, 0.12), boothAlertMat);
-  boothAlertStrip.position.set(0, 2.06, -4.8);
+  const boothAlertStrip = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.075, 0.10), boothAlertMat);
+  boothAlertStrip.position.set(0, 2.05, -4.78);
   root.add(boothAlertStrip);
 
   // 9. Front Crowd Barrier Rail (built around venue.breachGaps!)
@@ -985,6 +1270,14 @@ function buildVenueContents(scene, textures, venue) {
     strips,
     wooferMeshes,
     eqBars,
+    throttlePivot,
+    throttleLedMats,
+    afterburnerLampMat,
+    hudGlassMat,
+    cdjPlatters,
+    cdjScreenMats,
+    cockpitStatusMats,
+    crossfader,
     boothAlertMat,
     movingHeads,
     strobeBars,
@@ -1032,14 +1325,17 @@ export function buildClub(scene, textures, initialVenue = VENUES.warehouse) {
   function update(audioState, level, elapsedSec, rusherAlert = 0, camera, fxOpts = {}) {
     if (!state) return;
     const {
-      venue, strips, wooferMeshes, eqBars, boothAlertMat,
+      venue, strips, wooferMeshes, eqBars,
+      throttlePivot, throttleLedMats, afterburnerLampMat, hudGlassMat,
+      cdjPlatters, cdjScreenMats, cockpitStatusMats, crossfader,
+      boothAlertMat,
       movingHeads, strobeBars, fogPlanes, rotatingBeacons,
       mutatorRing, mutatorRingMat,
       hemiLight, floorFill, djSpot, djRim, boothBounce,
       leftWash, rightWash, strobeLight, bannerLight,
     } = state;
     const { beat, bar, kickEnv, hatEnv, energy, isDrop, beatPhase } = audioState;
-    const { eqKill = false, flood = false, lowStrobe = false, usbHijack = 0, encoreRed = false } = fxOpts;
+    const { eqKill = false, flood = false, lowStrobe = false, usbHijack = 0, encoreRed = false, djConsole = null } = fxOpts;
     const accentHex = encoreRed ? 0xff1e00 : (level?.venueAccent ? venue.accentHex : (level?.accentHex ?? venue.accentHex));
     const beatInBar = ((beat % 4) + 4) % 4;
     const barIn8 = ((bar % 8) + 8) % 8;
@@ -1061,9 +1357,55 @@ export function buildClub(scene, textures, initialVenue = VENUES.warehouse) {
 
     eqBars.forEach((barMesh, i) => {
       const env = eqKill ? 0.05 : (i % 2 === 0 ? kickEnv : hatEnv);
-      const h = eqKill ? 0.16 : 0.22 + env * (0.95 + energy * 1.15) * (0.7 + ((i * 3) % 4) * 0.14);
+      const h = eqKill ? 0.14 : 0.20 + env * (0.95 + energy * 1.15) * (0.68 + ((i * 3) % 4) * 0.14);
       barMesh.scale.set(1, 1, h);
     });
+
+    // Fighter-jet cockpit DJ console live actuation: throttle lever, afterburner LEDs, HUD & spinning CDJs!
+    const leverPos = djConsole?.leverPos != null ? djConsole.leverPos : (eqKill ? 0.08 : isDrop ? 0.92 : 0.56);
+    if (throttlePivot) {
+      // -0.58 rad (pulled back toward DJ) -> +0.62 rad (slammed forward into afterburner!)
+      throttlePivot.rotation.x = -0.58 + leverPos * 1.20;
+    }
+    if (throttleLedMats) {
+      throttleLedMats.forEach((lm, idx) => {
+        const thresh = idx / 4.4;
+        const lit = leverPos >= thresh;
+        const baseHex = idx >= 3 ? 0xff3614 : 0xffaa24;
+        lm.color.setHex(baseHex).multiplyScalar(lit ? (0.85 + kickEnv * 0.35) : 0.12);
+      });
+    }
+    if (afterburnerLampMat) {
+      const abHot = leverPos > 0.72 && !eqKill;
+      const abBlink = abHot ? (0.75 + kickEnv * 0.55) : (alarmActive ? (Math.sin(elapsedSec * 18) > 0 ? 1.2 : 0.15) : 0.14);
+      afterburnerLampMat.color.setHex(abHot || alarmActive ? 0xff3614 : 0x552214).multiplyScalar(abBlink);
+    }
+    if (hudGlassMat) {
+      hudGlassMat.color.setHex(alarmActive ? 0xff3614 : eqKill ? 0x265a44 : (leverPos > 0.78 ? 0xa8ffd2 : 0x5effa8));
+      hudGlassMat.opacity = eqKill ? 0.22 : (0.40 + kickEnv * 0.24 + (isDrop ? 0.12 : 0));
+    }
+    if (cdjPlatters) {
+      cdjPlatters.forEach((pl, idx) => {
+        pl.rotation.y = -(beatFloat * (idx === 0 ? 1.57 : 1.57) + idx * 1.1);
+      });
+    }
+    if (cdjScreenMats) {
+      cdjScreenMats.forEach((sm, idx) => {
+        const pulse = eqKill ? 0.35 : (0.78 + (idx === 0 ? kickEnv : hatEnv) * 0.32);
+        sm.color.setHex(alarmActive ? 0xff3a22 : (idx === 0 ? 0xffd2b8 : 0xc6ffe4)).multiplyScalar(pulse);
+      });
+    }
+    if (cockpitStatusMats) {
+      cockpitStatusMats.forEach((cm, idx) => {
+        const on = eqKill ? false : ((beatInBar + idx) % 2 === 0 || isDrop);
+        cm.color.setHex(alarmActive ? 0xff2810 : idx % 2 === 0 ? 0x38ee8c : 0xff7a1e).multiplyScalar(on ? 1.0 : 0.24);
+      });
+    }
+    if (crossfader) {
+      crossfader.position.x = audioState.crossfadeActive
+        ? Math.sin(elapsedSec * 1.8) * 0.16
+        : Math.sin(beatFloat * 0.25) * 0.04;
+    }
 
     // BÜNKER rotating amber warning beacons
     if (rotatingBeacons.length) {
