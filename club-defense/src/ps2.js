@@ -152,7 +152,7 @@ export function createPS2Pipeline(renderer, targetWidth = 854) {
 
   function resize(width, height) {
     renderer.setSize(width, height, false);
-    const aspect = Math.max(0.5, width / Math.max(1, height));
+    const aspect = Math.max(0.4, width / Math.max(1, height));
     rtW = Math.max(480, Math.min(targetWidth, Math.floor(width)));
     rtH = Math.max(270, Math.round(rtW / aspect));
     if (rt) rt.dispose();

@@ -12,6 +12,45 @@
  *     elapsedSec, durationSec, bpm, progress, audioMode }
  */
 
+function isIOSWithoutAudioSession() {
+  if (typeof navigator === "undefined") return false;
+  if ("audioSession" in navigator) return false;
+  const ua = navigator.userAgent || "";
+  return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+function createSilentWavUrl() {
+  const sampleRate = 8000;
+  const numSamples = 800; // 0.1s of 8-bit unsigned mono silence
+  const buf = new ArrayBuffer(44 + numSamples);
+  const view = new DataView(buf);
+  const writeStr = (off, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + numSamples, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  writeStr(36, "data");
+  view.setUint32(40, numSamples, true);
+  new Uint8Array(buf, 44).fill(128);
+  return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+}
+
+function isMobileLikeDevice() {
+  if (typeof window === "undefined") return false;
+  const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  const ua = typeof navigator !== "undefined" ? (navigator.userAgent || "") : "";
+  return Boolean(coarse || /Mobi|Android|iPhone|iPad|iPod/i.test(ua));
+}
+
 export class ClubAudioEngine {
   constructor() {
     this.ctx = null;
@@ -27,8 +66,13 @@ export class ClubAudioEngine {
     this.beatmaps = null;
     this.beatmapsPromise = null;
     this.bufferCache = new Map();
+    this.decodePromises = new Map();
+    this.maxCachedBuffers = isMobileLikeDevice() ? 2 : 3;
     this.currentSource = null;
     this.incomingSource = null;
+    this.activeBuffer = null;
+    this.activeUrlOverride = null;
+    this.activeStartOffset = 0;
     this.deckAGain = null;
     this.deckBGain = null;
     this.deckAFilter = null;
@@ -41,13 +85,19 @@ export class ClubAudioEngine {
     this.crossfadeNextOffset = 0;
     this.crossfadeSwapped = false;
     this.activeTrackToken = 0;
+    this.onTrackReady = null;
+    this.lastError = null;
+    this._primed = false;
+    this._waitingForUnlock = false;
+    this._legacyAudioEl = null;
+    this._legacyAudioUrl = null;
 
     this.muted = false;
     this.volume = 0.80;
     this.active = false;
     this.paused = false;
     this.loading = false;
-    this.audioMode = "READY"; // READY | LOADING | MASTER | FALLBACK
+    this.audioMode = "READY"; // READY | LOADING | MASTER 160K | VAULT STREAM | CLOCK ONLY | AUDIO ERR
     this.level = null;
     this.beatmap = null;
 
@@ -83,6 +133,7 @@ export class ClubAudioEngine {
       progress: 0,
       loading: false,
       audioMode: "READY",
+      needsUnlock: false,
     };
 
     this._loadBeatmaps();
@@ -101,10 +152,126 @@ export class ClubAudioEngine {
     return this.beatmapsPromise;
   }
 
+  _configureAudioSession() {
+    try {
+      // iOS Safari 16.4+: bypass the hardware Ring/Silent switch for Web Audio.
+      if (navigator.audioSession && navigator.audioSession.type !== "playback") {
+        navigator.audioSession.type = "playback";
+      }
+    } catch (_) {}
+  }
+
+  _syncLegacyIOSKeepalive(shouldPlay) {
+    if (!isIOSWithoutAudioSession()) return;
+    try {
+      if (shouldPlay) {
+        if (!this._legacyAudioEl) {
+          this._legacyAudioUrl = createSilentWavUrl();
+          const el = document.createElement("audio");
+          el.src = this._legacyAudioUrl;
+          el.loop = true;
+          el.playsInline = true;
+          el.preload = "auto";
+          el.setAttribute("playsinline", "");
+          el.setAttribute("webkit-playsinline", "");
+          el.volume = 0.01;
+          this._legacyAudioEl = el;
+        }
+        if (this._legacyAudioEl.paused) {
+          const p = this._legacyAudioEl.play();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        }
+      } else if (this._legacyAudioEl && !this._legacyAudioEl.paused) {
+        this._legacyAudioEl.pause();
+      }
+    } catch (_) {}
+  }
+
+  _primeContext() {
+    if (!this.ctx || this._primed) return;
+    try {
+      const buf = this.ctx.createBuffer(1, 1, this.ctx.sampleRate || 22050);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.ctx.destination);
+      src.start(0);
+      src.onended = () => {
+        try { src.disconnect(); } catch (_) {}
+      };
+      this._primed = true;
+    } catch (_) {}
+  }
+
+  _handleStateChange() {
+    if (!this.ctx) return;
+    if (this.ctx.state === "running") {
+      if (this.active && !this.paused && !this.loading && this._waitingForUnlock && this.activeBuffer) {
+        this._waitingForUnlock = false;
+        this._playBufferAt(this.activeBuffer, this.elapsedSec);
+      }
+    } else {
+      this._primed = false;
+      if (this.active && !this.paused && !this.loading && this.activeBuffer) {
+        this._waitingForUnlock = true;
+        this.clockAnchored = false;
+      }
+    }
+  }
+
+  needsUnlock() {
+    return Boolean(this.active && !this.paused && !this.muted && this.ctx && this.ctx.state !== "running");
+  }
+
+  isRunningOrIdle() {
+    if (!this.active || this.paused || this.muted) return true;
+    return Boolean(this.ctx && this.ctx.state === "running");
+  }
+
+  unlock() {
+    this._configureAudioSession();
+    if (!this.ctx) {
+      this.ensureContext();
+      return;
+    }
+    if (this.ctx.state !== "running") {
+      this._primed = false;
+      this.ctx.resume().then(() => this._handleStateChange()).catch(() => {});
+      this._primeContext();
+    } else if (this.active && !this.paused && !this.loading && this._waitingForUnlock && this.activeBuffer) {
+      this._waitingForUnlock = false;
+      this._playBufferAt(this.activeBuffer, this.elapsedSec);
+    }
+    if (this.active && !this.paused && !this.muted) {
+      this._syncLegacyIOSKeepalive(true);
+    }
+  }
+
+  tryResume() {
+    if (!this.ctx || !this.active || this.paused || this.muted) return;
+    if (this.ctx.state !== "running") {
+      this._configureAudioSession();
+      this.ctx.resume().then(() => this._handleStateChange()).catch(() => {});
+    }
+  }
+
+  retryCurrentTrack() {
+    this.unlock();
+    if (!this.active || !this.level) return;
+    if (this.audioMode === "AUDIO ERR" || this.audioMode === "CLOCK ONLY") {
+      this.startTrack(this.level, this.elapsedSec, this.activeUrlOverride, this.onTrackReady);
+    }
+  }
+
   ensureContext() {
+    this._configureAudioSession();
     if (this.ctx) {
-      if (this.ctx.state === "suspended") {
-        this.ctx.resume().catch(() => {});
+      if (this.ctx.state !== "running") {
+        this._primed = false;
+        this.ctx.resume().then(() => this._handleStateChange()).catch(() => {});
+        this._primeContext();
+      }
+      if (!this.muted) {
+        this._syncLegacyIOSKeepalive(true);
       }
       return;
     }
@@ -112,6 +279,7 @@ export class ClubAudioEngine {
     if (!AC) return;
 
     this.ctx = new AC();
+    this.ctx.onstatechange = () => this._handleStateChange();
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : this.volume;
 
@@ -180,12 +348,25 @@ export class ClubAudioEngine {
     this.noiseBuffer = this.ctx.createBuffer(1, len, sr);
     const data = this.noiseBuffer.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+    // Immediately resume & prime inside the creating user gesture (required by iOS Safari & strict mobile browsers).
+    if (this.ctx.state !== "running") {
+      this.ctx.resume().then(() => this._handleStateChange()).catch(() => {});
+    }
+    this._primeContext();
+    if (!this.muted) {
+      this._syncLegacyIOSKeepalive(true);
+    }
   }
 
   setMuted(muted) {
     this.muted = Boolean(muted);
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.03);
+    }
+    this._syncLegacyIOSKeepalive(!this.muted && this.active && !this.paused);
+    if (!this.muted && this.active && !this.paused) {
+      this.unlock();
     }
   }
 
@@ -234,23 +415,86 @@ export class ClubAudioEngine {
     }
   }
 
+  _evictCache(keepIds = []) {
+    if (this.bufferCache.size <= this.maxCachedBuffers) return;
+    const keep = new Set(keepIds.filter(Boolean));
+    if (this.level) keep.add(this.level.id);
+    if (this.crossfadeNextLevel) keep.add(this.crossfadeNextLevel.id);
+    for (const key of this.bufferCache.keys()) {
+      if (this.bufferCache.size <= this.maxCachedBuffers) break;
+      if (!keep.has(key)) {
+        this.bufferCache.delete(key);
+      }
+    }
+  }
+
+  _decodeAudioBuffer(arr) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const ok = (decoded) => {
+        if (!settled) {
+          settled = true;
+          resolve(decoded);
+        }
+      };
+      const fail = (err) => {
+        if (!settled) {
+          settled = true;
+          reject(err);
+        }
+      };
+      try {
+        const p = this.ctx.decodeAudioData(arr, ok, fail);
+        if (p && typeof p.then === "function") p.then(ok, fail);
+      } catch (err) {
+        fail(err);
+      }
+    });
+  }
+
   async _decodeTrack(level, urlOverride = null) {
     if (!urlOverride && this.bufferCache.has(level.id)) {
-      return this.bufferCache.get(level.id);
+      const existing = this.bufferCache.get(level.id);
+      // Touch entry to keep LRU order fresh
+      this.bufferCache.delete(level.id);
+      this.bufferCache.set(level.id, existing);
+      return existing;
+    }
+    const cacheKey = urlOverride ? `${level.id}:${urlOverride}` : level.id;
+    if (this.decodePromises.has(cacheKey)) {
+      return this.decodePromises.get(cacheKey);
     }
     const url = urlOverride || level.audioUrl || `./audio/${level.id}.mp3`;
     if (!url) throw new Error("No audio URL configured");
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const arr = await res.arrayBuffer();
-    const decoded = await this.ctx.decodeAudioData(arr);
-    this.bufferCache.set(level.id, decoded);
-    return decoded;
+    const task = (async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const arr = await res.arrayBuffer();
+      if (!this.ctx) throw new Error("AudioContext unavailable");
+      const decoded = await this._decodeAudioBuffer(arr);
+      this.bufferCache.set(level.id, decoded);
+      this._evictCache([level.id]);
+      return decoded;
+    })();
+    this.decodePromises.set(cacheKey, task);
+    try {
+      return await task;
+    } finally {
+      this.decodePromises.delete(cacheKey);
+    }
   }
 
   _playBufferAt(buffer, offsetSec) {
     this._stopSource();
     if (!this.ctx || !buffer) return;
+    this.activeBuffer = buffer;
+    if (this.ctx.state !== "running") {
+      this._waitingForUnlock = true;
+      this.clockAnchored = false;
+      this.ctx.resume().then(() => this._handleStateChange()).catch(() => {});
+      return;
+    }
+    this._waitingForUnlock = false;
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     this.activeDeck = "A";
@@ -273,7 +517,7 @@ export class ClubAudioEngine {
    *   sweeping OPEN through a low-pass filter (420 -> 20000 Hz) as it takes over.
    */
   startCrossfade(nextLevel, nextOffsetSec = 0, durSec = 4.0, urlOverride = null) {
-    if (!nextLevel || this.crossfadeActive || !this.ctx || !this.active) return false;
+    if (!nextLevel || this.crossfadeActive || !this.ctx || !this.active || this.ctx.state !== "running") return false;
     const buf = this.bufferCache.get(nextLevel.id);
     if (!buf) {
       this.preloadTrack(nextLevel, urlOverride);
@@ -338,7 +582,7 @@ export class ClubAudioEngine {
     return true;
   }
 
-  startTrack(level, startOffsetSec = 0, urlOverride = null) {
+  startTrack(level, startOffsetSec = 0, urlOverride = null, onReady = null) {
     this.ensureContext();
     this._stopSource();
     const token = ++this.activeTrackToken;
@@ -349,6 +593,12 @@ export class ClubAudioEngine {
     this.paused = false;
     this.loading = true;
     this.audioMode = "LOADING";
+    this.lastError = null;
+    this.activeBuffer = null;
+    this.activeUrlOverride = urlOverride;
+    this.activeStartOffset = startOffsetSec;
+    this.onTrackReady = onReady;
+    this._waitingForUnlock = false;
     this.elapsedSec = startOffsetSec;
     this.clockAnchored = false;
     this.eqKillUntil = 0;
@@ -375,15 +625,22 @@ export class ClubAudioEngine {
         const buf = await this._decodeTrack(level, urlOverride);
         if (token !== this.activeTrackToken || !this.active) return;
         this.loading = false;
+        this.activeBuffer = buf;
         this.audioMode = urlOverride ? "VAULT STREAM" : "MASTER 160K";
         if (!this.paused) {
           this._playBufferAt(buf, startOffsetSec);
         }
-      } catch (_) {
+        if (typeof onReady === "function" && token === this.activeTrackToken && this.active) {
+          onReady();
+        }
+      } catch (err) {
         if (token !== this.activeTrackToken) return;
+        this.lastError = err;
         this.loading = false;
-        this.audioMode = "CLOCK ONLY";
+        this.audioMode = "AUDIO ERR";
         this.clockAnchored = false;
+        this._waitingForUnlock = false;
+        console.warn("[club-defense audio] track load failed:", level?.id, err);
       }
     };
     finishLoad();
@@ -396,6 +653,11 @@ export class ClubAudioEngine {
     this.paused = false;
     this.loading = false;
     this.clockAnchored = false;
+    this._waitingForUnlock = false;
+    this.activeBuffer = null;
+    this.activeUrlOverride = null;
+    this.onTrackReady = null;
+    this._syncLegacyIOSKeepalive(false);
   }
 
   setPaused(paused) {
@@ -403,13 +665,19 @@ export class ClubAudioEngine {
     this.paused = paused;
     if (!this.active) return;
     if (paused) {
-      if (this.clockAnchored && this.ctx) {
+      if (this.clockAnchored && this.ctx && this.ctx.state === "running") {
         this.elapsedSec = Math.max(0, this.ctx.currentTime - this.trackStartCtxTime);
       }
       this._stopSource();
       this.clockAnchored = false;
-    } else if (!this.loading && this.level && this.bufferCache.has(this.level.id)) {
-      this._playBufferAt(this.bufferCache.get(this.level.id), this.elapsedSec);
+      this._waitingForUnlock = false;
+      this._syncLegacyIOSKeepalive(false);
+    } else {
+      this.unlock();
+      const buf = this.activeBuffer || (this.level && this.bufferCache.get(this.level.id));
+      if (!this.loading && buf) {
+        this._playBufferAt(buf, this.elapsedSec);
+      }
     }
   }
 
@@ -529,12 +797,14 @@ export class ClubAudioEngine {
             oldFilter.frequency.setValueAtTime(20, now);
           }
           this.level = this.crossfadeNextLevel;
+          this.activeBuffer = this.currentSource ? this.currentSource.buffer : this.bufferCache.get(this.level.id) || null;
           this.beatmap = this.beatmaps ? this.beatmaps[this.level.id] || null : null;
           this.trackStartCtxTime = this.crossfadeStartCtx - this.crossfadeNextOffset;
           this.elapsedSec = Math.max(0, now - this.trackStartCtxTime);
           this.crossfadeActive = false;
           this.crossfadeNextLevel = null;
           this.crossfadeSwapped = true;
+          this._evictCache([this.level.id]);
         }
       }
     }
@@ -590,7 +860,8 @@ export class ClubAudioEngine {
     this.state.bpm = bpm;
     this.state.progress = progress;
     this.state.loading = this.loading;
-    this.state.audioMode = this.audioMode;
+    this.state.needsUnlock = this.needsUnlock();
+    this.state.audioMode = this.state.needsUnlock ? "TAP AUDIO" : this.audioMode;
     this.state.eqKillActive = this.eqKillActive;
     this.state.crossfadeActive = this.crossfadeActive;
     return this.state;

@@ -58,10 +58,20 @@ const ui = {
   abFloodFill: document.getElementById("ab-flood-fill"),
   abFloodState: document.getElementById("ab-flood-state"),
   muteBtn: document.getElementById("btn-mute"),
+  pauseMuteBtn: document.getElementById("btn-pause-mute"),
+  hudMuteBtn: document.getElementById("btn-hud-mute"),
+  hudPauseBtn: document.getElementById("btn-hud-pause"),
+  sensLabel: document.getElementById("sens-label"),
   sensSlider: document.getElementById("input-sens"),
   sensValue: document.getElementById("sens-value"),
   invertY: document.getElementById("input-invert-y"),
   lowStrobe: document.getElementById("input-low-strobe"),
+  scopeMetaR: document.getElementById("scope-meta-r"),
+  btnShiftLeft: document.getElementById("btn-shift-left"),
+  btnShiftRight: document.getElementById("btn-shift-right"),
+  btnTouchReload: document.getElementById("btn-touch-reload"),
+  btnTouchScope: document.getElementById("btn-touch-scope"),
+  btnTouchFire: document.getElementById("btn-touch-fire"),
   // Summary fields
   sumCode: document.getElementById("sum-code"),
   sumTitle: document.getElementById("sum-title"),
@@ -137,8 +147,53 @@ const input = {
   dragging: false,
   lastDragX: 0,
   lastDragY: 0,
+  touchMoveLeft: false,
+  touchMoveRight: false,
+  lastTouchTime: -1000,
   zoomAlpha: 0,
 };
+
+let isTouchMode = Boolean(
+  (window.matchMedia && (window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(hover: none)").matches)) ||
+  (navigator.maxTouchPoints > 0 && /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ""))
+);
+let baseFov = 64;
+let scopeFov = 30;
+let currentAspect = window.innerWidth / Math.max(1, window.innerHeight);
+
+function applyTouchModeUI() {
+  document.documentElement.classList.add("has-touch");
+  if (ui.sensLabel) ui.sensLabel.textContent = "AIM SENSITIVITY";
+  if (ui.scopeMetaR) ui.scopeMetaR.textContent = "AUTO STEADY";
+}
+
+function enableTouchMode() {
+  if (!isTouchMode || !document.documentElement.classList.contains("has-touch")) {
+    isTouchMode = true;
+    applyTouchModeUI();
+  }
+}
+
+if (isTouchMode) {
+  applyTouchModeUI();
+}
+
+function resetTouchMovement() {
+  input.touchMoveLeft = false;
+  input.touchMoveRight = false;
+  ui.btnShiftLeft?.classList.remove("pressed");
+  ui.btnShiftRight?.classList.remove("pressed");
+}
+
+function syncMuteUI(muted) {
+  const label = muted ? "AUDIO: OFF" : "AUDIO: ON";
+  if (ui.muteBtn) ui.muteBtn.textContent = label;
+  if (ui.pauseMuteBtn) ui.pauseMuteBtn.textContent = label;
+  if (ui.hudMuteBtn) {
+    ui.hudMuteBtn.textContent = muted ? "OFF" : "SND";
+    ui.hudMuteBtn.classList.toggle("muted", muted);
+  }
+}
 
 // Game state
 let mode = "title"; // title | playing | paused | track_clear | game_over | victory
@@ -469,6 +524,7 @@ function setOverlayVisible(active) {
 function showVaultOverlay({ eyebrow, title, message, buttonLabel = "PLAY NIGHT", actionMode = "night" }) {
   audio.stopTrack();
   unlockPointerSafe();
+  resetTouchMovement();
   mode = "vault";
   vaultActionMode = actionMode;
   if (ui.vaultEyebrow) ui.vaultEyebrow.textContent = eyebrow;
@@ -502,6 +558,7 @@ function renderNightStrip() {
 }
 
 function lockPointerSafe() {
+  if (isTouchMode) return;
   if (canvas.requestPointerLock) {
     try {
       const p = canvas.requestPointerLock();
@@ -556,20 +613,23 @@ function startLevel(idx, nextPlayMode = playMode, urlOverride = null) {
   input.railX = 0;
   input.adsHeld = false;
   input.adsToggle = false;
+  resetTouchMovement();
   feedEl.replaceChildren();
   worldPopsEl.replaceChildren();
 
   rifle.reset();
   entities.populateCrowd(level.crowdCount);
   const startOffset = playMode === "night" ? (level.nightStartSec || 0) : 0;
-  audio.startTrack(level, startOffset, urlOverride);
-
-  if (playMode === "night") {
-    startVaultRun();
-    if (activeNightIdx < NIGHT_SET.length - 1) {
+  const preloadNext = () => {
+    if (playMode === "night" && activeNightIdx < NIGHT_SET.length - 1) {
       const nxt = NIGHT_SET[activeNightIdx + 1];
       if (!nxt.vault) audio.preloadTrack(nxt);
     }
+  };
+  audio.startTrack(level, startOffset, urlOverride, preloadNext);
+
+  if (playMode === "night") {
+    startVaultRun();
   }
 
   mode = "playing";
@@ -600,12 +660,16 @@ function advanceNightTrack(viaCrossfadeComplete = false, vaultUrl = null) {
   trackScore += 500;
   vibe = Math.min(100, vibe + 12);
   audio.playNextTrackCue();
+  const preloadNext = () => {
+    if (activeNightIdx < NIGHT_SET.length - 1) {
+      const upcoming = NIGHT_SET[activeNightIdx + 1];
+      if (!upcoming.vault) audio.preloadTrack(upcoming);
+    }
+  };
   if (!viaCrossfadeComplete) {
-    audio.startTrack(nextLvl, nextLvl.nightStartSec || 0, vaultUrl);
-  }
-  if (activeNightIdx < NIGHT_SET.length - 1) {
-    const upcoming = NIGHT_SET[activeNightIdx + 1];
-    if (!upcoming.vault) audio.preloadTrack(upcoming);
+    audio.startTrack(nextLvl, nextLvl.nightStartSec || 0, vaultUrl, preloadNext);
+  } else {
+    preloadNext();
   }
   showNightBanner(`${nextLvl.clockLabel} · ${nextLvl.title} — ${nextLvl.unlockNote}`, 4.8);
   pushCallout(`MIXED IN // ${nextLvl.title} (+500)`, "amber");
@@ -761,6 +825,7 @@ function pauseGame() {
   audio.setPaused(true);
   input.adsHeld = false;
   input.holdBreath = false;
+  resetTouchMovement();
   unlockPointerSafe();
   setOverlayVisible("pause");
 }
@@ -778,6 +843,7 @@ function finishTrack() {
   audio.playTrackClear();
   audio.stopTrack();
   unlockPointerSafe();
+  resetTouchMovement();
 
   const clearBonus = Math.round(vibe * 12);
   trackScore += clearBonus;
@@ -832,6 +898,7 @@ function failTrack() {
   audio.playDeckAlert();
   audio.stopTrack();
   unlockPointerSafe();
+  resetTouchMovement();
   mode = "game_over";
   ui.goTrack.textContent = `${level.code} // ${level.title}`;
   ui.goScore.textContent = String(trackScore);
@@ -882,9 +949,23 @@ function fireWeapon() {
 }
 
 // Resize handling
+function updateCameraFovTargets(aspect) {
+  // Preserve usable horizontal sightline across the dancefloor on portrait phones.
+  if (aspect < 1.15) {
+    const t = Math.min(1, (1.15 - aspect) / 0.7);
+    baseFov = THREE.MathUtils.lerp(64, 92, t);
+    scopeFov = THREE.MathUtils.lerp(30, 48, t);
+  } else {
+    baseFov = 64;
+    scopeFov = 30;
+  }
+}
+
 function handleResize() {
   ps2.resize(window.innerWidth, window.innerHeight);
-  camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  currentAspect = window.innerWidth / Math.max(1, window.innerHeight);
+  updateCameraFovTargets(currentAspect);
+  camera.aspect = currentAspect;
   camera.updateProjectionMatrix();
 }
 window.addEventListener("resize", handleResize);
@@ -896,7 +977,30 @@ audio.level = LEVELS[0];
 audio.active = false;
 setOverlayVisible("title");
 
-// --- Pointer / Keyboard Controls ---
+// --- Global Audio Unlock & Foreground Resume ---
+function unlockAudioFromGesture() {
+  if (!audio.isRunningOrIdle()) {
+    audio.unlock();
+  }
+}
+window.addEventListener("pointerdown", unlockAudioFromGesture, { capture: true, passive: true });
+window.addEventListener("touchend", unlockAudioFromGesture, { capture: true, passive: true });
+window.addEventListener("click", unlockAudioFromGesture, { capture: true, passive: true });
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    resetTouchMovement();
+    if (mode === "playing" && isTouchMode) {
+      pauseGame();
+    }
+  } else {
+    audio.tryResume();
+  }
+});
+window.addEventListener("pageshow", () => audio.tryResume());
+window.addEventListener("blur", () => resetTouchMovement());
+
+// --- Pointer / Touch / Keyboard Controls ---
 document.addEventListener("pointerlockchange", () => {
   const locked = document.pointerLockElement === canvas;
   const wasLocked = input.pointerLocked;
@@ -906,7 +1010,76 @@ document.addEventListener("pointerlockchange", () => {
   }
 });
 
+let lookPointerId = null;
+let lookStartTime = 0;
+let lookLastX = 0;
+let lookLastY = 0;
+let lookMoved = 0;
+
+function clampAim() {
+  input.yaw = Math.max(BASE_YAW - YAW_LIMIT, Math.min(BASE_YAW + YAW_LIMIT, input.yaw));
+  input.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, input.pitch));
+}
+
+canvas.addEventListener("touchstart", (e) => {
+  enableTouchMode();
+  input.lastTouchTime = performance.now();
+  if (mode === "playing") e.preventDefault();
+}, { passive: false });
+
+canvas.addEventListener("touchmove", (e) => {
+  if (mode === "playing") e.preventDefault();
+}, { passive: false });
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch") return;
+  enableTouchMode();
+  input.lastTouchTime = performance.now();
+  audio.unlock();
+  if (mode !== "playing") return;
+  e.preventDefault();
+  if (lookPointerId === null) {
+    lookPointerId = e.pointerId;
+    lookStartTime = performance.now();
+    lookLastX = e.clientX;
+    lookLastY = e.clientY;
+    lookMoved = 0;
+  }
+});
+
+window.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "touch" || e.pointerId !== lookPointerId) return;
+  input.lastTouchTime = performance.now();
+  if (mode !== "playing") return;
+  const dx = e.clientX - lookLastX;
+  const dy = e.clientY - lookLastY;
+  lookLastX = e.clientX;
+  lookLastY = e.clientY;
+  lookMoved += Math.hypot(dx, dy);
+
+  const zoomScale = THREE.MathUtils.lerp(1.0, 0.36, input.zoomAlpha);
+  const signY = input.invertY ? -1 : 1;
+  const touchSens = input.sensitivity * 2.1 * zoomScale;
+  input.yaw -= dx * touchSens;
+  input.pitch -= dy * touchSens * signY;
+  clampAim();
+});
+
+function handleTouchLookEnd(e) {
+  if (e.pointerType !== "touch" || e.pointerId !== lookPointerId) return;
+  input.lastTouchTime = performance.now();
+  const elapsed = performance.now() - lookStartTime;
+  const wasQuickTap = e.type === "pointerup" && elapsed < 200 && lookMoved < 10;
+  lookPointerId = null;
+  if (wasQuickTap && mode === "playing" && !audio.needsUnlock()) {
+    fireWeapon();
+  }
+}
+window.addEventListener("pointerup", handleTouchLookEnd);
+window.addEventListener("pointercancel", handleTouchLookEnd);
+
 canvas.addEventListener("mousedown", (e) => {
+  if (performance.now() - input.lastTouchTime < 650) return;
   if (mode !== "playing") return;
   audio.ensureContext();
   if (!input.pointerLocked) {
@@ -930,6 +1103,7 @@ window.addEventListener("mouseup", (e) => {
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
 window.addEventListener("mousemove", (e) => {
+  if (performance.now() - input.lastTouchTime < 650) return;
   if (mode !== "playing") return;
   const zoomScale = THREE.MathUtils.lerp(1.0, 0.36, input.zoomAlpha);
   const signY = input.invertY ? -1 : 1;
@@ -952,9 +1126,78 @@ window.addEventListener("mousemove", (e) => {
     input.pitch = BASE_PITCH - ny * 0.34 * signY;
   }
 
-  input.yaw = Math.max(BASE_YAW - YAW_LIMIT, Math.min(BASE_YAW + YAW_LIMIT, input.yaw));
-  input.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, input.pitch));
+  clampAim();
 });
+
+function bindInstantControl(el, handler) {
+  if (!el) return;
+  el.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.pointerType === "touch") {
+      enableTouchMode();
+      input.lastTouchTime = performance.now();
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    audio.unlock();
+    handler();
+  });
+  el.addEventListener("click", (e) => {
+    // Handle keyboard activation (Enter/Space) without double-firing pointerdown.
+    if (e.detail === 0) {
+      e.stopPropagation();
+      audio.unlock();
+      handler();
+    }
+  });
+}
+
+function bindHoldControl(el, setHeld) {
+  if (!el) return;
+  let heldPointerId = null;
+  el.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.pointerType === "touch") {
+      enableTouchMode();
+      input.lastTouchTime = performance.now();
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    audio.unlock();
+    heldPointerId = e.pointerId;
+    el.classList.add("pressed");
+    setHeld(true);
+  });
+  const release = (e) => {
+    if (e.pointerId !== heldPointerId) return;
+    heldPointerId = null;
+    el.classList.remove("pressed");
+    setHeld(false);
+  };
+  window.addEventListener("pointerup", release);
+  window.addEventListener("pointercancel", release);
+}
+
+bindHoldControl(ui.btnShiftLeft, (down) => { input.touchMoveLeft = down; });
+bindHoldControl(ui.btnShiftRight, (down) => { input.touchMoveRight = down; });
+bindInstantControl(ui.btnTouchFire, () => {
+  if (mode === "playing") fireWeapon();
+});
+bindInstantControl(ui.btnTouchScope, () => {
+  if (mode === "playing") input.adsToggle = !input.adsToggle;
+});
+bindInstantControl(ui.btnTouchReload, () => {
+  if (mode === "playing" && rifle.startReload()) audio.playReload();
+});
+bindInstantControl(ui.abEq, () => triggerEqKill());
+bindInstantControl(ui.abDispatch, () => triggerDispatch());
+bindInstantControl(ui.abFlood, () => triggerFlood());
+bindInstantControl(ui.hudPauseBtn, () => {
+  if (mode === "playing") pauseGame();
+  else if (mode === "paused") resumeGame();
+});
+bindInstantControl(ui.hudMuteBtn, () => syncMuteUI(audio.toggleMute()));
+bindInstantControl(ui.audioTag, () => audio.retryCurrentTrack());
 
 window.addEventListener("keydown", (e) => {
   const code = e.code;
@@ -964,8 +1207,7 @@ window.addEventListener("keydown", (e) => {
     input.holdBreath = true;
   }
   if (code === "KeyM") {
-    const muted = audio.toggleMute();
-    ui.muteBtn.textContent = muted ? "AUDIO: OFF" : "AUDIO: ON";
+    syncMuteUI(audio.toggleMute());
   }
 
   if (mode === "playing") {
@@ -1037,9 +1279,13 @@ document.getElementById("btn-quit-title").addEventListener("click", () => {
   setOverlayVisible("title");
 });
 ui.muteBtn.addEventListener("click", () => {
-  const muted = audio.toggleMute();
-  ui.muteBtn.textContent = muted ? "AUDIO: OFF" : "AUDIO: ON";
+  syncMuteUI(audio.toggleMute());
 });
+if (ui.pauseMuteBtn) {
+  ui.pauseMuteBtn.addEventListener("click", () => {
+    syncMuteUI(audio.toggleMute());
+  });
+}
 ui.sensSlider.addEventListener("input", () => {
   const v = Number(ui.sensSlider.value);
   input.sensitivity = 0.0008 + v * 0.00032;
@@ -1132,7 +1378,12 @@ function updateHUD(level, audioState, entState) {
   ui.trackCode.textContent = level.code;
   ui.trackTitle.textContent = level.title;
   ui.bpm.textContent = `${audioState.bpm || level.bpm} BPM`;
-  if (ui.audioTag) ui.audioTag.textContent = audioState.crossfadeActive ? "MIXING..." : (audioState.audioMode || "READY");
+  if (ui.audioTag) {
+    const tagText = audioState.crossfadeActive ? "MIXING..." : (audioState.audioMode || "READY");
+    ui.audioTag.textContent = tagText;
+    ui.audioTag.classList.toggle("needs-unlock", Boolean(audioState.needsUnlock) && !audioState.crossfadeActive);
+    ui.audioTag.classList.toggle("is-error", audioState.audioMode === "AUDIO ERR");
+  }
   ui.timeLeft.textContent = formatTime(targetDur - sliceElapsed);
   ui.progressBar.style.width = `${Math.round(pct * 100)}%`;
   ui.score.textContent = String(trackScore);
@@ -1157,13 +1408,16 @@ function updateHUD(level, audioState, entState) {
   ui.dropBanner.hidden = !audioState.isDrop && dropBannerTimer <= 0;
   if (ui.nightBanner) ui.nightBanner.hidden = nightBannerTimer <= 0;
 
-  // Beat-locked pulsing ring around crosshair & ADS scope
+  // Beat-locked pulsing ring around crosshair & ADS scope (+ mobile fire button)
   const locked = isOnBeat(audioState);
   const pulseScale = 0.88 + audioState.kickEnv * 0.34;
   ui.beatRing.style.transform = `translate(-50%, -50%) scale(${pulseScale.toFixed(3)})`;
   ui.beatRing.classList.toggle("locked", locked);
   ui.scopeBeatRing.style.transform = `translate(-50%, -50%) scale(${(0.9 + audioState.kickEnv * 0.28).toFixed(3)})`;
   ui.scopeBeatRing.classList.toggle("locked", locked);
+  if (ui.btnTouchFire) ui.btnTouchFire.classList.toggle("on-beat", locked);
+  if (ui.btnTouchScope) ui.btnTouchScope.classList.toggle("active", Boolean(input.adsToggle || input.adsHeld));
+  if (ui.btnTouchReload) ui.btnTouchReload.classList.toggle("reloading", rState.reloading);
 
   // Hitmarker flash
   hitmarkerEl.hidden = hitmarkerTimer <= 0;
@@ -1197,11 +1451,11 @@ function tick(now) {
     audio.update(dt);
   }
 
-  // Prone lateral scaffold slide with A/D (or arrows)
+  // Prone lateral scaffold slide with A/D (or arrows / mobile shift buttons)
   if (isPlaying) {
     let moveX = 0;
-    if (input.keys.has("KeyA") || input.keys.has("ArrowLeft")) moveX += 1; // Facing +Z, +X is left
-    if (input.keys.has("KeyD") || input.keys.has("ArrowRight")) moveX -= 1;
+    if (input.keys.has("KeyA") || input.keys.has("ArrowLeft") || input.touchMoveLeft) moveX += 1; // Facing +Z, +X is left
+    if (input.keys.has("KeyD") || input.keys.has("ArrowRight") || input.touchMoveRight) moveX -= 1;
     input.railX = Math.max(
       CLUB_BOUNDS.scaffoldMinX,
       Math.min(CLUB_BOUNDS.scaffoldMaxX, input.railX + moveX * 3.1 * dt)
@@ -1217,11 +1471,12 @@ function tick(now) {
   // Scope ADS zoom interpolation
   const wantZoom = isPlaying && (input.adsHeld || input.adsToggle);
   input.zoomAlpha += ((wantZoom ? 1 : 0) - input.zoomAlpha) * Math.min(1, dt * 13);
-  camera.fov = THREE.MathUtils.lerp(64, 30, input.zoomAlpha) - recoilFov;
+  camera.fov = THREE.MathUtils.lerp(baseFov, scopeFov, input.zoomAlpha) - recoilFov;
   camera.updateProjectionMatrix();
 
-  // Gentle breathing sway when zoomed (stabilized with Shift)
-  const swayAmp = input.zoomAlpha * (input.holdBreath ? 0.0014 : 0.0075);
+  // Gentle breathing sway when zoomed (stabilized with Shift or auto-steadied on touch)
+  const steadyAim = input.holdBreath || isTouchMode;
+  const swayAmp = input.zoomAlpha * (steadyAim ? 0.0014 : 0.0075);
   const swayYaw = isPlaying ? Math.sin(clockSec * 1.1) * swayAmp : 0;
   const swayPitch = isPlaying ? Math.cos(clockSec * 1.6) * swayAmp * 1.25 : 0;
 
@@ -1265,7 +1520,7 @@ function tick(now) {
     lowStrobe,
     usbHijack: entState.usbHijack,
   });
-  rifle.update(dt, input.zoomAlpha, input.holdBreath, clockSec);
+  rifle.update(dt, input.zoomAlpha, steadyAim, clockSec, currentAspect);
 
   if (isPlaying) {
     abilityState.eqCd = Math.max(0, abilityState.eqCd - dt);

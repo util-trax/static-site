@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>ÜTIL :: CLUB DEFENSE</title>
   <meta name="description" content="Defend the decks. Hold the floor.">
   <meta name="theme-color" content="#000000">
@@ -23,7 +23,7 @@
       <div id="scope-beat-ring" class="scope-beat-ring"></div>
       <img class="scope-skull" src="./assets/util_skull_bone.png" alt="">
       <div class="scope-meta scope-meta-l">STROBE // 980LM</div>
-      <div class="scope-meta scope-meta-r">HOLD SHIFT: STEADY</div>
+      <div class="scope-meta scope-meta-r" id="scope-meta-r">HOLD SHIFT: STEADY</div>
     </div>
   </div>
 
@@ -50,7 +50,7 @@
         <div class="hud-progress"><div id="hud-progress-fill" class="hud-progress-fill"></div></div>
         <div class="hud-time-row">
           <span id="hud-time">1:00</span>
-          <span id="hud-audio-tag" class="hud-synth-tag">LOADING...</span>
+          <button id="hud-audio-tag" class="hud-synth-tag" type="button">LOADING...</button>
         </div>
       </div>
 
@@ -60,17 +60,37 @@
         <div class="hud-night-banner" id="night-banner" hidden></div>
       </div>
 
-      <div class="hud-block hud-score">
-        <div class="hud-kicker">SCORE · <span id="hud-combo">x1.00</span></div>
-        <div class="hud-big" id="hud-score">0</div>
-        <div class="hud-subrow">
-          <span>FOG <strong id="hud-fog-val">32%</strong></span>
-          <span>ACTIVE <strong id="hud-threats">0</strong></span>
+      <div class="hud-top-right">
+        <div class="hud-block hud-score">
+          <div class="hud-kicker">SCORE · <span id="hud-combo">x1.00</span></div>
+          <div class="hud-big" id="hud-score">0</div>
+          <div class="hud-subrow">
+            <span>FOG <strong id="hud-fog-val">32%</strong></span>
+            <span>ACTIVE <strong id="hud-threats">0</strong></span>
+          </div>
+        </div>
+        <div class="hud-util-btns">
+          <button id="btn-hud-mute" class="hud-util-btn" type="button" aria-label="Toggle audio">SND</button>
+          <button id="btn-hud-pause" class="hud-util-btn" type="button" aria-label="Pause game">II</button>
         </div>
       </div>
     </header>
 
     <div id="callout-feed" class="callout-feed" aria-live="polite"></div>
+
+    <div id="touch-controls" class="touch-controls">
+      <div class="touch-shift-group">
+        <button id="btn-shift-left" class="touch-btn touch-shift" type="button" aria-label="Shift left">&lt;</button>
+        <button id="btn-shift-right" class="touch-btn touch-shift" type="button" aria-label="Shift right">&gt;</button>
+      </div>
+      <div class="touch-action-group">
+        <div class="touch-sub-actions">
+          <button id="btn-touch-reload" class="touch-btn touch-sm" type="button" aria-label="Vent reload">VENT</button>
+          <button id="btn-touch-scope" class="touch-btn touch-sm" type="button" aria-label="Toggle scope">SCOPE</button>
+        </div>
+        <button id="btn-touch-fire" class="touch-btn touch-fire" type="button" aria-label="Fire strobe">FIRE</button>
+      </div>
+    </div>
 
     <footer class="hud-bottom">
       <div class="hud-block hud-vibe">
@@ -79,24 +99,24 @@
       </div>
 
       <div class="hud-abilities" id="hud-abilities">
-        <div class="ab-pill" id="ab-eq">
+        <button class="ab-pill" id="ab-eq" type="button">
           <div class="ab-fill" id="ab-eq-fill"></div>
           <span class="ab-key">Q</span>
           <span class="ab-label">EQ KILL</span>
           <span class="ab-state" id="ab-eq-state">READY</span>
-        </div>
-        <div class="ab-pill" id="ab-dispatch">
+        </button>
+        <button class="ab-pill" id="ab-dispatch" type="button">
           <div class="ab-fill" id="ab-dispatch-fill"></div>
           <span class="ab-key">E</span>
           <span class="ab-label">DISPATCH</span>
           <span class="ab-state" id="ab-dispatch-state">READY</span>
-        </div>
-        <div class="ab-pill" id="ab-flood">
+        </button>
+        <button class="ab-pill" id="ab-flood" type="button">
           <div class="ab-fill" id="ab-flood-fill"></div>
           <span class="ab-key">C</span>
           <span class="ab-label">FLOOD</span>
           <span class="ab-state" id="ab-flood-state">READY</span>
-        </div>
+        </button>
       </div>
 
       <div class="hud-block hud-weapon">
@@ -121,13 +141,22 @@
         main characters, and booth rushers before the floor clears out.
       </p>
 
-      <div class="controls-grid">
+      <div class="controls-grid controls-desktop">
         <div><strong>LMB</strong> Strobe Fire (On Beat!)</div>
         <div><strong>RMB / F</strong> Scope Zoom</div>
         <div><strong>Q</strong> EQ Bass Kill</div>
         <div><strong>E</strong> Dispatch Security</div>
         <div><strong>C</strong> Strobe Flood</div>
         <div><strong>A / D</strong> Shift · <strong>R</strong> Vent</div>
+      </div>
+
+      <div class="controls-grid controls-touch">
+        <div><strong>DRAG</strong> Aim Camera</div>
+        <div><strong>FIRE / TAP</strong> Strobe (On Beat!)</div>
+        <div><strong>SCOPE</strong> Zoom (Auto Steady)</div>
+        <div><strong>&lt; / &gt;</strong> Shift Catwalk</div>
+        <div><strong>EQ / DISP / FLOOD</strong> Tap Pills</div>
+        <div><strong>VENT</strong> Reload · <strong>II</strong> Pause</div>
       </div>
 
       <div class="cta-row">
@@ -156,7 +185,7 @@
       <div class="eyebrow">SET PAUSED</div>
       <h2>HOLD POSITION</h2>
       <div class="setting-row">
-        <label for="input-sens">MOUSE SENSITIVITY (<span id="sens-value">4.5</span>)</label>
+        <label for="input-sens"><span id="sens-label">MOUSE SENSITIVITY</span> (<span id="sens-value">4.5</span>)</label>
         <input id="input-sens" type="range" min="1" max="10" step="0.5" value="4.5">
       </div>
       <div class="setting-row inline">
@@ -169,6 +198,7 @@
       </div>
       <div class="cta-row stack">
         <button id="btn-resume" class="btn btn-primary" type="button">RESUME</button>
+        <button id="btn-pause-mute" class="btn btn-ghost" type="button">AUDIO: ON</button>
         <a class="btn btn-ghost" href="./guide.html" target="_blank" rel="noopener">FIELD GUIDE ↗</a>
         <button id="btn-restart-pause" class="btn" type="button">RESTART TRACK</button>
         <button id="btn-quit-title" class="btn btn-ghost" type="button">EXIT TO TITLE</button>
