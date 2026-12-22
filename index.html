@@ -57,6 +57,13 @@
       --radius: 0.5rem;
       --font-display: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
       --font-body: "Arial Narrow", Arial, sans-serif;
+      /* Ink bleed: SVG alpha-threshold filter (#ink-bleed) on display type; subtle soft edge on small text */
+      --ink-bleed-body:
+        0 0 0.03em color-mix(in srgb, currentColor 52%, transparent),
+        0.018em 0.008em 0.045em color-mix(in srgb, currentColor 24%, transparent);
+      --ink-bleed-dark:
+        0 0 0.025em rgba(0, 0, 0, 0.72),
+        0.018em 0.01em 0.035em rgba(0, 0, 0, 0.42);
     }
 
     * {
@@ -109,6 +116,7 @@
       text-transform: uppercase;
       transform: scaleX(0.82) scaleY(1.5);
       transform-origin: center;
+      text-shadow: var(--ink-bleed-body);
     }
 
     .tagline-word {
@@ -179,6 +187,7 @@
       white-space: nowrap;
       transform: scaleX(0.82) scaleY(1.5);
       transform-origin: left center;
+      text-shadow: var(--ink-bleed-body);
     }
 
     .player-placeholder {
@@ -190,6 +199,7 @@
       text-transform: uppercase;
       transform: scaleY(1.2);
       transform-origin: center;
+      text-shadow: var(--ink-bleed-body);
     }
 
     .links {
@@ -210,9 +220,12 @@
       line-height: 1;
       letter-spacing: var(--link-spacing, 0.08em);
       text-transform: uppercase;
+      padding: 0.1em 0.16em;
+      margin: -0.1em -0.16em;
       transform: scaleY(.5);
       transform-origin: center;
-      transition: opacity 140ms ease, transform 140ms ease;
+      filter: blur(1.05px) url(#ink-bleed);
+      transition: opacity 140ms ease, transform 140ms ease, filter 140ms ease;
       will-change: transform;
       overflow-wrap: anywhere;
       text-wrap: wrap;
@@ -220,8 +233,9 @@
 
     .link-item:hover,
     .link-item:focus-visible {
-      opacity: 0.78;
+      opacity: 0.88;
       transform: translateY(-1px) scaleY(1.2);
+      filter: blur(0.65px) url(#ink-bleed);
     }
 
     .empty-state {
@@ -268,6 +282,7 @@
       text-transform: uppercase;
       transform: scaleX(0.82) scaleY(1.5);
       transform-origin: center;
+      text-shadow: var(--ink-bleed-body);
     }
 
     @keyframes shirt-spin {
@@ -304,6 +319,7 @@
       transform: scaleX(0.86) scaleY(1.25);
       transform-origin: center;
       text-align: center;
+      text-shadow: var(--ink-bleed-body);
     }
 
     .dispatch-form {
@@ -343,6 +359,7 @@
       text-transform: uppercase;
       padding: 8px 14px;
       cursor: pointer;
+      text-shadow: var(--ink-bleed-dark);
       transition: opacity 140ms ease;
     }
 
@@ -369,6 +386,15 @@
 </head>
 
 <body>
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden;pointer-events:none">
+    <defs>
+      <filter id="ink-bleed" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncA type="linear" slope="5.2" intercept="-1.7" />
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
   <main class="page">
     <img class="logo" id="logo" src="./logo_monu_12_compressed.jpg" alt="Artist logo">
     <!-- <img class="logo" id="logo" src="./logo_monu_12_compressed.jpg" alt="Artist logo"> -->

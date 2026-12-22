@@ -4,21 +4,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ÜTIL :: CLUB DEFENSE — FIELD GUIDE</title>
-  <meta name="description" content="Enemy dossier, counter-tactics, crew abilities, and Night Set rules for CLUB DEFENSE.">
+  <title>ÜTIL :: CLUB DEFENSE — FIELD MANUAL</title>
+  <meta name="description" content="Controls, offender profiles, crew abilities, perks, and club tour rules for CLUB DEFENSE.">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="../favicon.ico" sizes="any">
   <link rel="icon" href="../favicon.png" type="image/png">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=4">
 </head>
 
 <body class="guide-body">
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden;pointer-events:none">
+    <defs>
+      <filter id="ink-bleed" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncA type="linear" slope="5.2" intercept="-1.7" />
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
   <main class="guide-shell">
     <header class="guide-header">
       <div class="guide-brand">
         <img class="guide-skull" src="./assets/util_skull_bone.png" alt="ÜTIL">
         <div>
-          <div class="eyebrow">SCAFFOLD RIG 01 // FIELD MANUAL</div>
+          <div class="eyebrow">FIELD MANUAL</div>
           <h1 class="guide-title">CLUB DEFENSE GUIDE</h1>
         </div>
       </div>
@@ -31,25 +40,23 @@
     <section class="guide-section">
       <h2 class="guide-h2">01 // OBJECTIVE &amp; CONTROLS</h2>
       <p class="guide-intro">
-        Hold the floor from the catwalk above DJ Forest. Watch the dark crowd for glowing held items, behavior
-        tells, and anyone breaking the groove — zoom into your <strong>ADS Scope (RMB / F)</strong> to engage
-        <strong>Threat Optics</strong> for spotting back-row threats behind innocent dancers. Never hit innocent
-        dancers or <strong>DJ Forest</strong> (blinding Forest crashes the mix, costs -14% floor integrity, and
-        kills beat sync for 2.5s). If Floor Integrity dips <strong>below 33%</strong>, the crowd turns hostile and
-        hurls cans &amp; bottles at the stage — <strong>shoot them mid-air</strong> for a huge comeback rally!
+        Hold the floor from the catwalk. Neutralize offenders before Floor Integrity hits 0%.
+        Use the <strong>ADS Scope (RMB / F)</strong> to engage <strong>Threat Optics</strong> for back-row targets.
+        Do not shoot bystanders or the <strong>DJ</strong>. Blinding the DJ cuts integrity by 14% and disables beat sync for 2.5s.
+        Below <strong>33% integrity</strong>, the crowd throws cans and bottles. Shoot projectiles mid-air for +8% integrity; three intercepts in 11s trigger a +15% rally.
       </p>
       <div class="guide-controls">
-        <div><strong>LMB</strong> Strobe Fire (6–12 cell battery per club)</div>
-        <div><strong>RMB / F / SPACE</strong> Scope Zoom (Threat Optics)</div>
-        <div><strong>SHIFT</strong> Hold Breath (steady aim)</div>
-        <div><strong>A / D</strong> Fast lateral shift · wraps onto L/R ledges on Mutator &amp; Friedkreuz</div>
-        <div><strong>Q</strong> EQ Bass Kill (unlocks TRK 02)</div>
-        <div><strong>E</strong> Dispatch Security (unlocks TRK 03)</div>
-        <div><strong>C</strong> CO2 Air Cannon — clears fog, vape smoke &amp; mid-air bottles (unlocks TRK 03)</div>
-        <div><strong>G</strong> Floor Score Grenade (×2 per track · $650 to restock when empty)</div>
-        <div><strong>1–4</strong> Spend Cash on Live Perks (Fast Vent · Gatekeepers · Overclock · Pack-a-Strobe)</div>
-        <div><strong>R</strong> Reload · <strong>M</strong> Mute · <strong>P / ESC</strong> Pause &amp; Settings</div>
-        <div><strong>MOBILE</strong> Drag to aim · <strong>FIRE / TAP</strong> to shoot · <strong>&lt; / &gt;</strong> shift · tap ability/grenade pills · <strong>II</strong> pause</div>
+        <div><strong>LMB</strong> Fire (6–12 cells per club; on-beat refunds 1 cell)</div>
+        <div><strong>RMB / F / SPACE</strong> Scope (Threat Optics)</div>
+        <div><strong>SHIFT</strong> Hold breath</div>
+        <div><strong>A / D</strong> Lateral shift (wraps onto side ledges in Mutator and Friedkreuz)</div>
+        <div><strong>Q</strong> EQ Kill (TRK 02)</div>
+        <div><strong>E</strong> Security Dispatch (TRK 03)</div>
+        <div><strong>C</strong> Air Cannon (TRK 03)</div>
+        <div><strong>G</strong> Floor Score lure (2 per track; $650 restock when empty)</div>
+        <div><strong>1–4</strong> Buy perks with cash</div>
+        <div><strong>R</strong> Reload · <strong>M</strong> Mute · <strong>P / ESC</strong> Pause</div>
+        <div><strong>MOBILE</strong> Drag to aim · <strong>FIRE / TAP</strong> shoot · <strong>&lt; / &gt;</strong> shift · tap ability pills · <strong>II</strong> pause</div>
       </div>
     </section>
 
@@ -70,17 +77,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 01 · GEIGER &amp; UP · AMBER</div>
+              <div class="enemy-meta">TRK 01 · 1 HIT · AMBER</div>
               <h3 class="enemy-name">YAPPER</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Warm amber glow, soft amber floor ring, stiff face-to-face circle, pulsing <code>)))</code> waves, and loud chatter. <strong>No overhead chevron.</strong></dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>They never stop on their own. Left unchecked, a talking pair keeps dragging nearby dancers into a dead circle that kills the floor.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>Shoot <strong>anyone</strong> in the circle to break up the whole group at once. Hit <strong>[Q] EQ KILL</strong> to expose hidden talkers for bonus points.</dd>
+            <dt>TELL</dt>
+            <dd>Amber floor ring, face-to-face circle, pulsing <code>)))</code> waves, vocal chatter.</dd>
+            <dt>EFFECT</dt>
+            <dd>Recruits nearby dancers into a standing circle. Drains integrity until broken.</dd>
+            <dt>COUNTER</dt>
+            <dd>Shoot any member to break the full group. Use <strong>[Q] EQ KILL</strong> to expose talkers for bonus score.</dd>
           </dl>
         </article>
 
@@ -97,17 +104,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 01 · GEIGER &amp; UP · ICE BLUE</div>
+              <div class="enemy-meta">TRK 01 · 1 HIT · ICE BLUE</div>
               <h3 class="enemy-name">CAMERABUG</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Bright glowing smartphone held high overhead out of the dark crowd. Listen for the rising charge whine and watch the flash bulb start blinking.</dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Stands frozen filming the booth. Every flash blinds the room, ruins the mood, and drains Floor Integrity.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>Wait for or interrupt the blinking charge — hitting them right before the flash cancels it for a <code>FLASH DENIED</code> bonus and a refunded shot.</dd>
+            <dt>TELL</dt>
+            <dd>Raised phone screen, rising charge whine, blinking flash.</dd>
+            <dt>EFFECT</dt>
+            <dd>Periodic camera flashes drain integrity. Higher drain in Friedkreuz.</dd>
+            <dt>COUNTER</dt>
+            <dd>Shoot during the charge blink for <code>FLASH DENIED</code> and +1 cell refund.</dd>
           </dl>
         </article>
 
@@ -123,17 +130,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 01 · GEIGER &amp; UP · HOT ORANGE</div>
+              <div class="enemy-meta">TRK 01 · 1 HIT · ORANGE</div>
               <h3 class="enemy-name">MAIN CHAR</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Hot-orange glow, pulsing ring, small overhead marker, jumping and flailing both arms high over their head off-tempo.</dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Wild jumping and spinning ruins the hypnotic groove around them and drags down the floor.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>Use <strong>RMB / F</strong> scope + <strong>SHIFT</strong> hold breath to land a dead-center hit for a <code>PINNED</code> bonus.</dd>
+            <dt>TELL</dt>
+            <dd>Orange ring, overhead marker, arms raised, jumping off-beat.</dd>
+            <dt>EFFECT</dt>
+            <dd>Disrupts nearby dancers and drains integrity.</dd>
+            <dt>COUNTER</dt>
+            <dd>Use <strong>RMB / F</strong> scope and <strong>SHIFT</strong> for a center hit (<code>PINNED</code> bonus).</dd>
           </dl>
         </article>
 
@@ -150,17 +157,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 02 · CARGO &amp; UP · GOLD</div>
+              <div class="enemy-meta">TRK 02 · 1 HIT · GOLD</div>
               <h3 class="enemy-name">SPILLER</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Staggering sideways sloshing a bright glowing amber cup with foam rim out of the dark crowd.</dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Drops sticky amber puddles across the floor that trip up nearby dancers and steadily wear down the room.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>Take them out early before puddles pile up. Knocking out a Spiller helps clear recent spills faster.</dd>
+            <dt>TELL</dt>
+            <dd>Raised amber cup with foam rim, stumbling gait.</dd>
+            <dt>EFFECT</dt>
+            <dd>Drops puddles that trip dancers and add steady integrity drain.</dd>
+            <dt>COUNTER</dt>
+            <dd>Clear early to limit puddle buildup.</dd>
           </dl>
         </article>
 
@@ -177,17 +184,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 03 · RAZOR WIRE &amp; UP · CRIMSON</div>
+              <div class="enemy-meta">TRK 03 · 1 HIT · CRIMSON</div>
               <h3 class="enemy-name">CREEP</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Lurking male silhouette with a crimson floor ring hovering closely behind a stiffening pale-blue dancer who pulls arms tight and glances back.</dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Crowds a dancer relentlessly. Leave them unchecked too long and that dancer walks out, taking a chunk of Floor Integrity with them.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>Hit the <strong>crimson</strong> target (not the pale-blue dancer) or tap <strong>[E] DISPATCH</strong> to send Security right over for a <code>PROTECTED</code> bonus.</dd>
+            <dt>TELL</dt>
+            <dd>Crimson floor ring positioned behind a stiffened dancer looking back.</dd>
+            <dt>EFFECT</dt>
+            <dd>If ignored, the targeted dancer exits and drops integrity by 5%.</dd>
+            <dt>COUNTER</dt>
+            <dd>Hit the crimson target or use <strong>[E] DISPATCH</strong> for <code>PROTECTED</code> bonus.</dd>
           </dl>
         </article>
 
@@ -203,17 +210,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 04 · TRENCH &amp; UP · CYAN</div>
+              <div class="enemy-meta">TRK 04 · 1 HIT · CYAN</div>
               <h3 class="enemy-name">USB WANNABE</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Male flanker sneaking up the dark outer walls toward the booth stairs holding out a bright blinking electric-cyan USB stick &amp; lanyard.</dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Flanks around the pillars, climbs the side stairs, and rushes the decks behind DJ Forest — wrecking the mix and draining the floor fast.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>Lean along the catwalk with <strong>A / D</strong> to catch flanks early, or pop <strong>[C] FLOOD</strong> when the haze gets thick. Stopping them before they reach the booth earns <code>NOT ON LINEUP</code>.</dd>
+            <dt>TELL</dt>
+            <dd>Blinking cyan USB stick moving up outer flanks toward booth stairs.</dd>
+            <dt>EFFECT</dt>
+            <dd>Reaches the riser behind the decks, scrambles tempo, and drains integrity fast.</dd>
+            <dt>COUNTER</dt>
+            <dd>Shift with <strong>A / D</strong> to clear flanks or pop <strong>[C] AIR CANNON</strong>. Stop before the riser for <code>NOT ON LINEUP</code>.</dd>
           </dl>
         </article>
 
@@ -229,17 +236,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 04–05 · TRENCH/TANK · RED</div>
+              <div class="enemy-meta">TRK 04–05 · 1 HIT · RED</div>
               <h3 class="enemy-name">DECK RUSHER</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Bright signal-red glow, pulsing red ring, and a tall downward red chevron sprinting straight toward the front barrier gaps (<code>BREACH</code> alarm).</dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Rushes the front rail and shakes it hard, draining Floor Integrity quickly until knocked back.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>Blast them backward with your strobe (<code>DECK SAVED</code>) or tap <strong>[E] DISPATCH</strong> to have Security pull them off the rail.</dd>
+            <dt>TELL</dt>
+            <dd>Red glow, downward chevron, sprinting toward front rail gaps (<code>BREACH</code> alert).</dd>
+            <dt>EFFECT</dt>
+            <dd>Shakes the front barrier for rapid integrity drain.</dd>
+            <dt>COUNTER</dt>
+            <dd>Shoot to knock back (<code>DECK SAVED</code>) or use <strong>[E] DISPATCH</strong>.</dd>
           </dl>
         </article>
 
@@ -255,17 +262,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 01 · GEIGER &amp; UP · 1 HIT · COLD WHITE</div>
+              <div class="enemy-meta">TRK 01 · 1 HIT · WHITE</div>
               <h3 class="enemy-name">DOOMSCROLLER</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Standing dead still mid-floor staring straight down at a bright lowered phone screen at chest height. <strong>No camera flash or body glow.</strong></dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Freezes like a pole in the middle of the crowd, killing the momentum around them and slowly draining the floor.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>One clean shot clears them (<code>LOGGED OFF</code>). Good easy target for keeping your combo rolling.</dd>
+            <dt>TELL</dt>
+            <dd>Stationary mid-floor looking down at a lit chest-height phone screen.</dd>
+            <dt>EFFECT</dt>
+            <dd>Slow integrity drain; blocks floor movement.</dd>
+            <dt>COUNTER</dt>
+            <dd>Single shot clears target (<code>LOGGED OFF</code>).</dd>
           </dl>
         </article>
 
@@ -282,17 +289,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 02 · CARGO &amp; UP · 2 HITS · ACID LIME</div>
+              <div class="enemy-meta">TRK 02 · 2 HITS · ACID LIME</div>
               <h3 class="enemy-name">WIRED</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Bright glowing acid-lime rave shades, <strong>2 floating pips</strong>, and erratic high-speed darting across the dark floor.</dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Refuses to go down in one shot. Knock their shades off and they bolt even faster until you land a second hit.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>First hit pops the shades off (<code>SHADES OFF</code>); track the dash and land the second shot to clear them (<code>DE-SHADED</code>). <strong>Always drops a floating Power-Up</strong> (<code>MAX CELLS</code>, <code>BLACKOUT</code>, <code>2× CASH</code>, or <code>BOUNCER SWEEP</code>) — shoot the icon to collect!</dd>
+            <dt>TELL</dt>
+            <dd>Acid-lime shades, 2 HP markers, erratic dashes across the floor.</dd>
+            <dt>EFFECT</dt>
+            <dd>Survives hit 1 and increases speed after shades break.</dd>
+            <dt>COUNTER</dt>
+            <dd>Hit 1 pops shades (<code>SHADES OFF</code>). Hit 2 clears (<code>DE-SHADED</code>) and drops a shoot-to-collect power-up (<code>MAX CELLS</code>, <code>BLACKOUT</code>, <code>2× CASH</code>, or <code>BOUNCER SWEEP</code>).</dd>
           </dl>
         </article>
 
@@ -309,17 +316,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 02 · CARGO &amp; UP · 2 HITS · RAINBOW</div>
+              <div class="enemy-meta">TRK 02 · 2 HITS · RAINBOW</div>
               <h3 class="enemy-name">PLUR RAVER</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Female raver wearing ONLY a glowing rainbow mini-skirt, glowing rainbow crop top, and glowing rainbow glasses (natural dark body otherwise), <strong>2 floating pips</strong>, off-beat bouncing, and a loud speech bubble: <em>"THAT DROP SUCKED!"</em>, <em>"WHO HAS MOLLY?"</em>, <em>"WHERE'S THE EDM STAGE?"</em>, <em>"WHO IS THIS GUY?"</em></dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Wanders through the dark warehouse asking for mainstage drops and ruining the mood until removed.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>First shot knocks off her rainbow glasses (<code>GLASSES OFF</code>); second shot clears her (<code>WRONG STAGE</code>).</dd>
+            <dt>TELL</dt>
+            <dd>Rainbow attire and glasses, 2 HP markers, off-beat bounce, overhead speech bubble.</dd>
+            <dt>EFFECT</dt>
+            <dd>Wanders the floor draining integrity until removed.</dd>
+            <dt>COUNTER</dt>
+            <dd>Hit 1 pops glasses (<code>GLASSES OFF</code>). Hit 2 clears target (<code>WRONG STAGE</code>).</dd>
           </dl>
         </article>
 
@@ -335,17 +342,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 03 · RAZOR WIRE &amp; UP · 1 HIT · MAGENTA</div>
+              <div class="enemy-meta">TRK 03 · 1 HIT · MAGENTA</div>
               <h3 class="enemy-name">FAN CLACKER</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Giant glowing hot-magenta folding fan snapping sharply over the techno with a loud double <strong>CLACK-CLACK</strong>.</dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Clacks straight over the music off-beat, killing the groove and draining the floor.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>Follow the sound to the magenta fan. Hitting them <strong>on beat</strong> awards <code>FAN BANNED</code> and refunds a shot.</dd>
+            <dt>TELL</dt>
+            <dd>Magenta folding fan, audible double clack off-beat.</dd>
+            <dt>EFFECT</dt>
+            <dd>Off-beat clacks drain integrity.</dd>
+            <dt>COUNTER</dt>
+            <dd>Track the sound. On-beat hit awards <code>FAN BANNED</code> and +1 cell refund.</dd>
           </dl>
         </article>
 
@@ -363,17 +370,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 03 · RAZOR WIRE &amp; UP · 3 HITS · STEEL</div>
+              <div class="enemy-meta">TRK 03 · 3 HITS · STEEL</div>
               <h3 class="enemy-name">THE PLOW</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Towering 1.32× male giant with <strong>3 floating pips</strong> and silver floor ring marching straight from the back wall toward the rail.</dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Bulldozes straight through the dancefloor shoving dancers aside. If he reaches the front rail, he wears down the floor fast.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>Shoot <strong>on beat</strong> to stagger him back and crack two pips at once, then finish him off (<code>PLOW STOPPED</code>). Or send <strong>[E] DISPATCH</strong> to clear him immediately.</dd>
+            <dt>TELL</dt>
+            <dd>Large silhouette, silver ring, 3 HP markers, marches straight from rear wall toward rail.</dd>
+            <dt>EFFECT</dt>
+            <dd>Shoves dancers sideways and drains integrity at the rail.</dd>
+            <dt>COUNTER</dt>
+            <dd>On-beat hits deal 2 damage and push back (<code>PLOW STOPPED</code>). Or clear immediately with <strong>[E] DISPATCH</strong>.</dd>
           </dl>
         </article>
 
@@ -389,17 +396,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 04 · TRENCH &amp; UP · 2 HITS · FIERY ORANGE</div>
+              <div class="enemy-meta">TRK 04 · 2 HITS · ORANGE</div>
               <h3 class="enemy-name">MOSH BRO</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Broad male spinner flailing arms straight out with <strong>2 floating pips</strong> and orange floor ring, carving a massive empty hole in the crowd around him.</dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Shoves nearby dancers away in every direction and empties out the center of the floor.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>First hit shoves him back (<code>SHOVED BACK</code>); hit him again or send <strong>[E] DISPATCH</strong> straight into the pit.</dd>
+            <dt>TELL</dt>
+            <dd>Broad silhouette, orange ring, 2 HP markers, arms extended while spinning.</dd>
+            <dt>EFFECT</dt>
+            <dd>Pushes surrounding dancers outward and empties center floor.</dd>
+            <dt>COUNTER</dt>
+            <dd>Shoot twice (<code>SHOVED BACK</code> on hit 1) or use <strong>[E] DISPATCH</strong>.</dd>
           </dl>
         </article>
 
@@ -416,17 +423,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 03 · RAZOR WIRE &amp; UP · 1 HIT · EMERALD</div>
+              <div class="enemy-meta">TRK 03 · 1 HIT · EMERALD</div>
               <h3 class="enemy-name">LASER GUY</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Male offender holding a glowing emerald laser pointer pen, sweeping a bright green beam straight up at your catwalk with a sharp rising whine.</dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Locks his laser directly onto your scope lens, flooding your screen with blinding green glare until you break line of sight or take him out.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>Trace the green beam right back to his hand for <code>BEAM CUT</code> (+1 cell refund), or <strong>strafe A / D</strong> to dodge the beam and force him to re-aim.</dd>
+            <dt>TELL</dt>
+            <dd>Green beam sweeping upward toward the catwalk with rising whine.</dd>
+            <dt>EFFECT</dt>
+            <dd>Locked beam blinds optics with green glare.</dd>
+            <dt>COUNTER</dt>
+            <dd>Trace beam to source (<code>BEAM CUT</code>, +1 cell refund) or strafe <strong>A / D</strong> to break lock.</dd>
           </dl>
         </article>
 
@@ -441,17 +448,17 @@
               </svg>
             </div>
             <div>
-              <div class="enemy-meta">TRK 02 · CARGO &amp; UP · 1 HIT · ICE VAPOR</div>
+              <div class="enemy-meta">TRK 02 · 1 HIT · ICE VAPOR</div>
               <h3 class="enemy-name">VAPE CLOUD</h3>
             </div>
           </div>
           <dl class="enemy-dl">
-            <dt>VISUAL / AUDIO TELL</dt>
-            <dd>Glowing cyan-blue LED vape pen lifted to mouth, exhaling dense localized 3D smoke clouds that obscure nearby dancers and offenders.</dd>
-            <dt>WHAT THEY DO</dt>
-            <dd>Screens high-priority threats behind thick plumes of smoke right across your sightlines.</dd>
-            <dt>HOW TO COMBAT</dt>
-            <dd>Snipe them early (<code>NO VAPING</code>), wrap onto a side ledge to shoot around the cloud, or blast <strong>[C] AIR CANNON</strong> to scatter every smoke cloud instantly.</dd>
+            <dt>TELL</dt>
+            <dd>Cyan-blue vape LED raised to mouth, exhaling dense smoke plumes.</dd>
+            <dt>EFFECT</dt>
+            <dd>Smoke obscures dancers and offenders behind it.</dd>
+            <dt>COUNTER</dt>
+            <dd>Shoot early (<code>NO VAPING</code>), flank from side ledges, or disperse with <strong>[C] AIR CANNON</strong>.</dd>
           </dl>
         </article>
 
@@ -459,59 +466,59 @@
     </section>
 
     <section class="guide-section">
-      <h2 class="guide-h2">03 // CREW ABILITIES &amp; TACTICAL GEAR</h2>
+      <h2 class="guide-h2">03 // ABILITIES &amp; PERKS</h2>
       <div class="ability-grid">
         <div class="ability-card">
           <div class="ab-card-head"><span class="ab-key">Q</span> <strong>EQ BASS KILL</strong> <span class="ab-unlock">TRK 02</span></div>
-          <p>Drops the bass out briefly and dims the room. Yappers stand out over the silence with louder chatter — clear them for <strong>CAUGHT IN 4K</strong>.</p>
+          <p>Cuts bass for 2.8s and amplifies yapper chatter. Clearing a yapper during the kill awards <strong>CAUGHT IN 4K</strong>.</p>
         </div>
         <div class="ability-card">
           <div class="ab-card-head"><span class="ab-key">E</span> <strong>SECURITY DISPATCH</strong> <span class="ab-unlock">TRK 03</span></div>
-          <p>Sends Security straight after whoever is near your crosshair (or the most urgent threat) to haul them out on the spot. Works great on Creeps, Rushers, and heavy targets.</p>
+          <p>Dispatches security to remove the offender nearest the reticle or highest threat. Clears multi-hit targets immediately.</p>
         </div>
         <div class="ability-card">
           <div class="ab-card-head"><span class="ab-key">C</span> <strong>CO2 AIR CANNON</strong> <span class="ab-unlock">TRK 03</span></div>
-          <p>Blasts a pressurized air wave across the room — slashing club fog down to 16% for 6 seconds, blowing away all Vape Clouds, deflecting mid-air bottles, and lighting up offender rings.</p>
+          <p>Runs 6.2s. Clears haze and smoke plumes, deflects airborne bottles (+4% integrity each), and lights offender rings.</p>
         </div>
         <div class="ability-card">
-          <div class="ab-card-head"><span class="ab-key">G</span> <strong>FLOOR SCORE (×2)</strong> <span class="ab-unlock">ALL TRACKS</span></div>
-          <p>Limited FPS grenade (2 per track, or $650 to restock when empty). Tosses a glowing white-powder ziplock baggie onto the dancefloor — roaming offenders halt their drain and huddle over it for easy <strong>FLOOR SCORE</strong> multi-clears.</p>
+          <div class="ab-card-head"><span class="ab-key">G</span> <strong>FLOOR SCORE</strong> <span class="ab-unlock">ALL TRACKS</span></div>
+          <p>2 charges per track ($650 restock when empty). Drops a lure that pauses drain and draws roaming offenders together. Ignored by Rushers, USB Wannabes, and Laser Guys.</p>
         </div>
         <div class="ability-card">
-          <div class="ab-card-head"><span class="ab-key">1–4</span> <strong>LIVE PERKS (CASH $)</strong> <span class="ab-unlock">MID-RUN</span></div>
-          <p>Every hit earns spendable <strong>Cash ($)</strong> without reducing your leaderboard score. Spend during breakdown breathers on <strong>[1] FAST VENT</strong> (2× reload), <strong>[2] GATEKEEPERS</strong> (un-hit regulars slow &amp; shame nearby offenders — unless you friendly-fire them!), <strong>[3] OVERCLOCK</strong> (+1 armor crack), and <strong>[4] PACK-A-STROBE</strong> (pierces bystanders +2 cells +25% score).</p>
+          <div class="ab-card-head"><span class="ab-key">1–4</span> <strong>PERKS (CASH $)</strong> <span class="ab-unlock">MID-RUN</span></div>
+          <p>Hits grant cash 1:1 without reducing score. <strong>[1] FAST VENT ($1000)</strong> 2× reload + refill. <strong>[2] GATEKEEPERS ($1400)</strong> un-hit regulars slow and clear nearby offenders; friendly fire disables nearby regulars. <strong>[3] OVERCLOCK ($1800)</strong> +1 armor crack per shot. <strong>[4] PACK-A-STROBE ($3000)</strong> pierces bystanders, +2 cells, +25% score and cash.</p>
         </div>
       </div>
     </section>
 
     <section class="guide-section">
-      <h2 class="guide-h2">04 // SCORING &amp; NIGHT SET</h2>
+      <h2 class="guide-h2">04 // SCORING &amp; CLUB TOUR</h2>
       <div class="guide-two">
         <div class="guide-box">
-          <h3>BONUS TIPS</h3>
+          <h3>SCORING MODIFIERS</h3>
           <ul>
-            <li><strong>ON BEAT:</strong> Fire as the reticle ring glows orange on the kick to multiply your score and refund a shot.</li>
-            <li><strong>PINNED:</strong> Clean center hits pay extra.</li>
-            <li><strong>DROP:</strong> Heavy drops double your hit points.</li>
-            <li><strong>COMBO:</strong> Stack clean hits without blinding innocent dancers.</li>
+            <li><strong>ON BEAT:</strong> Fire on the orange kick pulse for 1.5× score and +1 cell refund.</li>
+            <li><strong>PINNED:</strong> Center hit for 1.25× score.</li>
+            <li><strong>DROP:</strong> Active drops apply 2× score.</li>
+            <li><strong>COMBO:</strong> Consecutive clean hits build multiplier.</li>
+            <li><strong>NO PHOTOS:</strong> In Friedkreuz, Camerabugs drain 1.65× and grant bonus score on interrupt.</li>
           </ul>
         </div>
         <div class="guide-box">
-          <h3>PLAY NIGHT (6-TRK MIX)</h3>
+          <h3>CLUB TOUR</h3>
           <ol>
-            <li><strong>02:00 GEIGER</strong> — Yappers · Camerabugs · Doomscrollers</li>
-            <li><strong>02:45 CARGO</strong> — + Spillers · Wired · PLUR · <code>[Q] EQ KILL</code></li>
-            <li><strong>03:30 RAZOR WIRE</strong> — + Creeps · The Plow · Clacker · <code>[E] DISPATCH</code></li>
-            <li><strong>04:15 TRENCH</strong> — + USB Wannabe · Mosh Bro · <code>[C] FLOOD</code></li>
-            <li><strong>05:00 TANK</strong> — Full crowd + Deck Rushers (Clear TRK 01–04)</li>
-            <li><strong>05:45 CORRODED</strong> — Keep the floor strong through Tank</li>
+            <li><strong>WAREHOUSE:</strong> 5 tracks, 6 cells. Unlocks BÜNKER and Custom Set.</li>
+            <li><strong>BÜNKER:</strong> 4 tracks, 8 cells. Low ceiling, tight flanks.</li>
+            <li><strong>MUTATOR:</strong> 4 tracks, 10 cells. Side ledges via <code>A / D</code>.</li>
+            <li><strong>FRIEDKREUZ:</strong> 4 tracks, 12 cells. Side galleries via <code>A / D</code>; <code>NO PHOTOS</code>.</li>
+            <li><strong>CORRODED:</strong> Encore track. Unlocked after clearing all 4 clubs.</li>
           </ol>
         </div>
       </div>
     </section>
 
     <footer class="guide-footer">
-      <a class="btn btn-primary" href="./">LAUNCH CLUB DEFENSE</a>
+      <a class="btn btn-primary" href="./">← PLAY CLUB DEFENSE</a>
       <a class="back-link" href="../">← ÜTIL.COM</a>
     </footer>
   </main>

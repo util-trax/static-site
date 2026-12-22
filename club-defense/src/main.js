@@ -1086,8 +1086,8 @@ async function resolveVaultTransition(nextLvl, showNow = false) {
       eyebrow: nextLvl.id === "tank" ? "NIGHT 01 CLEARED" : `${nextLvl.code} // ACCESS GRANTED`,
       title: nextLvl.title,
       message: nextLvl.id === "tank"
-        ? "CLEAR CONFIRMED. BÜNKER & CUSTOM SET UNLOCKED! (TANK R2 PREVIEW PENDING — RELEASES DEC 25.)"
-        : "CLEAR CONFIRMED. CORRODED R2 PREVIEW PENDING UPLOAD.",
+        ? "WAREHOUSE CLEARED. BÜNKER & CUSTOM SET UNLOCKED. TANK RELEASES DEC 25."
+        : "CLEAR CONFIRMED. CORRODED PREVIEW NOT YET AVAILABLE.",
       buttonLabel: nextVenue ? "ENTER BÜNKER" : "BACK TO TITLE",
       actionMode: nextVenue ? "next_venue" : "title",
       nextVenueId: nextVenue,
@@ -1099,8 +1099,8 @@ async function resolveVaultTransition(nextLvl, showNow = false) {
       eyebrow: nextLvl.id === "tank" ? "NIGHT 01 CLEARED" : `${nextLvl.code} // VAULT`,
       title: nextLvl.title,
       message: nextLvl.id === "tank"
-        ? "TRK 01–04 CLEARED. BÜNKER & CUSTOM SET UNLOCKED! (SIGNED R2 STREAM FOR TANK ACTIVATES ON CLOUDFLARE PAGES.)"
-        : "SIGNED R2 VAULT STREAM REQUIRED ON CLOUDFLARE PAGES TO DECRYPT CORRODED.",
+        ? "TRK 01–04 CLEARED. BÜNKER & CUSTOM SET UNLOCKED. TANK PREVIEW UNAVAILABLE IN THIS BUILD."
+        : "CORRODED PREVIEW UNAVAILABLE IN THIS BUILD.",
       buttonLabel: nextVenue ? "ENTER BÜNKER" : "BACK TO TITLE",
       actionMode: nextVenue ? "next_venue" : "title",
       nextVenueId: nextVenue,
@@ -1156,9 +1156,9 @@ async function launchCorrodedEncore() {
     eyebrow: "ALL 4 CLUBS CLEARED // ENCORE",
     title: "CORRODED",
     message: res.reason === "offline_local" || res.reason === "vault_unconfigured"
-      ? "ALL 4 CLUBS CLEARED! SIGNED R2 VAULT STREAM ACTIVATES ON CLOUDFLARE PAGES (RELEASES JAN 29)."
+      ? "ALL 4 CLUBS CLEARED. CORRODED RELEASES JAN 29."
       : res.ok && !res.previewAvailable
-        ? "ACCESS GRANTED! CORRODED PREVIEW PENDING R2 VAULT UPLOAD."
+        ? "ACCESS GRANTED. CORRODED PREVIEW NOT YET AVAILABLE."
         : corroded.unlockRule,
     buttonLabel: "BACK TO TITLE",
     actionMode: "title",
@@ -1531,7 +1531,7 @@ function fireWeapon() {
     hitmarkerIsFriendly = true;
     hitmarkerIsCrit = false;
     spawnWorldPop(res.djHitPos, `BLINDED DJ -${djPen}`, "-14% VIBE · NO BEAT SYNC", "bad");
-    pushCallout("!! YOU BLINDED DJ FOREST (-14% VIBE) !!", "bad");
+    pushCallout("!! DJ BLINDED (-14% VIBE) !!", "bad");
     if (res.autoReload && rifle.startReload()) audio.playReload();
     return;
   }
@@ -2491,7 +2491,7 @@ LEVELS.forEach((lvl) => {
         title: lvl.title,
         message: isVaultLocked
           ? `${lvl.unlockRule}`
-          : "RELEASE DATE PASSED — PLAY WAREHOUSE OR CHECK R2 VAULT ENDPOINT.",
+          : "RELEASED. PLAY WAREHOUSE TO ACCESS.",
         buttonLabel: "PLAY WAREHOUSE",
         actionMode: "night",
       });

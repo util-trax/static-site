@@ -24,7 +24,7 @@
 club-defense/
 ├── index.html          # Shell HTML, overlays (title/pause/summary/vault/game-over), HUD, ADS scope
 ├── guide.html          # Standalone Field Guide page (all 13 enemy tells/counters, crew abilities, Night Set rules)
-├── styles.css          # Brutalist ÜTIL UI (#000 / #f4efe8 / #b6b6b6 / #6e6e6e / #ff3614, Impact / Arial Narrow)
+├── styles.css          # Brutalist ÜTIL UI (#000 / #f4efe8 / #b6b6b6 / #6e6e6e / #ff3614, compressed Impact + tall Arial Narrow + SVG #ink-bleed filter)
 ├── AGENTS.md           # This file (symlinked as GEMINI.md)
 ├── vendor/
 │   └── three.module.min.js   # Three.js r168 self-contained ESM
