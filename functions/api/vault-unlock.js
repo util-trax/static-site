@@ -90,6 +90,10 @@ export async function onRequestPost(context) {
         return jsonResponse({ ok: false, reason: "run_too_short", released: false }, 403);
       }
 
+      if (meta.requireAllVenues && !body.allVenuesCleared) {
+        return jsonResponse({ ok: false, reason: "venues_incomplete", released: false }, 403);
+      }
+
       const vibe = Number(body.vibe);
       const score = Number(body.score);
       if (!Number.isFinite(vibe) || vibe < meta.minVibe) {

@@ -1,5 +1,6 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { STROBE_BEAM } from "./levels.js";
+import { CLUB_BOUNDS } from "./club.js";
 
 /**
  * First-person Prone Ghillie Nest + MGS PSG1/M24-inspired tactical Strobe Rifle.
@@ -137,17 +138,35 @@ export function createStrobeRifle(scene, camera, textures) {
   apRing.position.set(0, 0.062, -0.53);
   gunGroup.add(apRing);
 
-  // Recessed rear capacitor housing + 6 cleanly spaced compact charge pips
-  const gaugeTray = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.012, 0.026), new THREE.MeshBasicMaterial({ color: 0x101417 }));
+  // Recessed rear capacitor housing + dynamic N-cell charge pips (scales per venue: 6 -> 8 -> 10 -> 12!)
+  const gaugeTray = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.012, 0.026), new THREE.MeshBasicMaterial({ color: 0x101417 }));
   gaugeTray.position.set(0, 0.056, 0.15);
   gunGroup.add(gaugeTray);
-  const pipMats = [];
-  for (let i = 0; i < 6; i++) {
-    const pm = new THREE.MeshBasicMaterial({ color: 0xbcb6ac });
-    const pip = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.006, 0.014), pm);
-    pip.position.set(-0.036 + i * 0.0144, 0.064, 0.15);
-    gunGroup.add(pip);
-    pipMats.push(pm);
+  const pipGroup = new THREE.Group();
+  gunGroup.add(pipGroup);
+  let pipMats = [];
+  let pipMeshes = [];
+
+  function rebuildPipMeshes(count) {
+    pipMeshes.forEach((m) => {
+      pipGroup.remove(m);
+      m.geometry.dispose();
+    });
+    pipMats.forEach((m) => m.dispose());
+    pipMeshes = [];
+    pipMats = [];
+    const span = 0.086;
+    const step = count > 1 ? span / (count - 1) : 0;
+    const pipW = Math.max(0.0042, Math.min(0.0082, step * 0.62));
+    for (let i = 0; i < count; i++) {
+      const pm = new THREE.MeshBasicMaterial({ color: 0xbcb6ac });
+      const pip = new THREE.Mesh(new THREE.BoxGeometry(pipW, 0.006, 0.014), pm);
+      const x = count > 1 ? -span * 0.5 + i * step : 0;
+      pip.position.set(x, 0.064, 0.15);
+      pipGroup.add(pip);
+      pipMats.push(pm);
+      pipMeshes.push(pip);
+    }
   }
 
   // World-space strobe beam discharge visual
@@ -184,12 +203,42 @@ export function createStrobeRifle(scene, camera, textures) {
 
   let beamTimer = 0;
   let recoil = 0;
-  const maxAmmo = 6;
+  let maxAmmo = 6;
   let ammo = 6;
   let reloading = false;
   let reloadTimer = 0;
   let cooldownTimer = 0;
-  const reloadDuration = 1.25;
+  let reloadDuration = 1.25;
+  let packAStrobe = false;
+
+  rebuildPipMeshes(maxAmmo);
+
+  function setMaxAmmo(nextMax) {
+    const clamped = Math.max(4, Math.min(18, Math.round(nextMax || 6)));
+    if (clamped !== maxAmmo) {
+      maxAmmo = clamped;
+      rebuildPipMeshes(maxAmmo);
+    }
+    ammo = maxAmmo;
+    reloading = false;
+    reloadTimer = 0;
+  }
+
+  function setFastVent(enabled) {
+    reloadDuration = enabled ? 0.56 : 1.25;
+  }
+
+  function setPackAStrobe(enabled) {
+    packAStrobe = Boolean(enabled);
+    accentMat.color.setHex(packAStrobe ? 0x38f6ff : 0xff3c1a);
+    lensMat.color.setHex(packAStrobe ? 0xffe898 : 0xf0ece4);
+  }
+
+  function refillFull() {
+    ammo = maxAmmo;
+    reloading = false;
+    reloadTimer = 0;
+  }
 
   function startReload() {
     if (reloading || ammo >= maxAmmo) return false;
@@ -217,6 +266,8 @@ export function createStrobeRifle(scene, camera, textures) {
     cooldownTimer = 0;
     beamTimer = 0;
     recoil = 0;
+    reloadDuration = 1.25;
+    setPackAStrobe(false);
     beamMesh.visible = false;
     haloBeam.visible = false;
     impactLight.intensity = 0;
@@ -240,10 +291,11 @@ export function createStrobeRifle(scene, camera, textures) {
     orient(beamMesh, 1.0);
     orient(haloBeam, 1.65 + fogDensity * 18);
 
-    beamMat.color.setHex(onBeat ? 0xfff0c8 : 0xf8f6f2);
+    beamMat.color.setHex(packAStrobe ? (onBeat ? 0xffe478 : 0x62f4ff) : (onBeat ? 0xfff0c8 : 0xf8f6f2));
     beamMat.opacity = onBeat ? 0.96 : 0.85;
-    haloBeamMat.opacity = Math.min(0.48, (onBeat ? 0.24 : 0.16) + fogDensity * 3.8);
-    impactLight.color.setHex(onBeat ? 0xffe8b0 : 0xffffff);
+    haloBeamMat.color.setHex(packAStrobe ? 0x58ecff : 0xdfe6ea);
+    haloBeamMat.opacity = Math.min(0.52, (onBeat ? 0.24 : 0.16) + fogDensity * 3.8 + (packAStrobe ? 0.10 : 0));
+    impactLight.color.setHex(packAStrobe ? 0xffe688 : (onBeat ? 0xffe8b0 : 0xffffff));
     impactLight.position.copy(hitPoint).add(new THREE.Vector3(0, 0.9, 0));
     impactLight.intensity = (onBeat ? 6.2 : 4.2) * beam.intensity;
 
@@ -251,7 +303,40 @@ export function createStrobeRifle(scene, camera, textures) {
     recoil = onBeat ? 0.105 : 0.085;
   }
 
-  function tryFire(cameraObj, dancers, fogDensity, onBeat = false) {
+  /** Intersect ray with vertical concrete pillars in XZ so side-ledge flanking matters! */
+  function intersectNearestPillar(ray, pillars) {
+    if (!Array.isArray(pillars) || pillars.length === 0) return null;
+    const ox = ray.origin.x;
+    const oz = ray.origin.z;
+    const dx = ray.direction.x;
+    const dz = ray.direction.z;
+    const a = dx * dx + dz * dz;
+    if (a < 1e-6) return null;
+    let bestT = Infinity;
+    for (const p of pillars) {
+      const r = p.r * 0.92;
+      const fx = ox - p.x;
+      const fz = oz - p.z;
+      const b = 2 * (fx * dx + fz * dz);
+      const c = fx * fx + fz * fz - r * r;
+      const disc = b * b - 4 * a * c;
+      if (disc < 0) continue;
+      const sq = Math.sqrt(disc);
+      const t = (-b - sq) / (2 * a);
+      if (t > 0.35 && t < bestT) {
+        const py = ray.origin.y + ray.direction.y * t;
+        if (py >= 0 && py <= (CLUB_BOUNDS.ceilingY || 18)) {
+          bestT = t;
+        }
+      }
+    }
+    if (!Number.isFinite(bestT)) return null;
+    const pos = new THREE.Vector3();
+    ray.at(bestT, pos);
+    return { dist: bestT, pos };
+  }
+
+  function tryFire(cameraObj, dancers, fogDensity, onBeat = false, opts = {}) {
     if (reloading || cooldownTimer > 0) return { fired: false, reason: "busy" };
     const beam = STROBE_BEAM;
     if (ammo < beam.cost) return { fired: false, reason: "empty" };
@@ -265,11 +350,111 @@ export function createStrobeRifle(scene, camera, textures) {
     const chestPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.05);
     const hitPoint = new THREE.Vector3();
     if (!ray.ray.intersectPlane(chestPlane, hitPoint)) {
-      ray.ray.at(24, hitPoint);
+      ray.ray.at(28, hitPoint);
     }
-    hitPoint.x = Math.max(-12.6, Math.min(12.6, hitPoint.x));
-    hitPoint.z = Math.max(-12.2, Math.min(17.5, hitPoint.z));
-    hitPoint.y = Math.max(0.2, Math.min(9.5, hitPoint.y));
+    hitPoint.x = Math.max(CLUB_BOUNDS.roomMinX + 0.4, Math.min(CLUB_BOUNDS.roomMaxX - 0.4, hitPoint.x));
+    hitPoint.z = Math.max(CLUB_BOUNDS.roomMinZ + 0.4, Math.min(CLUB_BOUNDS.roomMaxZ - 0.4, hitPoint.z));
+    hitPoint.y = Math.max(0.2, Math.min((CLUB_BOUNDS.ceilingY || 12) - 0.5, hitPoint.y));
+
+    const pillarHit = intersectNearestPillar(ray.ray, opts.pillars ?? CLUB_BOUNDS.pillars);
+    const maxClearDist = pillarHit ? pillarHit.dist + 0.12 : Infinity;
+
+    // Check mid-air thrown cans/bottles FIRST (generous 0.68m hit sphere for clutch intercepts!)
+    if (Array.isArray(opts.projectiles) && opts.projectiles.length > 0) {
+      const tmpProjClosest = new THREE.Vector3();
+      let bestProj = null;
+      let bestProjDist = Infinity;
+      for (const proj of opts.projectiles) {
+        if (!proj || proj.dead) continue;
+        ray.ray.closestPointToPoint(proj.pos, tmpProjClosest);
+        const along = tmpProjClosest.clone().sub(ray.ray.origin).dot(ray.ray.direction);
+        if (along < 0.45) continue;
+        const dRay = tmpProjClosest.distanceTo(proj.pos);
+        const camDist = ray.ray.origin.distanceTo(proj.pos);
+        if (dRay <= 0.68 && camDist <= maxClearDist && camDist < bestProjDist) {
+          bestProjDist = camDist;
+          bestProj = proj;
+        }
+      }
+      if (bestProj) {
+        hitPoint.copy(bestProj.pos);
+        fireVisual(hitPoint, beam, fogDensity, true);
+        return {
+          fired: true,
+          beam,
+          onBeat,
+          hits: [],
+          hitProjectile: bestProj,
+          hitPowerup: null,
+          hitDj: false,
+          blockedByPillar: false,
+          hitPoint,
+          autoReload: ammo === 0,
+        };
+      }
+    }
+
+    // Check shoot-to-collect Floating Floor Power-Ups (dropped by WIRED!)
+    if (Array.isArray(opts.powerups) && opts.powerups.length > 0) {
+      const tmpPuClosest = new THREE.Vector3();
+      let bestPu = null;
+      let bestPuDist = Infinity;
+      for (const pu of opts.powerups) {
+        if (!pu || pu.dead) continue;
+        ray.ray.closestPointToPoint(pu.pos, tmpPuClosest);
+        const along = tmpPuClosest.clone().sub(ray.ray.origin).dot(ray.ray.direction);
+        if (along < 0.45) continue;
+        const dRay = tmpPuClosest.distanceTo(pu.pos);
+        const camDist = ray.ray.origin.distanceTo(pu.pos);
+        if (dRay <= 0.78 && camDist <= maxClearDist && camDist < bestPuDist) {
+          bestPuDist = camDist;
+          bestPu = pu;
+        }
+      }
+      if (bestPu) {
+        hitPoint.copy(bestPu.pos);
+        fireVisual(hitPoint, beam, fogDensity, true);
+        return {
+          fired: true,
+          beam,
+          onBeat,
+          hits: [],
+          hitProjectile: null,
+          hitPowerup: bestPu,
+          hitDj: false,
+          blockedByPillar: false,
+          hitPoint,
+          autoReload: ammo === 0,
+        };
+      }
+    }
+
+    // Check DJ Forest hit first (all stages — especially tense on BÜNKER behind DJ!)
+    let djHit = null;
+    if (opts.dj?.rig?.root) {
+      const djPos = opts.dj.rig.root.position;
+      const djChest = new THREE.Vector3(djPos.x, djPos.y + 1.24, djPos.z);
+      const djHead = new THREE.Vector3(djPos.x, djPos.y + 1.72, djPos.z);
+      const tmpClosest = new THREE.Vector3();
+      const fwdDir = ray.ray.direction;
+
+      ray.ray.closestPointToPoint(djChest, tmpClosest);
+      const tChest = tmpClosest.clone().sub(ray.ray.origin).dot(fwdDir);
+      const dChest = tChest > 0.6 ? tmpClosest.distanceTo(djChest) : Infinity;
+
+      ray.ray.closestPointToPoint(djHead, tmpClosest);
+      const tHead = tmpClosest.clone().sub(ray.ray.origin).dot(fwdDir);
+      const dHead = tHead > 0.6 ? tmpClosest.distanceTo(djHead) : Infinity;
+
+      const distToDj = Math.min(dChest, dHead);
+      if (distToDj <= 0.35) {
+        const bestDjPt = dHead < dChest ? djHead : djChest;
+        const djCamDist = ray.ray.origin.distanceTo(bestDjPt);
+        if (djCamDist <= maxClearDist) {
+          djHit = { distToRay: distToDj, camDist: djCamDist, hitPos: bestDjPt };
+        }
+      }
+    }
 
     const hits = [];
     const chestPt = new THREE.Vector3();
@@ -295,10 +480,12 @@ export function createStrobeRifle(scene, camera, textures) {
       const hitThreshold = beam.worldRadius + (d.isOffender ? 0.16 : -0.06);
       if (distToRay <= hitThreshold) {
         bestPt.copy(dHead < dChest ? headPt : chestPt);
+        const camDist = ray.ray.origin.distanceTo(bestPt);
+        if (camDist > maxClearDist) continue;
         hits.push({
           dancer: d,
           distToRay,
-          camDist: ray.ray.origin.distanceTo(bestPt),
+          camDist,
           isCrit: d.isOffender && distToRay <= beam.critRadius,
           hitPos: bestPt.clone(),
         });
@@ -307,7 +494,12 @@ export function createStrobeRifle(scene, camera, textures) {
 
     // Core-first, depth-aware sorting: foreground core targets block people
     // behind them; slightly off-axis bystanders don't steal tight offender aim.
+    // With PACK-A-STROBE, the upgraded xenon beam pierces straight past innocent
+    // bystanders to nail any offender lined up along the ray!
     hits.sort((a, b) => {
+      if (packAStrobe && a.dancer.isOffender !== b.dancer.isOffender) {
+        return a.dancer.isOffender ? -1 : 1;
+      }
       const aCore = a.distToRay <= 0.36;
       const bCore = b.distToRay <= 0.36;
       if (aCore !== bCore) return aCore ? -1 : 1;
@@ -319,8 +511,32 @@ export function createStrobeRifle(scene, camera, textures) {
       return a.distToRay - b.distToRay;
     });
 
+    // DJ Forest sits in front of the floor — if your beam passes through Forest first, you blind him!
+    if (djHit && (hits.length === 0 || djHit.camDist < hits[0].camDist + 0.35)) {
+      hitPoint.copy(djHit.hitPos);
+      fireVisual(hitPoint, beam, fogDensity, false);
+      return {
+        fired: true,
+        beam,
+        onBeat: false,
+        hits: [],
+        hitDj: true,
+        djHitPos: djHit.hitPos,
+        blockedByPillar: false,
+        hitPoint,
+        autoReload: ammo === 0,
+      };
+    }
+
+    let blockedByPillar = false;
     if (hits.length > 0) {
       hitPoint.copy(hits[0].hitPos);
+    } else if (pillarHit) {
+      const planeDist = ray.ray.origin.distanceTo(hitPoint);
+      if (pillarHit.dist < planeDist) {
+        hitPoint.copy(pillarHit.pos);
+        blockedByPillar = true;
+      }
     }
 
     fireVisual(hitPoint, beam, fogDensity, onBeat);
@@ -330,6 +546,8 @@ export function createStrobeRifle(scene, camera, textures) {
       beam,
       onBeat,
       hits,
+      hitDj: false,
+      blockedByPillar,
       hitPoint,
       autoReload: ammo === 0,
     };
@@ -376,9 +594,9 @@ export function createStrobeRifle(scene, camera, textures) {
 
     for (let i = 0; i < maxAmmo; i++) {
       if (reloading) {
-        pipMats[i].color.setHex(Math.sin(elapsedSec * 20 + i) > 0 ? 0xff3c1a : 0x22282b);
+        pipMats[i].color.setHex(Math.sin(elapsedSec * 20 + i) > 0 ? (packAStrobe ? 0x38f6ff : 0xff3c1a) : 0x22282b);
       } else {
-        pipMats[i].color.setHex(i < ammo ? 0xbcb6ac : 0x262c30);
+        pipMats[i].color.setHex(i < ammo ? (packAStrobe ? 0x8ef8ff : 0xbcb6ac) : 0x262c30);
       }
     }
   }
@@ -389,11 +607,16 @@ export function createStrobeRifle(scene, camera, textures) {
     startReload,
     refundAmmo,
     cutCooldown,
+    setMaxAmmo,
+    setFastVent,
+    setPackAStrobe,
+    refillFull,
     reset,
     getState: () => ({
       ammo,
       maxAmmo,
       reloading,
+      packAStrobe,
       reloadProgress: reloading ? 1 - reloadTimer / reloadDuration : 1,
       flashAlpha: beamTimer > 0 ? Math.min(1, beamTimer / 0.17) : 0,
     }),

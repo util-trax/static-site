@@ -55,7 +55,7 @@ export async function startVaultRun() {
   }
 }
 
-export async function requestVaultUnlock({ trackId, vibe, score }) {
+export async function requestVaultUnlock({ trackId, vibe, score, allVenuesCleared = false }) {
   try {
     const res = await fetch("/api/vault-unlock", {
       method: "POST",
@@ -66,6 +66,7 @@ export async function requestVaultUnlock({ trackId, vibe, score }) {
         runToken,
         vibe: Math.round(vibe),
         score: Math.round(score),
+        allVenuesCleared: Boolean(allVenuesCleared),
       }),
     });
     const data = await res.json().catch(() => null);
@@ -79,9 +80,10 @@ export async function requestVaultUnlock({ trackId, vibe, score }) {
         previewAvailable: Boolean(data.previewAvailable),
       };
     }
+    const isOfflineStatus = res.status === 404 || res.status === 405 || res.status === 501;
     return {
       ok: false,
-      reason: data?.reason || data?.error || (res.status === 404 ? "offline_local" : "locked"),
+      reason: data?.reason || data?.error || (isOfflineStatus ? "offline_local" : "locked"),
       released: Boolean(data?.released),
       previewAvailable: Boolean(data?.previewAvailable),
       minVibe: data?.minVibe,

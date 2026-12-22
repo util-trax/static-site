@@ -28,9 +28,10 @@ export const VAULT_TRACKS = {
     title: "CORRODED",
     r2Key: "vault/corroded-preview.mp3",
     releaseAt: "2027-01-29T08:00:00Z", // Scheduled release (Jan 29, 2027)
-    minVibe: 65,
+    minVibe: 1,
     minScore: 2200,
-    minRunMs: 195_000,
+    minRunMs: 180_000, // ~3 min min run (clearing a 4-track finale set)
+    requireAllVenues: true,
   },
 };
 

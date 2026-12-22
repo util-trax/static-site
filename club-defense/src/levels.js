@@ -1,13 +1,15 @@
 /**
  * Track/level definitions for CLUB DEFENSE.
  *
- * Flagship Night Set (`NIGHT_SET_IDS`, 6 tracks, ~6 min continuous mix):
+ * Flagship Warehouse Night Set (`NIGHT_SET_IDS`, 5 tracks, ~5 min continuous mix):
  *   02:00 TRK 01 Geiger     (120 BPM, released)     — Yappers + Camerabugs
  *   02:45 TRK 02 Cargo      (110 BPM, released)     — + Spillers · [Q] EQ KILL
  *   03:30 TRK 03 Razor Wire (100 BPM, released)     — + Creeps · [E] DISPATCH
  *   04:15 TRK 04 Trench     (85->110 BPM, released) — + USB Wannabe · [C] FLOOD
- *   05:00 TRK 05 Tank       (100 BPM, VAULT/Dec 25) — + Deck Rushers (skill-gated!)
- *   05:45 TRK 06 Corroded   (160 BPM, VAULT ENCORE) — Hold >= 65% floor on Tank!
+ *   05:00 TRK 05 Tank       (100 BPM, VAULT/Dec 25) — + Deck Rushers (unlocks BÜNKER + Custom!)
+ *
+ * Clearing all 4 clubs (Warehouse -> BÜNKER -> Mutator -> Friedkreuz [Final])
+ * unlocks the vault encore: Corroded (160 BPM).
  *
  * Unreleased audio is NEVER committed to `club-defense/audio/`. Vault tracks
  * stream strictly from R2 via signed `/api/vault-audio` tokens issued by
@@ -164,15 +166,78 @@ export const ENEMY_TYPES = {
     activeDuration: 16.0,
     escortChance: 0.35,
   },
+  laser_pen: {
+    id: "laser_pen",
+    label: "LASER GUY",
+    color: 0x2cff5e,
+    points: 310,
+    vibeDrain: 2.1,
+    warningTime: 1.2,
+    activeDuration: 99.0,
+    escortChance: 0.9,
+  },
+  smoke_blower: {
+    id: "smoke_blower",
+    label: "VAPE CLOUD",
+    color: 0x9ecaff,
+    points: 260,
+    vibeDrain: 1.9,
+    warningTime: 0.9,
+    activeDuration: 18.0,
+    escortChance: 0.65,
+  },
 };
 
 export const ABILITIES = {
   eq_kill: { id: "eq_kill", key: "Q", label: "EQ KILL", cooldown: 14.0, duration: 2.8, unlockLevel: 1 },
   dispatch: { id: "dispatch", key: "E", label: "DISPATCH", cooldown: 8.0, duration: 0.4, unlockLevel: 2 },
-  flood: { id: "flood", key: "C", label: "FLOOD", cooldown: 16.0, duration: 2.6, unlockLevel: 3 },
+  flood: { id: "flood", key: "C", label: "AIR CANNON", cooldown: 14.0, duration: 6.2, unlockLevel: 2 },
 };
 
-export const NIGHT_SET_IDS = ["geiger", "cargo", "razorwire", "trench", "tank", "corroded"];
+// Black Ops Zombies-inspired Live Spendable Economy Perks (bought mid-run with Cash $)
+export const PERKS = {
+  fast_vent: {
+    id: "fast_vent",
+    key: "1",
+    label: "FAST VENT",
+    cost: 1000,
+    desc: "2× Reload Speed + Instant Refill",
+  },
+  gatekeepers: {
+    id: "gatekeepers",
+    key: "2",
+    label: "GATEKEEPERS",
+    cost: 1400,
+    desc: "Un-hit regulars slow & shame nearby offenders",
+  },
+  overclock: {
+    id: "overclock",
+    key: "3",
+    label: "OVERCLOCK",
+    cost: 1800,
+    desc: "+1 Armor Crack per shot (1-shots 2-HP)",
+  },
+  pack_a_strobe: {
+    id: "pack_a_strobe",
+    key: "4",
+    label: "PACK-A-STROBE",
+    cost: 3000,
+    desc: "Pierces bystanders · +2 Cells · +25% Cash/Score",
+  },
+};
+
+export const FLOOR_SCORE_RESTOCK_COST = 650;
+
+export const POWERUP_TYPES = {
+  max_cells: { id: "max_cells", label: "MAX CELLS", sub: "FULL CLIP · +1 SCORE · AIR READY", color: 0xf4efe8 },
+  blackout: { id: "blackout", label: "BLACKOUT", sub: "10S INSTA-KILL STROBE", color: 0xff2818, duration: 10.0 },
+  double_cash: { id: "double_cash", label: "2× CASH", sub: "12S DOUBLE SCORE & CASH", color: 0xffe268, duration: 12.0 },
+  sweep: { id: "sweep", label: "BOUNCER SWEEP", sub: "FLOOR CLEARED +300", color: 0x38f0ff },
+};
+
+export const NIGHT_SET_IDS = ["geiger", "cargo", "razorwire", "trench", "tank"];
+
+export const CORRODED_ID = "corroded";
 
 export const LEVELS = [
   // --- Flagship 6-Track Night Set (TRK 01–06) ---
@@ -222,9 +287,9 @@ export const LEVELS = [
     strobePower: 1.25,
     spawnInterval: [3.8, 2.5],
     maxConcurrent: 5,
-    weights: { yapper: 0.28, pic_taker: 0.16, attention_seeker: 0.12, drink_spiller: 0.16, doomscroller: 0.08, wired: 0.10, plur_raver: 0.10 },
-    briefing: "HAZE BUILDING. 2-HIT TARGETS ARRIVING.",
-    unlockNote: "+SPILLERS · +WIRED · +PLUR · [Q] EQ KILL",
+    weights: { yapper: 0.22, pic_taker: 0.14, attention_seeker: 0.10, drink_spiller: 0.13, doomscroller: 0.08, wired: 0.14, plur_raver: 0.09, smoke_blower: 0.10 },
+    briefing: "HAZE BUILDING. 2-HIT TARGETS & VAPE CLOUDS ARRIVING.",
+    unlockNote: "+SPILLERS · +WIRED · +PLUR · +VAPE · [Q] EQ KILL",
   },
   {
     index: 2,
@@ -247,9 +312,9 @@ export const LEVELS = [
     strobePower: 1.42,
     spawnInterval: [5.0, 3.8],
     maxConcurrent: 4,
-    weights: { yapper: 0.24, pic_taker: 0.12, attention_seeker: 0.10, drink_spiller: 0.06, creep: 0.18, fan_clacker: 0.12, the_plow: 0.08, plur_raver: 0.10 },
-    briefing: "HAZE THICKENING. PROTECT THE CROWD.",
-    unlockNote: "+CREEPS · +PLOW · +CLACKER · [E] DISPATCH",
+    weights: { yapper: 0.18, pic_taker: 0.10, attention_seeker: 0.08, drink_spiller: 0.06, creep: 0.14, fan_clacker: 0.09, the_plow: 0.07, wired: 0.09, plur_raver: 0.07, smoke_blower: 0.06, laser_pen: 0.06 },
+    briefing: "HAZE THICKENING. WATCH FOR LASERS & VAPE CLOUDS.",
+    unlockNote: "+CREEPS · +LASER · +VAPE · [E] DISPATCH · [C] AIR CANNON",
   },
   {
     index: 3,
@@ -272,9 +337,9 @@ export const LEVELS = [
     strobePower: 1.52,
     spawnInterval: [3.7, 2.4],
     maxConcurrent: 6,
-    weights: { yapper: 0.16, pic_taker: 0.10, attention_seeker: 0.10, drink_spiller: 0.08, deck_rusher: 0.06, creep: 0.10, wannabe_dj: 0.12, wired: 0.08, mosh_bro: 0.08, fan_clacker: 0.06, plur_raver: 0.06 },
-    briefing: "TEMPO SHIFT AT 2:09. CHECK THE FLANKS.",
-    unlockNote: "+USB · +MOSH BRO · [C] FLOOD",
+    weights: { yapper: 0.13, pic_taker: 0.09, attention_seeker: 0.08, drink_spiller: 0.06, deck_rusher: 0.06, creep: 0.09, wannabe_dj: 0.10, wired: 0.10, mosh_bro: 0.07, fan_clacker: 0.05, plur_raver: 0.05, laser_pen: 0.06, smoke_blower: 0.06 },
+    briefing: "TEMPO SHIFT AT 2:09. DODGE LASERS. CHECK FLANKS.",
+    unlockNote: "+USB · +MOSH BRO · +LASER · FULL ARSENAL",
   },
   {
     index: 4,
@@ -302,7 +367,7 @@ export const LEVELS = [
     strobePower: 1.72,
     spawnInterval: [2.9, 1.9],
     maxConcurrent: 7,
-    weights: { yapper: 0.12, pic_taker: 0.08, attention_seeker: 0.10, drink_spiller: 0.08, deck_rusher: 0.12, creep: 0.10, wannabe_dj: 0.10, the_plow: 0.08, wired: 0.06, mosh_bro: 0.06, plur_raver: 0.05, fan_clacker: 0.05 },
+    weights: { yapper: 0.10, pic_taker: 0.07, attention_seeker: 0.08, drink_spiller: 0.06, deck_rusher: 0.10, creep: 0.08, wannabe_dj: 0.09, the_plow: 0.07, wired: 0.09, mosh_bro: 0.06, plur_raver: 0.05, fan_clacker: 0.04, laser_pen: 0.06, smoke_blower: 0.05 },
     briefing: "VAULT TRACK. FULL PRESSURE.",
     unlockNote: "+FULL CHAOS · UNRELEASED PREVIEW",
   },
@@ -315,8 +380,8 @@ export const LEVELS = [
     vault: true,
     releaseDate: "2027-01-29T08:00:00Z",
     releaseLabel: "JAN 29",
-    unlockRule: "HOLD ≥ 65% FLOOR ON TANK TO DECRYPT CORRODED.",
-    minVibe: 65,
+    unlockRule: "CLEAR ALL 4 CLUBS (WAREHOUSE, BÜNKER, MUTATOR, FRIEDKREUZ) TO DECRYPT CORRODED.",
+    minVibe: 1,
     bpm: 160,
     bpmLabel: "160",
     bpmVerified: true,
@@ -332,7 +397,7 @@ export const LEVELS = [
     strobePower: 1.85,
     spawnInterval: [2.7, 1.7],
     maxConcurrent: 8,
-    weights: { yapper: 0.10, pic_taker: 0.08, attention_seeker: 0.10, drink_spiller: 0.08, deck_rusher: 0.12, creep: 0.10, wannabe_dj: 0.10, the_plow: 0.08, wired: 0.08, mosh_bro: 0.06, plur_raver: 0.05, fan_clacker: 0.05 },
+    weights: { yapper: 0.09, pic_taker: 0.07, attention_seeker: 0.08, drink_spiller: 0.07, deck_rusher: 0.11, creep: 0.09, wannabe_dj: 0.09, the_plow: 0.07, wired: 0.07, mosh_bro: 0.06, plur_raver: 0.05, fan_clacker: 0.04, laser_pen: 0.06, smoke_blower: 0.05 },
     briefing: "VAULT ENCORE. NO MERCY.",
     unlockNote: "VAULT ENCORE · UNRELEASED",
   },
@@ -359,7 +424,7 @@ export const LEVELS = [
     strobePower: 1.45,
     spawnInterval: [3.4, 2.2],
     maxConcurrent: 6,
-    weights: { yapper: 0.18, pic_taker: 0.12, attention_seeker: 0.12, drink_spiller: 0.10, deck_rusher: 0.08, creep: 0.12, fan_clacker: 0.08, plur_raver: 0.08, wired: 0.06, doomscroller: 0.06 },
+    weights: { yapper: 0.16, pic_taker: 0.10, attention_seeker: 0.10, drink_spiller: 0.08, deck_rusher: 0.08, creep: 0.10, fan_clacker: 0.07, plur_raver: 0.07, wired: 0.06, doomscroller: 0.06, laser_pen: 0.06, smoke_blower: 0.06 },
     briefing: "FREE PLAY. 130 BPM.",
     unlockNote: "FREE PLAY",
   },
@@ -384,7 +449,7 @@ export const LEVELS = [
     strobePower: 1.65,
     spawnInterval: [3.0, 1.9],
     maxConcurrent: 7,
-    weights: { yapper: 0.12, pic_taker: 0.08, attention_seeker: 0.10, drink_spiller: 0.08, deck_rusher: 0.12, creep: 0.10, wannabe_dj: 0.10, the_plow: 0.08, wired: 0.06, mosh_bro: 0.06, plur_raver: 0.05, fan_clacker: 0.05 },
+    weights: { yapper: 0.10, pic_taker: 0.07, attention_seeker: 0.08, drink_spiller: 0.06, deck_rusher: 0.10, creep: 0.08, wannabe_dj: 0.09, the_plow: 0.07, wired: 0.09, mosh_bro: 0.06, plur_raver: 0.05, fan_clacker: 0.04, laser_pen: 0.06, smoke_blower: 0.05 },
     briefing: "FREE PLAY. PEAK PRESSURE.",
     unlockNote: "FREE PLAY",
   },
@@ -409,7 +474,7 @@ export const LEVELS = [
     strobePower: 1.55,
     spawnInterval: [3.4, 2.2],
     maxConcurrent: 6,
-    weights: { yapper: 0.14, pic_taker: 0.10, attention_seeker: 0.10, drink_spiller: 0.08, deck_rusher: 0.08, creep: 0.10, wannabe_dj: 0.10, wired: 0.10, mosh_bro: 0.06, fan_clacker: 0.06, plur_raver: 0.04, doomscroller: 0.04 },
+    weights: { yapper: 0.12, pic_taker: 0.09, attention_seeker: 0.09, drink_spiller: 0.07, deck_rusher: 0.07, creep: 0.09, wannabe_dj: 0.09, wired: 0.09, mosh_bro: 0.05, fan_clacker: 0.05, plur_raver: 0.04, doomscroller: 0.04, laser_pen: 0.06, smoke_blower: 0.05 },
     briefing: "FREE PLAY. 136 BPM.",
     unlockNote: "FREE PLAY",
   },
@@ -434,7 +499,7 @@ export const LEVELS = [
     strobePower: 1.65,
     spawnInterval: [3.1, 2.0],
     maxConcurrent: 7,
-    weights: { yapper: 0.12, pic_taker: 0.08, attention_seeker: 0.10, drink_spiller: 0.08, deck_rusher: 0.12, creep: 0.10, wannabe_dj: 0.10, the_plow: 0.08, wired: 0.06, mosh_bro: 0.06, plur_raver: 0.05, fan_clacker: 0.05 },
+    weights: { yapper: 0.10, pic_taker: 0.07, attention_seeker: 0.08, drink_spiller: 0.06, deck_rusher: 0.10, creep: 0.08, wannabe_dj: 0.09, the_plow: 0.07, wired: 0.09, mosh_bro: 0.06, plur_raver: 0.05, fan_clacker: 0.04, laser_pen: 0.06, smoke_blower: 0.05 },
     briefing: "FREE PLAY. 140 BPM.",
     unlockNote: "FREE PLAY",
   },
@@ -459,7 +524,7 @@ export const LEVELS = [
     strobePower: 1.65,
     spawnInterval: [3.0, 1.9],
     maxConcurrent: 7,
-    weights: { yapper: 0.12, pic_taker: 0.08, attention_seeker: 0.10, drink_spiller: 0.08, deck_rusher: 0.10, creep: 0.10, wannabe_dj: 0.10, the_plow: 0.08, wired: 0.08, mosh_bro: 0.06, plur_raver: 0.05, fan_clacker: 0.05 },
+    weights: { yapper: 0.10, pic_taker: 0.07, attention_seeker: 0.08, drink_spiller: 0.07, deck_rusher: 0.10, creep: 0.09, wannabe_dj: 0.09, the_plow: 0.07, wired: 0.07, mosh_bro: 0.06, plur_raver: 0.05, fan_clacker: 0.04, laser_pen: 0.06, smoke_blower: 0.05 },
     briefing: "FREE PLAY. HALF-TIME PULSE.",
     unlockNote: "FREE PLAY",
   },
@@ -484,7 +549,7 @@ export const LEVELS = [
     strobePower: 1.8,
     spawnInterval: [2.7, 1.7],
     maxConcurrent: 8,
-    weights: { yapper: 0.10, pic_taker: 0.08, attention_seeker: 0.10, drink_spiller: 0.08, deck_rusher: 0.12, creep: 0.10, wannabe_dj: 0.10, the_plow: 0.08, wired: 0.08, mosh_bro: 0.06, plur_raver: 0.05, fan_clacker: 0.05 },
+    weights: { yapper: 0.09, pic_taker: 0.07, attention_seeker: 0.08, drink_spiller: 0.07, deck_rusher: 0.11, creep: 0.09, wannabe_dj: 0.09, the_plow: 0.07, wired: 0.07, mosh_bro: 0.06, plur_raver: 0.05, fan_clacker: 0.04, laser_pen: 0.06, smoke_blower: 0.05 },
     briefing: "FREE PLAY. 140 BPM.",
     unlockNote: "FREE PLAY",
   },
@@ -497,6 +562,115 @@ export function isTrackPastRelease(level, nowMs = Date.now()) {
   if (!level.releaseDate) return false;
   const ts = Date.parse(level.releaseDate);
   return Number.isFinite(ts) && nowMs >= ts;
+}
+
+export function getLevelById(id) {
+  return LEVELS.find((l) => l.id === id) || LEVELS[0];
+}
+
+export function formatMmSs(sec) {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, "0")}`;
+}
+
+/**
+ * Derive 2–4 playable ~60s section presets from real beatmaps.json drop windows
+ * so players can choose different sections of every ÜTIL track.
+ */
+export function buildTrackSections(level, beatmap) {
+  if (!level) return [];
+  const dur = beatmap?.durationSec || level.durationSec || 60;
+  const maxStart = Math.max(0, dur - 58);
+  const baseBpm = beatmap?.segments?.[0]?.bpm || level.bpm || 120;
+  const barSec = (4 * 60) / Math.max(60, baseBpm);
+  const snapBar = (sec) => Math.max(0, Math.min(maxStart, Math.round(sec / barSec) * barSec));
+
+  if (dur <= 75) {
+    return [{ key: "full", label: "FULL · 0:00", startSec: 0, durSec: Math.min(60, dur) }];
+  }
+
+  const out = [];
+  const pushUnique = (startSec, labelPrefix) => {
+    const clamped = Math.max(0, Math.min(maxStart, startSec));
+    if (out.some((s) => Math.abs(s.startSec - clamped) < 22)) return;
+    const tag = `${labelPrefix} · ${formatMmSs(clamped)}`;
+    out.push({ key: `sec_${out.length}`, label: tag, startSec: Number(clamped.toFixed(2)), durSec: 60.0 });
+  };
+
+  // Always include the curated default cut first
+  pushUnique(level.nightStartSec || 0, "MAIN");
+
+  // Add distinct slices anchored ~10s before each detected drop (build -> drop!)
+  const drops = Array.isArray(beatmap?.drops) ? beatmap.drops : [];
+  drops.forEach(([dStart], idx) => {
+    const pre = Math.max(0, dStart - 10);
+    pushUnique(snapBar(pre), idx === 0 ? "EARLY" : idx >= drops.length - 1 ? "LATE" : "PEAK");
+  });
+
+  // For tempo-shift tracks (e.g. Trench 85->110 BPM at 129.12s), guarantee post-shift section!
+  if (Array.isArray(beatmap?.segments) && beatmap.segments.length > 1) {
+    const seg2 = beatmap.segments[1];
+    if (seg2?.startSec > 20) {
+      pushUnique(seg2.startSec, `${seg2.bpm}BPM`);
+    }
+  }
+
+  return out.slice(0, 4).sort((a, b) => a.startSec - b.startSec);
+}
+
+/**
+ * Escalate crowd/pressure smoothly per slot index inside any 4- or 5-track venue set.
+ */
+export function buildSetEntryLevel(baseLevel, slotIdx, totalSlots, venue, override = {}) {
+  const isCustom = Boolean(override.isCustom);
+  const ratio = totalSlots <= 1 ? 1 : slotIdx / (totalSlots - 1);
+  const venueDiff = (venue?.index || 0) * 0.22;
+  const pressure = Math.min(1.4, ratio * 0.8 + venueDiff);
+
+  const weights = isCustom
+    ? (pressure > 0.7
+      ? { yapper: 0.12, pic_taker: 0.09, attention_seeker: 0.08, drink_spiller: 0.07, deck_rusher: 0.09, creep: 0.09, wannabe_dj: 0.08, the_plow: 0.06, wired: 0.07, mosh_bro: 0.05, plur_raver: 0.05, fan_clacker: 0.04, laser_pen: 0.06, smoke_blower: 0.05 }
+      : pressure > 0.35
+        ? { yapper: 0.19, pic_taker: 0.12, attention_seeker: 0.09, drink_spiller: 0.09, creep: 0.10, deck_rusher: 0.05, wired: 0.07, plur_raver: 0.06, fan_clacker: 0.05, doomscroller: 0.06, laser_pen: 0.06, smoke_blower: 0.06 }
+        : { yapper: 0.30, pic_taker: 0.16, attention_seeker: 0.12, drink_spiller: 0.10, doomscroller: 0.10, wired: 0.08, plur_raver: 0.06, smoke_blower: 0.08 })
+    : baseLevel.weights;
+
+  const minInt = Math.max(1.5, (baseLevel?.spawnInterval?.[1] ?? 2.6) - venueDiff * 0.45);
+  const maxInt = Math.max(2.3, (baseLevel?.spawnInterval?.[0] ?? 3.8) - venueDiff * 0.55);
+
+  const clockBaseHour = 2 + Math.floor((slotIdx * 45 + (venue?.index || 0) * 30) / 60);
+  const clockMin = (slotIdx * 45 + (venue?.index || 0) * 30) % 60;
+  const autoClock = `${String(clockBaseHour % 24).padStart(2, "0")}:${String(clockMin).padStart(2, "0")}`;
+
+  return {
+    ...(baseLevel || {}),
+    id: override.id || baseLevel?.id || `slot_${slotIdx}`,
+    index: baseLevel?.index ?? 0,
+    code: `TRK 0${slotIdx + 1}`,
+    title: override.title || baseLevel?.title || "CUSTOM",
+    audioUrl: isCustom ? null : baseLevel?.audioUrl,
+    vault: isCustom ? false : Boolean(baseLevel?.vault),
+    bpm: override.bpm || baseLevel?.bpm || 120,
+    bpmLabel: override.bpm ? String(override.bpm) : (baseLevel?.bpmLabel || String(baseLevel?.bpm || 120)),
+    durationSec: override.durationSec || baseLevel?.durationSec || 60.0,
+    nightStartSec: override.startSec ?? baseLevel?.nightStartSec ?? 0,
+    nightDurSec: override.durSec ?? baseLevel?.nightDurSec ?? 60.0,
+    sectionLabel: override.label || "",
+    clockLabel: override.clockLabel || autoClock,
+    crowdCount: Math.max(58, Math.min(96, (baseLevel?.crowdCount || 74) + (venue?.crowdBonus || 0))),
+    fogDensity: baseLevel?.fogDensity ?? 0.044,
+    fogDropBoost: baseLevel?.fogDropBoost ?? 0.016,
+    accentHex: venue?.accentHex ?? baseLevel?.accentHex ?? 0xff3614,
+    venueAccent: Boolean(venue && venue.id !== "warehouse"),
+    strobePower: Math.min(1.9, (baseLevel?.strobePower || 1.35) + venueDiff * 0.12),
+    spawnInterval: [maxInt, minInt],
+    maxConcurrent: Math.min(8, Math.max(baseLevel?.maxConcurrent || 5, Math.round(4 + pressure * 3))),
+    weights,
+    unlockNote: override.unlockNote || override.label || (isCustom ? "CUSTOM UPLOAD" : (baseLevel?.unlockNote || "")),
+    isCustom,
+  };
 }
 
 export function computeGrade(score, friendlyHits, vibeLeft) {

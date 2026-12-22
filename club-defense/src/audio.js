@@ -65,6 +65,8 @@ export class ClubAudioEngine {
 
     this.beatmaps = null;
     this.beatmapsPromise = null;
+    this.customBeatmaps = new Map();
+    this.customIds = new Set();
     this.bufferCache = new Map();
     this.decodePromises = new Map();
     this.maxCachedBuffers = isMobileLikeDevice() ? 2 : 3;
@@ -420,12 +422,38 @@ export class ClubAudioEngine {
     const keep = new Set(keepIds.filter(Boolean));
     if (this.level) keep.add(this.level.id);
     if (this.crossfadeNextLevel) keep.add(this.crossfadeNextLevel.id);
+    // Never evict user-uploaded custom buffers during LRU passes
+    for (const cid of this.customIds) keep.add(cid);
     for (const key of this.bufferCache.keys()) {
-      if (this.bufferCache.size <= this.maxCachedBuffers) break;
+      if (this.bufferCache.size <= this.maxCachedBuffers + this.customIds.size) break;
       if (!keep.has(key)) {
         this.bufferCache.delete(key);
       }
     }
+  }
+
+  registerCustomTrack(id, buffer, beatmap) {
+    this.customIds.add(id);
+    this.customBeatmaps.set(id, beatmap);
+    this.bufferCache.set(id, buffer);
+  }
+
+  getBeatmap(id) {
+    return this.customBeatmaps.get(id) || (this.beatmaps ? this.beatmaps[id] || null : null);
+  }
+
+  clearCustomTracks() {
+    for (const cid of this.customIds) {
+      this.bufferCache.delete(cid);
+      this.customBeatmaps.delete(cid);
+    }
+    this.customIds.clear();
+  }
+
+  removeCustomTrack(id) {
+    this.customIds.delete(id);
+    this.customBeatmaps.delete(id);
+    this.bufferCache.delete(id);
   }
 
   _decodeAudioBuffer(arr) {
@@ -588,7 +616,7 @@ export class ClubAudioEngine {
     const token = ++this.activeTrackToken;
 
     this.level = level;
-    this.beatmap = this.beatmaps ? this.beatmaps[level.id] || null : null;
+    this.beatmap = this.getBeatmap(level.id);
     this.active = true;
     this.paused = false;
     this.loading = true;
@@ -616,7 +644,7 @@ export class ClubAudioEngine {
       try {
         await this._loadBeatmaps();
         if (token !== this.activeTrackToken) return;
-        this.beatmap = this.beatmaps ? this.beatmaps[level.id] || null : null;
+        this.beatmap = this.getBeatmap(level.id);
         if (!this.ctx) {
           this.loading = false;
           this.audioMode = "CLOCK ONLY";
@@ -626,7 +654,7 @@ export class ClubAudioEngine {
         if (token !== this.activeTrackToken || !this.active) return;
         this.loading = false;
         this.activeBuffer = buf;
-        this.audioMode = urlOverride ? "VAULT STREAM" : "MASTER 160K";
+        this.audioMode = level.isCustom ? "CUSTOM MIX" : urlOverride ? "VAULT STREAM" : "MASTER 160K";
         if (!this.paused) {
           this._playBufferAt(buf, startOffsetSec);
         }
@@ -798,7 +826,7 @@ export class ClubAudioEngine {
           }
           this.level = this.crossfadeNextLevel;
           this.activeBuffer = this.currentSource ? this.currentSource.buffer : this.bufferCache.get(this.level.id) || null;
-          this.beatmap = this.beatmaps ? this.beatmaps[this.level.id] || null : null;
+          this.beatmap = this.getBeatmap(this.level.id);
           this.trackStartCtxTime = this.crossfadeStartCtx - this.crossfadeNextOffset;
           this.elapsedSec = Math.max(0, now - this.trackStartCtxTime);
           this.crossfadeActive = false;
@@ -913,22 +941,253 @@ export class ClubAudioEngine {
     });
   }
 
+  triggerDjBlind(durSec = 2.5) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.muffledUntil = Math.max(this.muffledUntil || 0, t + durSec * 0.85);
+    this.duckUntil = Math.max(this.duckUntil || 0, t + 0.65);
+    this.scratchUntil = Math.max(this.scratchUntil || 0, t + 1.15);
+    if (this.muted) return;
+    // Harsh vinyl brake groan + DJ headset feedback squeal when Forest gets blinded!
+    const brake = this.ctx.createOscillator();
+    const bg = this.ctx.createGain();
+    brake.type = "sawtooth";
+    brake.frequency.setValueAtTime(240, t);
+    brake.frequency.exponentialRampToValueAtTime(42, t + 0.52);
+    bg.gain.setValueAtTime(0.28, t);
+    bg.gain.exponentialRampToValueAtTime(0.001, t + 0.56);
+    brake.connect(bg);
+    bg.connect(this.sfxBus);
+    brake.start(t);
+    brake.stop(t + 0.58);
+
+    const buzz = this.ctx.createOscillator();
+    const bzg = this.ctx.createGain();
+    buzz.type = "square";
+    buzz.frequency.setValueAtTime(112, t + 0.04);
+    buzz.frequency.linearRampToValueAtTime(78, t + 0.38);
+    bzg.gain.setValueAtTime(0.16, t + 0.04);
+    bzg.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+    buzz.connect(bzg);
+    bzg.connect(this.sfxBus);
+    buzz.start(t + 0.04);
+    buzz.stop(t + 0.44);
+  }
+
   playFloodBurst() {
+    this.playAirCannon();
+  }
+
+  playAirCannon() {
     if (!this.ctx || this.muted || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    // Heavy pressurized CO2 club air-cannon jet (KSHHHHHH-THOOM!)
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(2900, t);
+    bp.frequency.exponentialRampToValueAtTime(720, t + 0.72);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.34, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.78);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.sfxBus);
+    src.start(t);
+    src.stop(t + 0.82);
+
+    const sub = this.ctx.createOscillator();
+    const gs = this.ctx.createGain();
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(140, t);
+    sub.frequency.exponentialRampToValueAtTime(38, t + 0.28);
+    gs.gain.setValueAtTime(0.28, t);
+    gs.gain.exponentialRampToValueAtTime(0.001, t + 0.30);
+    sub.connect(gs);
+    gs.connect(this.sfxBus);
+    sub.start(t);
+    sub.stop(t + 0.32);
+  }
+
+  playLaserWarn() {
+    if (!this.ctx || this.muted || this.ctx.state !== "running") return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(2200, t);
+    osc.frequency.exponentialRampToValueAtTime(3600, t + 0.22);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.055, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    osc.connect(g);
+    g.connect(this.sfxBus);
+    osc.start(t);
+    osc.stop(t + 0.25);
+  }
+
+  playFloorScoreToss() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    // Crisp toss zip + glossy little floor-sparkle chime
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(520, t);
+    osc.frequency.exponentialRampToValueAtTime(1180, t + 0.14);
+    g.gain.setValueAtTime(0.14, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    osc.connect(g);
+    g.connect(this.sfxBus);
+    osc.start(t);
+    osc.stop(t + 0.18);
+  }
+
+  playBottleThrow() {
+    if (!this.ctx || this.muted || this.ctx.state !== "running" || !this.noiseBuffer) return;
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
-    const hp = this.ctx.createBiquadFilter();
-    hp.type = "highpass";
-    hp.frequency.value = 1800;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 2.4;
+    bp.frequency.setValueAtTime(420, t);
+    bp.frequency.exponentialRampToValueAtTime(1250, t + 0.16);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.24, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-    src.connect(hp);
-    hp.connect(g);
+    g.gain.setValueAtTime(0.11, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    src.connect(bp);
+    bp.connect(g);
     g.connect(this.sfxBus);
     src.start(t);
-    src.stop(t + 0.38);
+    src.stop(t + 0.19);
+  }
+
+  playBottleIntercept() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    // Crisp mid-air glass shatter + uplifting rally ping!
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 3800;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.28, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      src.connect(hp);
+      hp.connect(g);
+      g.connect(this.sfxBus);
+      src.start(t);
+      src.stop(t + 0.16);
+    }
+    [880, 1318.5].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "sine";
+      const s = t + i * 0.04;
+      osc.frequency.setValueAtTime(freq, s);
+      g.gain.setValueAtTime(0.13, s);
+      g.gain.exponentialRampToValueAtTime(0.001, s + 0.22);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(s);
+      osc.stop(s + 0.24);
+    });
+  }
+
+  playBottleSmash() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.Q.value = 1.4;
+      bp.frequency.setValueAtTime(2400, t);
+      bp.frequency.exponentialRampToValueAtTime(620, t + 0.22);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.32, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxBus);
+      src.start(t);
+      src.stop(t + 0.26);
+    }
+    const thud = this.ctx.createOscillator();
+    const gt = this.ctx.createGain();
+    thud.type = "sawtooth";
+    thud.frequency.setValueAtTime(160, t);
+    thud.frequency.exponentialRampToValueAtTime(52, t + 0.18);
+    gt.gain.setValueAtTime(0.24, t);
+    gt.gain.exponentialRampToValueAtTime(0.001, t + 0.20);
+    thud.connect(gt);
+    gt.connect(this.sfxBus);
+    thud.start(t);
+    thud.stop(t + 0.22);
+  }
+
+  playCrowdRally() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    [330, 440, 554.37, 659.25, 880].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "triangle";
+      const s = t + i * 0.055;
+      osc.frequency.setValueAtTime(freq, s);
+      g.gain.setValueAtTime(0.14, s);
+      g.gain.exponentialRampToValueAtTime(0.001, s + 0.42);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(s);
+      osc.stop(s + 0.45);
+    });
+    this._playCrowdSwell(0.22, 0.85);
+  }
+
+  playPerkBuy() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    // Crisp arcade cash-register / industrial synth power-up chime
+    [440, 659.25, 880].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "triangle";
+      const s = t + i * 0.045;
+      osc.frequency.setValueAtTime(freq, s);
+      g.gain.setValueAtTime(0.15, s);
+      g.gain.exponentialRampToValueAtTime(0.001, s + 0.24);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(s);
+      osc.stop(s + 0.26);
+    });
+  }
+
+  playPowerupPickup() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "sine";
+      const s = t + i * 0.04;
+      osc.frequency.setValueAtTime(freq, s);
+      g.gain.setValueAtTime(0.16, s);
+      g.gain.exponentialRampToValueAtTime(0.001, s + 0.34);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(s);
+      osc.stop(s + 0.36);
+    });
+    this._playCrowdSwell(0.14, 0.42);
   }
 
   playNextTrackCue() {

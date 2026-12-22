@@ -501,6 +501,133 @@ export function createClubTextures() {
   });
   const yapWave = mgs2Tex(yapC, 1, 1, true);
 
+  // 15. Transparent diamond chain-link fence (BÜNKER DJ cage & catwalks)
+  const clC = makeCanvas(128, 128);
+  const clCtx = clC.getContext("2d");
+  clCtx.clearRect(0, 0, 128, 128);
+  clCtx.strokeStyle = "rgba(182, 188, 176, 0.72)";
+  clCtx.lineWidth = 3.2;
+  for (let i = -128; i <= 256; i += 24) {
+    clCtx.beginPath();
+    clCtx.moveTo(i, 0);
+    clCtx.lineTo(i + 128, 128);
+    clCtx.stroke();
+    clCtx.beginPath();
+    clCtx.moveTo(i + 128, 0);
+    clCtx.lineTo(i, 128);
+    clCtx.stroke();
+  }
+  clCtx.strokeStyle = "rgba(24, 22, 18, 0.45)";
+  clCtx.lineWidth = 1.2;
+  for (let i = -128; i <= 256; i += 24) {
+    clCtx.beginPath();
+    clCtx.moveTo(i + 2, 0);
+    clCtx.lineTo(i + 130, 128);
+    clCtx.stroke();
+  }
+  const chainLink = mgs2Tex(clC, 4, 2, false);
+
+  // 16. Dark post-industrial painted brick wall (MUTATOR factory)
+  const brC = makeCanvas(256, 256);
+  const brCtx = brC.getContext("2d");
+  brCtx.fillStyle = "#16181c";
+  brCtx.fillRect(0, 0, 256, 256);
+  const rowH = 16;
+  const brickW = 42;
+  for (let r = 0; r < 16; r++) {
+    const off = (r % 2) * (brickW / 2);
+    for (let c = -1; c < 8; c++) {
+      const bx = c * brickW + off + 1;
+      const by = r * rowH + 1;
+      const tone = 34 + Math.floor(Math.random() * 24);
+      const warm = Math.floor(Math.random() * 14);
+      brCtx.fillStyle = `rgb(${tone + warm}, ${tone + Math.floor(warm * 0.45)}, ${tone})`;
+      brCtx.fillRect(bx, by, brickW - 2, rowH - 2);
+      brCtx.fillStyle = "rgba(210, 195, 175, 0.05)";
+      brCtx.fillRect(bx, by, brickW - 2, 2);
+    }
+  }
+  // Peeling grime & damp water streaks
+  for (let i = 0; i < 20; i++) {
+    const sx = Math.random() * 256;
+    const sh = 40 + Math.random() * 120;
+    const sg = brCtx.createLinearGradient(0, 0, 0, sh);
+    sg.addColorStop(0, "rgba(10, 12, 16, 0.36)");
+    sg.addColorStop(1, "rgba(10, 12, 16, 0)");
+    brCtx.fillStyle = sg;
+    brCtx.fillRect(sx, 0, 6 + Math.random() * 14, sh);
+  }
+  addNoise(brCtx, 256, 256, 18, 2);
+  const rawBrick = mgs2Tex(brC, 4, 2);
+
+  // 17. Monumental vertical ribbed power-plant concrete (FRIEDKREUZ turbine hall)
+  const tcC = makeCanvas(256, 256);
+  const tcCtx = tcC.getContext("2d");
+  const tcGrad = tcCtx.createLinearGradient(0, 0, 0, 256);
+  tcGrad.addColorStop(0, "#1c242b");
+  tcGrad.addColorStop(0.5, "#2f3b44");
+  tcGrad.addColorStop(1, "#141a1f");
+  tcCtx.fillStyle = tcGrad;
+  tcCtx.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 64) {
+    tcCtx.fillStyle = "#0e1317";
+    tcCtx.fillRect(x, 0, 4, 256);
+    tcCtx.fillStyle = "rgba(190, 214, 232, 0.14)";
+    tcCtx.fillRect(x + 4, 0, 2, 256);
+    for (let y = 32; y < 256; y += 64) {
+      tcCtx.fillStyle = "#0b0f13";
+      tcCtx.beginPath();
+      tcCtx.arc(x + 18, y, 2.5, 0, Math.PI * 2);
+      tcCtx.arc(x + 48, y, 2.5, 0, Math.PI * 2);
+      tcCtx.fill();
+    }
+  }
+  tcCtx.fillStyle = "#101519";
+  tcCtx.fillRect(0, 126, 256, 4);
+  for (let i = 0; i < 26; i++) {
+    const sx = Math.floor(Math.random() * 252);
+    const sg = tcCtx.createLinearGradient(0, 0, 0, 130 + Math.random() * 110);
+    sg.addColorStop(0, "rgba(6, 9, 12, 0.36)");
+    sg.addColorStop(1, "rgba(6, 9, 12, 0)");
+    tcCtx.fillStyle = sg;
+    tcCtx.fillRect(sx, 0, 2 + Math.floor(Math.random() * 5), 240);
+  }
+  addNoise(tcCtx, 256, 256, 18, 2);
+  const turbineConcrete = mgs2Tex(tcC, 5, 3);
+
+  // 18. Raw concrete skull stencil (FRIEDKREUZ far monolith wall — skull mark only, no wordmark)
+  const scC = makeCanvas(512, 384);
+  const scCtx = scC.getContext("2d");
+  const drawConcreteStencilBg = () => {
+    const g = scCtx.createLinearGradient(0, 0, 0, 384);
+    g.addColorStop(0, "#1c242b");
+    g.addColorStop(0.5, "#263038");
+    g.addColorStop(1, "#12171c");
+    scCtx.fillStyle = g;
+    scCtx.fillRect(0, 0, 512, 384);
+    scCtx.fillStyle = "#0e1317";
+    [0, 128, 256, 384].forEach((x) => scCtx.fillRect(x, 0, 4, 384));
+    scCtx.fillRect(0, 190, 512, 4);
+    addNoise(scCtx, 512, 384, 16, 2);
+  };
+  drawConcreteStencilBg();
+  const skullConcrete = mgs2Tex(scC, 1, 1, true);
+  const img2 = new Image();
+  img2.onload = () => {
+    drawConcreteStencilBg();
+    const s = 290;
+    scCtx.globalAlpha = 0.78;
+    scCtx.drawImage(img2, 256 - s / 2, 192 - s / 2, s, s);
+    scCtx.globalAlpha = 1.0;
+    // Slight distressed concrete bleed streaks across stencil
+    for (let i = 0; i < 18; i++) {
+      scCtx.fillStyle = `rgba(18, 24, 30, ${0.18 + Math.random() * 0.25})`;
+      scCtx.fillRect(Math.random() * 512, Math.random() * 384, 2 + Math.random() * 4, 18 + Math.random() * 70);
+    }
+    skullConcrete.needsUpdate = true;
+  };
+  img2.src = "./assets/util_skull_bone.png";
+
   return {
     concreteWall,
     concreteFloor,
@@ -517,5 +644,9 @@ export function createClubTextures() {
     contactAO,
     gunMetal,
     yapWave,
+    chainLink,
+    rawBrick,
+    turbineConcrete,
+    skullConcrete,
   };
 }

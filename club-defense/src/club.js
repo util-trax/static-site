@@ -1,13 +1,25 @@
 import * as THREE from "../vendor/three.module.min.js";
+import { VENUES } from "./venues.js";
 
 /**
- * Brutalist MGS1/MGS2-inspired underground warehouse club environment:
- * Open lattice cross-braced metal trusses, riveted concrete columns with hazard
- * collars & cable conduits, angled CDJ-1000/mixer booth, horn subwoofer stacks,
- * recessed EXIT bulkheads, grounded contact AO, and heavy volumetric light cones.
+ * Multi-venue brutalist MGS2/PS2 underground club builder:
+ *   - WAREHOUSE  : Original damp concrete starter room, ÜTIL skull banner, lattice trusses.
+ *   - BÜNKER     : Low-ceiling industrial cage, chain-link booth framing, hazard beacons.
+ *   - MUTATOR    : Wide raw-brick factory, sawtooth twilight skylights, floating circular LED ring.
+ *   - FRIEDKREUZ : Monumental 18.2m Berlin turbine hall, 6 colossal columns, galleries,
+ *                  stacked horn clusters, stenciled skull concrete monolith (FINAL LEVEL).
+ *
+ * `CLUB_BOUNDS` is mutated in-place whenever `setVenue()` runs so entities.js and main.js
+ * automatically read the active venue's exact coordinates.
  */
 
 export const CLUB_BOUNDS = {
+  venueId: "warehouse",
+  roomMinX: -13.0,
+  roomMaxX: 13.0,
+  roomMinZ: -13.0,
+  roomMaxZ: 18.0,
+  ceilingY: 10.6,
   floorMinX: -10.4,
   floorMaxX: 10.4,
   floorMinZ: -2.8,
@@ -18,11 +30,30 @@ export const CLUB_BOUNDS = {
   scaffoldY: 4.6,
   eyeY: 5.42,
   eyeZ: -9.85,
-  scaffoldMinX: -2.8,
-  scaffoldMaxX: 2.8,
+  scaffoldMinX: -3.2,
+  scaffoldMaxX: 3.2,
+  basePitch: -0.32,
+  yawLimit: 0.92,
+  pitchMin: -0.82,
+  pitchMax: 0.28,
+  maxAmmo: 6,
+  moveSpeed: 5.4,
+  catwalk: null,
+  podiums: [],
+  breachGaps: [-2.05, 2.05],
+  usbFlankX: 8.9,
+  usbStepX: 4.25,
+  usbStepZ: -6.5,
+  usbRiserX: 2.35,
+  usbRiserZ: -6.0,
   exits: [
     new THREE.Vector3(-12.2, 0, 10.0),
     new THREE.Vector3(12.2, 0, 10.0),
+  ],
+  patrolPoints: [
+    new THREE.Vector3(-9.5, 0, 8.8),
+    new THREE.Vector3(0, 0, -2.1),
+    new THREE.Vector3(9.5, 0, 8.8),
   ],
   pillars: [
     { x: -7.8, z: 3.5, r: 0.72 },
@@ -31,6 +62,44 @@ export const CLUB_BOUNDS = {
     { x: 7.8, z: 11.2, r: 0.72 },
   ],
 };
+
+function applyVenueToBounds(v) {
+  CLUB_BOUNDS.venueId = v.id;
+  CLUB_BOUNDS.roomMinX = v.roomMinX;
+  CLUB_BOUNDS.roomMaxX = v.roomMaxX;
+  CLUB_BOUNDS.roomMinZ = v.roomMinZ;
+  CLUB_BOUNDS.roomMaxZ = v.roomMaxZ;
+  CLUB_BOUNDS.ceilingY = v.ceilingY;
+  CLUB_BOUNDS.floorMinX = v.floorMinX;
+  CLUB_BOUNDS.floorMaxX = v.floorMaxX;
+  CLUB_BOUNDS.floorMinZ = v.floorMinZ;
+  CLUB_BOUNDS.floorMaxZ = v.floorMaxZ;
+  CLUB_BOUNDS.barrierZ = v.barrierZ;
+  CLUB_BOUNDS.boothFrontZ = v.boothFrontZ;
+  CLUB_BOUNDS.djPos.set(v.djPos[0], v.djPos[1], v.djPos[2]);
+  CLUB_BOUNDS.scaffoldY = v.scaffoldY;
+  CLUB_BOUNDS.eyeY = v.eyeY;
+  CLUB_BOUNDS.eyeZ = v.eyeZ;
+  CLUB_BOUNDS.scaffoldMinX = v.scaffoldMinX;
+  CLUB_BOUNDS.scaffoldMaxX = v.scaffoldMaxX;
+  CLUB_BOUNDS.basePitch = v.basePitch;
+  CLUB_BOUNDS.yawLimit = v.yawLimit;
+  CLUB_BOUNDS.pitchMin = v.pitchMin;
+  CLUB_BOUNDS.pitchMax = v.pitchMax;
+  CLUB_BOUNDS.maxAmmo = v.maxAmmo || 6;
+  CLUB_BOUNDS.moveSpeed = v.moveSpeed || 5.4;
+  CLUB_BOUNDS.catwalk = v.catwalk ? { ...v.catwalk } : null;
+  CLUB_BOUNDS.podiums = (v.podiums || []).map((pd) => ({ ...pd }));
+  CLUB_BOUNDS.breachGaps = v.breachGaps.slice();
+  CLUB_BOUNDS.usbFlankX = v.usbFlankX;
+  CLUB_BOUNDS.usbStepX = v.usbStepX;
+  CLUB_BOUNDS.usbStepZ = v.usbStepZ;
+  CLUB_BOUNDS.usbRiserX = v.usbRiserX;
+  CLUB_BOUNDS.usbRiserZ = v.usbRiserZ;
+  CLUB_BOUNDS.exits = v.exits.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+  CLUB_BOUNDS.patrolPoints = v.patrolPoints.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+  CLUB_BOUNDS.pillars = v.pillars.map((p) => ({ x: p.x, z: p.z, r: p.r }));
+}
 
 function makeBeamCone(colorHex, length = 14, radius = 2.4, opacity = 0.08) {
   const geo = new THREE.ConeGeometry(radius, length, 24, 1, true);
@@ -61,9 +130,7 @@ function makeBeamCone(colorHex, length = 14, radius = 2.4, opacity = 0.08) {
       void main() {
         vec3 n = normalize(vNormalV);
         vec3 v = normalize(vViewPos);
-        // Soft cylindrical Fresnel edge fade eliminates hard triangle seams!
         float edge = pow(abs(dot(n, v)), 2.2);
-        // Fade from nozzle (vUv.y=1) down into floor haze (vUv.y=0)
         float vert = smoothstep(0.0, 0.72, vUv.y) * smoothstep(1.0, 0.90, vUv.y);
         float alpha = edge * vert * uOpacity * 2.1;
         gl_FragColor = vec4(uColor, alpha);
@@ -109,99 +176,387 @@ function makeLatticeTruss(length, size, mat, axis = "x") {
   return group;
 }
 
-export function buildClub(scene, textures) {
+/** Stacked angled Funktion-One-inspired brutalist horn speaker cluster (FRIEDKREUZ) */
+function makeHornCluster(speakerMat, steelMat, accentHex, tiers = 4) {
+  const g = new THREE.Group();
+  for (let r = 0; r < tiers; r++) {
+    const y = 0.72 + r * 1.38;
+    const isTop = r >= tiers - 2;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(isTop ? 1.55 : 1.72, 1.3, isTop ? 1.32 : 1.44), speakerMat);
+    box.position.set(0, y, 0);
+    g.add(box);
+    // Signature recessed horn mouth
+    const horn = new THREE.Mesh(new THREE.CylinderGeometry(isTop ? 0.5 : 0.56, 0.22, 0.26, 8, 1, true), steelMat);
+    horn.rotation.x = Math.PI / 2;
+    horn.position.set(0, y, isTop ? 0.62 : 0.68);
+    g.add(horn);
+    if (r === tiers - 1) {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.08, 1.4), new THREE.MeshBasicMaterial({ color: accentHex }));
+      cap.position.set(0, y + 0.68, 0.1);
+      g.add(cap);
+    }
+  }
+  return g;
+}
+
+function disposeGroup(group, sharedTextures) {
+  if (!group) return;
+  const shared = new Set(Object.values(sharedTextures || {}));
+  group.traverse((obj) => {
+    if (obj.geometry && typeof obj.geometry.dispose === "function") {
+      obj.geometry.dispose();
+    }
+    if (obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((m) => {
+        if (m.map && !shared.has(m.map) && typeof m.map.dispose === "function") {
+          m.map.dispose();
+        }
+        if (typeof m.dispose === "function") m.dispose();
+      });
+    }
+  });
+}
+
+function buildVenueContents(scene, textures, venue) {
   const root = new THREE.Group();
+  const lights = [];
+  const addLight = (l) => {
+    scene.add(l);
+    lights.push(l);
+    return l;
+  };
   scene.add(root);
 
-  const wallMat = new THREE.MeshPhongMaterial({ map: textures.concreteWall, color: 0xc8d2d6, specular: 0x222c30, shininess: 14 });
-  const darkConcreteMat = new THREE.MeshPhongMaterial({ map: textures.concreteWall, color: 0x626e74, specular: 0x1e282c, shininess: 12 });
+  const isBunker = venue.id === "bunker";
+  const isMutator = venue.id === "mutator";
+  const isFriedkreuz = venue.id === "friedkreuz";
+
+  scene.background = new THREE.Color(venue.bgHex);
+  if (scene.fog) scene.fog.color.setHex(venue.fogHex);
+
+  const roomW = venue.roomMaxX - venue.roomMinX;
+  const roomD = venue.roomMaxZ - venue.roomMinZ;
+  const roomCenterZ = (venue.roomMinZ + venue.roomMaxZ) * 0.5;
+  const ceilY = venue.ceilingY;
+  const trussY = venue.trussY;
+
+  // Materials tailored per venue
+  const wallTex = isFriedkreuz ? textures.turbineConcrete : isMutator ? textures.rawBrick : textures.concreteWall;
+  const wallColor = isBunker ? 0xb4aa96 : isMutator ? 0xbaa89e : isFriedkreuz ? 0xbfd0dc : 0xc8d2d6;
+  const wallMat = new THREE.MeshPhongMaterial({ map: wallTex, color: wallColor, specular: 0x222c30, shininess: isFriedkreuz ? 18 : 13 });
+  const darkConcreteMat = new THREE.MeshPhongMaterial({
+    map: isFriedkreuz ? textures.turbineConcrete : textures.concreteWall,
+    color: isBunker ? 0x524c42 : isFriedkreuz ? 0x586670 : 0x626e74,
+    specular: 0x1e282c,
+    shininess: 12,
+  });
   const floorMat = new THREE.MeshPhongMaterial({
     map: textures.concreteFloor,
     specularMap: textures.concreteFloorSpec,
-    color: 0xc0ccd2,
-    specular: 0x3b4d56,
-    shininess: 24,
+    color: isBunker ? 0xaca496 : isFriedkreuz ? 0xc4d4de : isMutator ? 0xadb8c2 : 0xc0ccd2,
+    specular: isFriedkreuz ? 0x526b7c : 0x3b4d56,
+    shininess: isFriedkreuz ? 34 : 24,
   });
-  const steelMat = new THREE.MeshPhongMaterial({ map: textures.gunMetal, color: 0xa4b2ba, specular: 0x627078, shininess: 32 });
-  const blackSteelMat = new THREE.MeshLambertMaterial({ color: 0x1d2328 });
-  const hazardMat = new THREE.MeshLambertMaterial({ map: textures.hazardSteel, color: 0xd0ccc4 });
-  const speakerMat = new THREE.MeshLambertMaterial({ map: textures.speakerFront, color: 0xc8d0d4 });
+  const steelMat = new THREE.MeshPhongMaterial({
+    map: textures.gunMetal,
+    color: isBunker ? 0x9e9482 : isFriedkreuz ? 0xaabcc8 : 0xa4b2ba,
+    specular: 0x627078,
+    shininess: 32,
+  });
+  const blackSteelMat = new THREE.MeshLambertMaterial({ color: isBunker ? 0x1d1a16 : 0x181f24 });
+  const hazardMat = new THREE.MeshLambertMaterial({
+    map: textures.hazardSteel,
+    color: isBunker ? 0xf2c86c : isMutator ? 0xd8a060 : 0xd0ccc4,
+  });
+  const speakerMat = new THREE.MeshLambertMaterial({ color: isFriedkreuz ? 0xc0cdd6 : 0xc8d0d4, map: textures.speakerFront });
   const grateMat = new THREE.MeshPhongMaterial({ map: textures.scaffoldGrate, color: 0xc4ccd0, specular: 0x455058, shininess: 24 });
-  const boothFrontMat = new THREE.MeshLambertMaterial({ map: textures.boothFront, color: 0xdcdad4 });
+  const boothFrontMat = new THREE.MeshLambertMaterial({
+    map: textures.boothFront,
+    color: isBunker ? 0xd0c2a8 : isFriedkreuz ? 0xd4dde4 : 0xdcdad4,
+  });
   const deckTopMat = new THREE.MeshPhongMaterial({
     map: textures.deckTop,
     specular: 0x667078,
     shininess: 36,
-    emissive: 0x2e1610,
+    emissive: isBunker ? 0x321c0a : isFriedkreuz ? 0x142230 : 0x2e1610,
     emissiveIntensity: 0.52,
   });
 
   // 1. Floor & Ceiling
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 31), floorMat);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), floorMat);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(0, 0, 2.5);
+  floor.position.set(0, 0, roomCenterZ);
   root.add(floor);
 
   const ceiling = new THREE.Mesh(
-    new THREE.PlaneGeometry(26, 31),
-    new THREE.MeshLambertMaterial({ color: 0x14191c, side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(roomW, roomD),
+    new THREE.MeshLambertMaterial({ color: isMutator ? 0x1a2634 : isFriedkreuz ? 0x10161c : 0x14191c, side: THREE.DoubleSide })
   );
   ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.set(0, 10.6, 2.5);
+  ceiling.position.set(0, ceilY, roomCenterZ);
   root.add(ceiling);
 
-  // 2. Perimeter Concrete Walls + horizontal industrial pipe conduits
-  const farWall = new THREE.Mesh(new THREE.BoxGeometry(26.4, 10.8, 0.5), wallMat);
-  farWall.position.set(0, 5.4, 18.0);
+  // 2. Perimeter Walls
+  const farWall = new THREE.Mesh(new THREE.BoxGeometry(roomW + 0.4, ceilY + 0.2, 0.5), wallMat);
+  farWall.position.set(0, ceilY / 2, venue.roomMaxZ);
   root.add(farWall);
 
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(26.4, 10.8, 0.5), wallMat);
-  backWall.position.set(0, 5.4, -13.0);
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW + 0.4, ceilY + 0.2, 0.5), wallMat);
+  backWall.position.set(0, ceilY / 2, venue.roomMinZ);
   root.add(backWall);
 
-  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 10.8, 31.4), wallMat);
-  leftWall.position.set(-13.0, 5.4, 2.5);
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, ceilY + 0.2, roomD + 0.4), wallMat);
+  leftWall.position.set(venue.roomMinX, ceilY / 2, roomCenterZ);
   root.add(leftWall);
 
-  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 10.8, 31.4), wallMat);
-  rightWall.position.set(13.0, 5.4, 2.5);
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, ceilY + 0.2, roomD + 0.4), wallMat);
+  rightWall.position.set(venue.roomMaxX, ceilY / 2, roomCenterZ);
   root.add(rightWall);
 
-  // Ceiling concrete ribs & overhead ventilation ducts
-  for (let z = -8; z <= 16; z += 6) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(26.0, 0.72, 0.72), darkConcreteMat);
-    beam.position.set(0, 10.24, z);
+  // Ceiling structural ribs & side ducts
+  const ribSpacing = isBunker ? 4.2 : isFriedkreuz ? 6.4 : 6.0;
+  for (let z = venue.roomMinZ + 3; z <= venue.roomMaxZ - 2; z += ribSpacing) {
+    const beamH = isBunker ? 0.55 : isFriedkreuz ? 1.15 : 0.72;
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(roomW, beamH, 0.72), darkConcreteMat);
+    beam.position.set(0, ceilY - beamH / 2, z);
     root.add(beam);
   }
-  [-11.6, 11.6].forEach((px) => {
-    const duct = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 30, 8), steelMat);
+  [-1, 1].forEach((side) => {
+    const duct = new THREE.Mesh(new THREE.CylinderGeometry(isFriedkreuz ? 0.46 : 0.32, isFriedkreuz ? 0.46 : 0.32, roomD - 1.0, 8), steelMat);
     duct.rotation.x = Math.PI / 2;
-    duct.position.set(px, 8.9, 2.5);
+    duct.position.set(side * (venue.roomMaxX - 1.35), Math.min(ceilY - 1.1, isBunker ? 6.35 : isFriedkreuz ? 14.5 : 9.4), roomCenterZ);
     root.add(duct);
   });
 
-  // 3. Structural concrete pillars with hazard steel collars, I-beam flanges & contact AO
-  CLUB_BOUNDS.pillars.forEach(({ x, z }) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(1.06, 10.6, 1.06), wallMat);
-    p.position.set(x, 5.3, z);
+  // 3. Venue-specific architectural landmarks
+  const rotatingBeacons = [];
+  let mutatorRing = null;
+  let mutatorRingMat = null;
+  const strips = [];
+
+  if (isBunker) {
+    // BÜNKER: hazard caution bands along walls, overhead blast pipes, amber rotating beacons
+    [-1, 1].forEach((side) => {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, roomD - 0.6), hazardMat);
+      band.position.set(side * (venue.roomMaxX - 0.28), 1.35, roomCenterZ);
+      root.add(band);
+      // Heavy industrial blast pipes hanging low on edges
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, roomD - 1.0, 8), hazardMat);
+      pipe.rotation.x = Math.PI / 2;
+      pipe.position.set(side * (venue.roomMaxX - 2.3), 6.2, roomCenterZ);
+      root.add(pipe);
+    });
+    const farBand = new THREE.Mesh(new THREE.BoxGeometry(roomW - 0.6, 0.42, 0.08), hazardMat);
+    farBand.position.set(0, 1.35, venue.roomMaxZ - 0.28);
+    root.add(farBand);
+
+    // Chain-link cage framing FLANKS around the DJ booth (center sightline stays 100% open!)
+    const cageMat = new THREE.MeshBasicMaterial({
+      map: textures.chainLink,
+      transparent: true,
+      alphaTest: 0.15,
+      side: THREE.DoubleSide,
+      color: 0xd0c29e,
+    });
+    [-3.75, 3.75].forEach((cx) => {
+      const frameTop = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 3.2), hazardMat);
+      frameTop.position.set(cx, 3.85, -6.5);
+      root.add(frameTop);
+      const postF = new THREE.Mesh(new THREE.BoxGeometry(0.11, 3.9, 0.11), blackSteelMat);
+      postF.position.set(cx, 1.95, -4.95);
+      root.add(postF);
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.6), cageMat);
+      panel.rotation.y = Math.PI / 2;
+      panel.position.set(cx, 2.0, -6.5);
+      root.add(panel);
+    });
+    // Overhead cage truss crossbar above Forest (Y = 5.92, completely clear of far sightline!)
+    const archBar = makeLatticeTruss(8.2, 0.24, hazardMat, "x");
+    archBar.position.set(0, 5.92, -5.0);
+    root.add(archBar);
+    [-3.75, 3.75].forEach((cx) => {
+      const riserPost = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.1, 0.11), blackSteelMat);
+      riserPost.position.set(cx, 4.9, -4.95);
+      root.add(riserPost);
+    });
+
+    // Amber industrial warning beacons bolted on side walls
+    [[-10.8, 4.2, 2.8], [10.8, 4.2, 2.8], [-10.8, 4.2, 10.4], [10.8, 4.2, 10.4]].forEach(([bx, by, bz], i) => {
+      const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.24, 8), blackSteelMat);
+      housing.position.set(bx, by, bz);
+      root.add(housing);
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffa824 });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), bulbMat);
+      bulb.position.set(bx, by + 0.14, bz);
+      root.add(bulb);
+      const bl = addLight(new THREE.PointLight(0xff9c18, 0.85, 16, 0));
+      bl.position.set(bx < 0 ? bx + 0.55 : bx - 0.55, by + 0.2, bz);
+      rotatingBeacons.push({ mat: bulbMat, light: bl, phase: i * 1.57 });
+    });
+  } else if (isMutator) {
+    // MUTATOR: sawtooth clerestory pre-dawn skylights leaking arctic-blue twilight!
+    const skyMat = new THREE.MeshBasicMaterial({ color: 0x3b6894 });
+    [-4.5, 4.5, 12.0].forEach((wz) => {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(roomW - 4.0, 2.1), skyMat);
+      win.position.set(0, ceilY - 1.35, wz);
+      win.rotation.x = 0.28;
+      win.rotation.y = Math.PI;
+      root.add(win);
+      // Window mullions
+      for (let mx = -10; mx <= 10; mx += 4) {
+        const mul = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.2, 0.16), blackSteelMat);
+        mul.position.set(mx, ceilY - 1.35, wz - 0.08);
+        root.add(mul);
+      }
+    });
+    // Industrial stair run climbing up into the Right (-X) balcony deck at y = 5.0
+    const towerX = -12.6;
+    for (let s = 0; s < 10; s++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 0.5), steelMat);
+      step.position.set(towerX, 0.4 + s * 0.46, 15.2 - s * 0.56);
+      root.add(step);
+    }
+    // Giant suspended circular steel LED sculpture ring over the dancefloor!
+    mutatorRing = new THREE.Group();
+    mutatorRing.position.set(0, 8.6, 6.8);
+    const ringFrame = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.16, 6, 32), blackSteelMat);
+    ringFrame.rotation.x = Math.PI / 2;
+    mutatorRing.add(ringFrame);
+    mutatorRingMat = new THREE.MeshBasicMaterial({ color: 0xff6222 });
+    const ringGlow = new THREE.Mesh(new THREE.TorusGeometry(4.42, 0.09, 6, 32), mutatorRingMat);
+    ringGlow.rotation.x = Math.PI / 2;
+    mutatorRing.add(ringGlow);
+    // Suspension cables
+    [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach((a) => {
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 4.2, 4), steelMat);
+      cable.position.set(Math.cos(a) * 4.5, 2.1, Math.sin(a) * 4.5);
+      mutatorRing.add(cable);
+    });
+    root.add(mutatorRing);
+    // Cool pre-dawn skylight top fill
+    const dawnTop = addLight(new THREE.DirectionalLight(0x5588b8, 0.48));
+    dawnTop.position.set(0, 18, 16);
+  } else if (isFriedkreuz) {
+    // FRIEDKREUZ: Berghain-inspired Kraftwerk Berlin turbine hall!
+    // 1. Tall industrial cathedral slit windows high up along both upper concrete walls
+    [-1, 1].forEach((side) => {
+      const slitMat = new THREE.MeshBasicMaterial({ color: 0x223c54 });
+      [0.5, 8.5, 16.5].forEach((wz) => {
+        const slit = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 6.8), slitMat);
+        slit.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+        slit.position.set(side * (venue.roomMaxX - 0.30), 12.8, wz);
+        root.add(slit);
+        // Dark steel window mullions
+        [-0.7, 0.7].forEach((mz) => {
+          const mul = new THREE.Mesh(new THREE.BoxGeometry(0.12, 6.9, 0.14), blackSteelMat);
+          mul.position.set(side * (venue.roomMaxX - 0.34), 12.8, wz + mz);
+          root.add(mul);
+        });
+      });
+    });
+
+    // 2. Iconic Berghain Steel Entrance Staircase & Mezzanine Landing at the far concrete bay!
+    const stairGroup = new THREE.Group();
+    const stairWellGlow = addLight(new THREE.PointLight(0x5d84a6, 1.35, 16, 0));
+    stairWellGlow.position.set(0, 2.6, 23.2);
+    // Dark recessed steel stairwell pit framing
+    const pitBack = new THREE.Mesh(new THREE.BoxGeometry(8.8, 4.6, 0.35), darkConcreteMat);
+    pitBack.position.set(0, 2.3, 24.95);
+    stairGroup.add(pitBack);
+    // Twin heavy industrial steel stringers & 14 grate treads climbing up to the upper landing
+    const stairSteps = 12;
+    for (let s = 0; s < stairSteps; s++) {
+      const sy = 0.24 + s * 0.27;
+      const sz = 21.1 + s * 0.27;
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.08, 0.30), grateMat);
+      tread.position.set(0, sy, sz);
+      stairGroup.add(tread);
+    }
+    [-2.18, 2.18].forEach((sx) => {
+      const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 4.5), blackSteelMat);
+      stringer.position.set(sx, 1.75, 22.65);
+      stringer.rotation.x = -Math.PI / 4;
+      stairGroup.add(stringer);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 4.5), steelMat);
+      rail.position.set(sx, 2.72, 22.65);
+      rail.rotation.x = -Math.PI / 4;
+      stairGroup.add(rail);
+    });
+    // Raised steel mid-landing platform + upper flight leading up toward the side gallery (Panorama Bar stairs feel!)
+    const landing = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.24, 1.6), grateMat);
+    landing.position.set(0, 3.45, 24.45);
+    stairGroup.add(landing);
+    const landingRail = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.09, 0.09), steelMat);
+    landingRail.position.set(0, 4.52, 23.68);
+    stairGroup.add(landingRail);
+    [-4.1, -2.15, 2.15, 4.1].forEach((px) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.10, 4.55, 0.10), blackSteelMat);
+      post.position.set(px, 2.275, 23.68);
+      stairGroup.add(post);
+    });
+    // Side steel flight rising from landing toward the left upper mezzanine
+    for (let s = 0; s < 9; s++) {
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 1.45), grateMat);
+      tread.position.set(4.5 + s * 0.82, 3.72 + s * 0.24, 24.25);
+      stairGroup.add(tread);
+    }
+    root.add(stairGroup);
+
+    // 3. Raised Concrete Berghain Dance Podiums along the outer column aisles!
+    (venue.podiums || []).forEach((pd) => {
+      const block = new THREE.Mesh(new THREE.BoxGeometry(pd.w, pd.y, pd.d), darkConcreteMat);
+      block.position.set(pd.x, pd.y * 0.5, pd.z);
+      root.add(block);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(pd.w + 0.06, 0.07, pd.d + 0.06), steelMat);
+      trim.position.set(pd.x, pd.y - 0.035, pd.z);
+      root.add(trim);
+    });
+
+    // 4. Overhead industrial bridge crane girder across the colossal 18.4m turbine nave
+    const crane = new THREE.Mesh(new THREE.BoxGeometry(roomW - 0.8, 0.95, 1.25), blackSteelMat);
+    crane.position.set(0, 15.8, 8.4);
+    root.add(crane);
+    const craneStripe = new THREE.Mesh(new THREE.BoxGeometry(roomW - 1.2, 0.14, 0.08), hazardMat);
+    craneStripe.position.set(0, 15.38, 7.75);
+    root.add(craneStripe);
+  }
+
+  // 4. Structural Columns / Pillars matching venue.pillars
+  venue.pillars.forEach(({ x, z, r }) => {
+    const pSize = r * (isFriedkreuz ? 2.15 : 1.48);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(pSize, ceilY, pSize), isFriedkreuz ? darkConcreteMat : wallMat);
+    p.position.set(x, ceilY / 2, z);
     root.add(p);
-    // Hazard steel collar band
-    const collar = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.85, 1.22), hazardMat);
-    collar.position.set(x, 0.425, z);
+
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(pSize + 0.18, isBunker ? 1.1 : 0.85, pSize + 0.18), hazardMat);
+    collar.position.set(x, isBunker ? 0.55 : 0.425, z);
     root.add(collar);
-    // Steel corner angle irons
-    [[-0.54, -0.54], [0.54, -0.54], [-0.54, 0.54], [0.54, 0.54]].forEach(([cx, cz]) => {
-      const iron = new THREE.Mesh(new THREE.BoxGeometry(0.08, 10.6, 0.08), blackSteelMat);
-      iron.position.set(x + cx, 5.3, z + cz);
+
+    const half = pSize / 2 + 0.02;
+    [[-half, -half], [half, -half], [-half, half], [half, half]].forEach(([cx, cz]) => {
+      const iron = new THREE.Mesh(new THREE.BoxGeometry(0.1, ceilY, 0.1), blackSteelMat);
+      iron.position.set(x + cx, ceilY / 2, z + cz);
       root.add(iron);
     });
-    // Vertical conduit pipe running down side of pillar
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 10.6, 6), steelMat);
-    pipe.position.set(x + (x < 0 ? 0.58 : -0.58), 5.3, z);
+
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, ceilY, 6), steelMat);
+    pipe.position.set(x + (x < 0 ? half + 0.05 : -(half + 0.05)), ceilY / 2, z);
     root.add(pipe);
-    // Ground contact AO
+
+    if (isFriedkreuz) {
+      // Stark vertical brutalist light slabs bolted straight onto the turbine columns
+      const slab = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 6.2, 0.16),
+        new THREE.MeshBasicMaterial({ color: venue.accentHex })
+      );
+      slab.position.set(x + (x < 0 ? half + 0.12 : -(half + 0.12)), 4.6, z - half * 0.5);
+      root.add(slab);
+      strips.push(slab);
+    }
+
     const ao = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.6, 2.6),
+      new THREE.PlaneGeometry(pSize * 2.5, pSize * 2.5),
       new THREE.MeshBasicMaterial({ map: textures.contactAO, transparent: true, opacity: 0.72, depthWrite: false })
     );
     ao.rotation.x = -Math.PI / 2;
@@ -209,74 +564,90 @@ export function buildClub(scene, textures) {
     root.add(ao);
   });
 
-  // 4. Far wall weathered ÜTIL Skull Monolith Banner + steel hanging rig
-  const bannerFrame = new THREE.Mesh(new THREE.BoxGeometry(9.0, 6.7, 0.3), blackSteelMat);
-  bannerFrame.position.set(0, 5.4, 17.6);
-  root.add(bannerFrame);
-
-  const bannerMat = new THREE.MeshBasicMaterial({
-    map: textures.skullBanner,
-    color: 0xf0ebe2,
-  });
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(8.3, 6.15), bannerMat);
+  // 5. Far Wall ÜTIL Skull Monolith (banner or concrete stencil) + flanking light strips
+  const bannerScale = isFriedkreuz ? 1.52 : isBunker ? 0.88 : 1.0;
+  const bannerY = isFriedkreuz ? 9.6 : isBunker ? 4.35 : 5.4;
+  if (!isFriedkreuz) {
+    const bannerFrame = new THREE.Mesh(new THREE.BoxGeometry(9.0 * bannerScale, 6.7 * bannerScale, 0.3), blackSteelMat);
+    bannerFrame.position.set(0, bannerY, venue.farBannerZ + 0.18);
+    root.add(bannerFrame);
+  }
+  const banner = new THREE.Mesh(
+    new THREE.PlaneGeometry(8.3 * bannerScale, 6.15 * bannerScale),
+    new THREE.MeshBasicMaterial({
+      map: isFriedkreuz ? textures.skullConcrete : textures.skullBanner,
+      color: isBunker ? 0xe8d8bc : isFriedkreuz ? 0xdde8f2 : 0xf0ebe2,
+    })
+  );
   banner.rotation.y = Math.PI;
-  banner.position.set(0, 5.4, 17.42);
+  banner.position.set(0, bannerY, venue.farBannerZ);
   root.add(banner);
 
-  // Vertical industrial fluorescent strip bars flanking the banner
-  const strips = [];
-  [-5.2, 5.2, -10.4, 10.4].forEach((sx) => {
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.26, 7.8, 0.2), blackSteelMat);
-    housing.position.set(sx, 4.9, 17.72);
-    root.add(housing);
-    const strip = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 7.5, 0.12),
-      new THREE.MeshBasicMaterial({ color: 0xff3614 })
-    );
-    strip.position.set(sx, 4.9, 17.62);
-    root.add(strip);
-    strips.push(strip);
-  });
+  if (isBunker) {
+    // Chain-link grate frame strips flanking banner
+    const stripX = [-4.6, 4.6, -8.8, 8.8];
+    stripX.forEach((sx) => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 5.4, 0.12), new THREE.MeshBasicMaterial({ color: venue.accentHex }));
+      strip.position.set(sx, 3.8, venue.farBannerZ + 0.18);
+      root.add(strip);
+      strips.push(strip);
+    });
+  } else if (!isFriedkreuz) {
+    const span = isMutator ? [6.0, 11.4] : [5.2, 10.4];
+    [-span[0], span[0], -span[1], span[1]].forEach((sx) => {
+      const hH = isMutator ? 9.6 : 7.8;
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.26, hH, 0.2), blackSteelMat);
+      housing.position.set(sx, hH * 0.62, venue.farBannerZ + 0.3);
+      root.add(housing);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.14, hH - 0.3, 0.12), new THREE.MeshBasicMaterial({ color: venue.accentHex }));
+      strip.position.set(sx, hH * 0.62, venue.farBannerZ + 0.2);
+      root.add(strip);
+      strips.push(strip);
+    });
+  } else {
+    // FRIEDKREUZ far monolith framing light bars
+    [-7.6, 7.6].forEach((sx) => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 13.0, 0.18), new THREE.MeshBasicMaterial({ color: venue.accentHex }));
+      strip.position.set(sx, 7.8, venue.farBannerZ + 0.1);
+      root.add(strip);
+      strips.push(strip);
+    });
+  }
 
-  // 5. Recessed Steel Exit Doors + illuminated EXIT bulkheads
-  [-1, 1].forEach((side) => {
+  // 6. Recessed Steel Exit Doors matching venue.exits
+  venue.exits.forEach((exitPos, i) => {
+    const side = i === 0 ? -1 : 1;
+    const wallX = side * (venue.roomMaxX - 0.34);
     const frame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.9, 2.35), steelMat);
-    frame.position.set(side * 12.66, 1.45, 10.0);
+    frame.position.set(wallX, 1.45, exitPos.z);
     root.add(frame);
     const door = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.65, 2.0), blackSteelMat);
-    door.position.set(side * 12.59, 1.325, 10.0);
+    door.position.set(wallX + (side < 0 ? 0.07 : -0.07), 1.325, exitPos.z);
     root.add(door);
     const pushBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.3), steelMat);
-    pushBar.position.set(side * 12.44, 1.15, 10.0);
+    pushBar.position.set(wallX + (side < 0 ? 0.22 : -0.22), 1.15, exitPos.z);
     root.add(pushBar);
-
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.15, 0.56),
-      new THREE.MeshBasicMaterial({ map: textures.exitSign })
-    );
-    sign.position.set(side * 12.5, 3.2, 10.0);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.56), new THREE.MeshBasicMaterial({ map: textures.exitSign }));
+    sign.position.set(wallX + (side < 0 ? 0.16 : -0.16), 3.2, exitPos.z);
     sign.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
     root.add(sign);
   });
 
-  // 6. Side Bar Alcove
+  // 7. Side Bar Alcove
+  const barX = venue.roomMinX + 1.2;
   const barCounter = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.15, 6.8), darkConcreteMat);
-  barCounter.position.set(-11.8, 0.575, 1.2);
+  barCounter.position.set(barX, 0.575, 1.2);
   root.add(barCounter);
   const barTop = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.08, 7.0), steelMat);
-  barTop.position.set(-11.8, 1.18, 1.2);
+  barTop.position.set(barX, 1.18, 1.2);
   root.add(barTop);
-  const barGlow = new THREE.Mesh(
-    new THREE.BoxGeometry(0.06, 0.1, 6.5),
-    new THREE.MeshBasicMaterial({ color: 0xc89a2c })
-  );
-  barGlow.position.set(-11.12, 1.06, 1.2);
+  const barGlow = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 6.5), new THREE.MeshBasicMaterial({ color: isFriedkreuz ? 0x6ea0c8 : 0xc89a2c }));
+  barGlow.position.set(barX + 0.68, 1.06, 1.2);
   root.add(barGlow);
-  const barLight = new THREE.PointLight(0xd99b2a, 1.25, 12, 0);
-  barLight.position.set(-10.8, 2.4, 1.2);
-  root.add(barLight);
+  const barLight = addLight(new THREE.PointLight(isFriedkreuz ? 0x5c90bc : 0xd99b2a, isFriedkreuz ? 0.9 : 1.25, 12, 0));
+  barLight.position.set(barX + 1.0, 2.4, 1.2);
 
-  // 7. DJ Booth Monolith Riser, Steel Rails, & Tactile CDJ/Mixer Deck
+  // 8. DJ Booth Monolith Riser, Steel Rails, & Tactile CDJ/Mixer Deck (consistent hero anchor!)
   const riser = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.0, 3.0), darkConcreteMat);
   riser.position.set(0, 0.5, -6.5);
   root.add(riser);
@@ -290,17 +661,14 @@ export function buildClub(scene, textures) {
     root.add(step);
   });
 
-  // Booth concrete desk
   const desk = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.06, 0.96), boothFrontMat);
   desk.position.set(0, 1.53, -5.28);
   root.add(desk);
-
   const deckSurface = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.78), deckTopMat);
   deckSurface.rotation.x = -Math.PI / 2;
   deckSurface.position.set(0, 2.075, -5.28);
   root.add(deckSurface);
 
-  // Physical raised 3D CDJ jog wheel discs + angled mixer console block
   [-1.24, 1.24].forEach((cx) => {
     const cdjBody = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.08, 0.62), blackSteelMat);
     cdjBody.position.set(cx, 2.09, -5.28);
@@ -317,7 +685,6 @@ export function buildClub(scene, textures) {
     root.add(jogGlow);
   });
 
-  // Booth monitor wedges flanking DJ on angled steel stands
   const wooferMeshes = [];
   [-2.75, 2.75].forEach((mx) => {
     const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.36, 6), blackSteelMat);
@@ -331,7 +698,6 @@ export function buildClub(scene, textures) {
     wooferMeshes.push(mon);
   });
 
-  // Mixer animated LED bars facing UP toward sniper
   const eqBars = [];
   const eqBarGeo = new THREE.BoxGeometry(0.075, 0.04, 0.16);
   for (let i = 0; i < 6; i++) {
@@ -342,101 +708,174 @@ export function buildClub(scene, textures) {
     eqBars.push(bar);
   }
 
-  // Danger zone glow strip along front of booth deck (flashes on Deck Rusher!)
-  const boothAlertMat = new THREE.MeshBasicMaterial({ color: 0xff3614, transparent: true, opacity: 0.25 });
+  const boothAlertMat = new THREE.MeshBasicMaterial({ color: venue.accentHex, transparent: true, opacity: 0.25 });
   const boothAlertStrip = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.08, 0.12), boothAlertMat);
   boothAlertStrip.position.set(0, 2.06, -4.8);
   root.add(boothAlertStrip);
 
-  // 8. Front Crowd Barrier Rail (with 3 breach gaps for Deck Rushers)
-  [[-4.8, -2.5], [-1.65, -0.45], [0.45, 1.65], [2.5, 4.8]].forEach(([x0, x1]) => {
+  // 9. Front Crowd Barrier Rail (built around venue.breachGaps!)
+  const [gapL, gapR] = venue.breachGaps;
+  const gHalf = 0.44;
+  [
+    [-4.8, gapL - gHalf],
+    [gapL + gHalf, -0.45],
+    [0.45, gapR - gHalf],
+    [gapR + gHalf, 4.8],
+  ].forEach(([x0, x1]) => {
     const w = x1 - x0;
+    if (w < 0.2) return;
     const cx = (x0 + x1) / 2;
     const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, w, 6), steelMat);
     topBar.rotation.z = Math.PI / 2;
-    topBar.position.set(cx, 1.12, CLUB_BOUNDS.barrierZ);
+    topBar.position.set(cx, 1.12, venue.barrierZ);
     root.add(topBar);
     const panel = new THREE.Mesh(new THREE.BoxGeometry(w, 0.92, 0.06), blackSteelMat);
-    panel.position.set(cx, 0.56, CLUB_BOUNDS.barrierZ);
+    panel.position.set(cx, 0.56, venue.barrierZ);
     root.add(panel);
-    // Corner stanchions
     [x0 + 0.08, x1 - 0.08].forEach((px) => {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.12, 0.09), steelMat);
-      post.position.set(px, 0.56, CLUB_BOUNDS.barrierZ);
+      post.position.set(px, 0.56, venue.barrierZ);
       root.add(post);
     });
   });
 
-  // 9. Industrial Subwoofer Stacks with steel framing + contact AO
-  [
-    { x: -6.2, z: -5.2, ry: 0.24, cols: 2, rows: 3 },
-    { x: 6.2, z: -5.2, ry: -0.24, cols: 2, rows: 3 },
-    { x: -10.8, z: 7.4, ry: Math.PI / 2 - 0.18, cols: 1, rows: 3 },
-    { x: 10.8, z: 7.4, ry: -Math.PI / 2 + 0.18, cols: 1, rows: 3 },
-  ].forEach(({ x, z, ry, cols, rows }) => {
-    const stack = new THREE.Group();
-    stack.position.set(x, 0, z);
-    stack.rotation.y = ry;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const box = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.26, 1.18), speakerMat);
-        box.position.set((c - (cols - 1) / 2) * 1.38, 0.65 + r * 1.3, 0);
-        stack.add(box);
-        wooferMeshes.push(box);
+  // 10. Subwoofer Stacks (or Berghain 4-Corner Quadraphonic Funktion-One horn arrays in FRIEDKREUZ!)
+  if (isFriedkreuz) {
+    [
+      { x: -8.6, z: -3.2, ry: 0.44, tiers: 3 },
+      { x: 8.6, z: -3.2, ry: -0.44, tiers: 3 },
+      { x: -8.8, z: 16.4, ry: Math.PI - 0.48, tiers: 4 },
+      { x: 8.8, z: 16.4, ry: -Math.PI + 0.48, tiers: 4 },
+    ].forEach(({ x, z, ry, tiers }) => {
+      const hc = makeHornCluster(speakerMat, steelMat, venue.accentHex, tiers);
+      hc.position.set(x, 0, z);
+      hc.rotation.y = ry;
+      root.add(hc);
+      wooferMeshes.push(hc);
+    });
+  } else {
+    const stackX = Math.min(6.2, venue.roomMaxX - 5.4);
+    const sideX = venue.roomMaxX - 2.1;
+    [
+      { x: -stackX, z: -5.2, ry: 0.24, cols: 2, rows: isBunker ? 2 : 3 },
+      { x: stackX, z: -5.2, ry: -0.24, cols: 2, rows: isBunker ? 2 : 3 },
+      { x: -sideX, z: 7.4, ry: Math.PI / 2 - 0.18, cols: 1, rows: isBunker ? 2 : 3 },
+      { x: sideX, z: 7.4, ry: -Math.PI / 2 + 0.18, cols: 1, rows: isBunker ? 2 : 3 },
+    ].forEach(({ x, z, ry, cols, rows }) => {
+      const stack = new THREE.Group();
+      stack.position.set(x, 0, z);
+      stack.rotation.y = ry;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.26, 1.18), speakerMat);
+          box.position.set((c - (cols - 1) / 2) * 1.38, 0.65 + r * 1.3, 0);
+          stack.add(box);
+          wooferMeshes.push(box);
+        }
       }
-    }
-    const ao = new THREE.Mesh(
-      new THREE.PlaneGeometry(cols * 2.2 + 0.8, 2.4),
-      new THREE.MeshBasicMaterial({ map: textures.contactAO, transparent: true, opacity: 0.72, depthWrite: false })
-    );
-    ao.rotation.x = -Math.PI / 2;
-    ao.position.y = 0.015;
-    stack.add(ao);
-    root.add(stack);
-  });
+      const ao = new THREE.Mesh(
+        new THREE.PlaneGeometry(cols * 2.2 + 0.8, 2.4),
+        new THREE.MeshBasicMaterial({ map: textures.contactAO, transparent: true, opacity: 0.72, depthWrite: false })
+      );
+      ao.rotation.x = -Math.PI / 2;
+      ao.position.y = 0.015;
+      stack.add(ao);
+      root.add(stack);
+    });
+  }
 
-  // 10. Overhead Sniper Catwalk Scaffold (MGS2 grated steel deck + low curb lip)
+  // 11. Sniper Catwalk Scaffold OR Continuous U-Shaped Mezzanine Gallery (MUTATOR & FRIEDKREUZ!)
   const scaffold = new THREE.Group();
-  const scaffDeck = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.22, 2.8), grateMat);
-  scaffDeck.position.set(0, CLUB_BOUNDS.scaffoldY - 0.11, -10.7);
-  scaffold.add(scaffDeck);
-  const frontLip = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.1, 0.14), hazardMat);
-  frontLip.position.set(0, CLUB_BOUNDS.scaffoldY + 0.12, -9.38);
-  scaffold.add(frontLip);
-  [-3.4, -1.7, 0, 1.7, 3.4].forEach((px) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 0.08), steelMat);
-    post.position.set(px, CLUB_BOUNDS.scaffoldY + 0.08, -9.38);
-    scaffold.add(post);
-  });
-  [-3.4, 3.4].forEach((lx) => {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, CLUB_BOUNDS.scaffoldY, 0.18), blackSteelMat);
-    leg.position.set(lx, CLUB_BOUNDS.scaffoldY / 2, -9.4);
-    scaffold.add(leg);
-  });
+  if (venue.catwalk) {
+    const cw = venue.catwalk;
+    const deckY = cw.scaffoldY - 0.14;
+    const deckH = isFriedkreuz ? 0.24 : 0.20;
+    const deckMat = isFriedkreuz ? darkConcreteMat : grateMat;
+    // Inner lip sits just 0.46m inside the camera rail so looking down onto the dancefloor is 100% open!
+    const innerEdgeAbs = cw.cornerX - 0.46;
+    const backFrontZ = cw.backZ + 0.48;
+    const backDepth = Math.max(2.0, backFrontZ - (venue.roomMinZ + 0.25));
+    const backDeckZ = backFrontZ - backDepth * 0.5;
+    const backW = (venue.roomMaxX - 0.25) * 2;
+
+    // Rear transverse balcony deck connecting Left & Right galleries behind DJ
+    const backDeck = new THREE.Mesh(new THREE.BoxGeometry(backW, deckH, backDepth), deckMat);
+    backDeck.position.set(0, deckY, backDeckZ);
+    scaffold.add(backDeck);
+    const backLip = new THREE.Mesh(new THREE.BoxGeometry(innerEdgeAbs * 2, 0.08, 0.10), isFriedkreuz ? steelMat : hazardMat);
+    backLip.position.set(0, cw.scaffoldY + 0.02, backFrontZ - 0.04);
+    scaffold.add(backLip);
+
+    // Left (+X) and Right (-X) continuous side balconies extending down the club walls!
+    const wingStartZ = backFrontZ;
+    const wingEndZ = cw.wingMaxZ + 1.6;
+    const wingLen = Math.max(4.0, wingEndZ - wingStartZ);
+    const wingCenterZ = (wingStartZ + wingEndZ) * 0.5;
+    const wingW = Math.max(1.8, (venue.roomMaxX - 0.25) - innerEdgeAbs);
+    const wingCenterXAbs = innerEdgeAbs + wingW * 0.5;
+
+    [-1, 1].forEach((side) => {
+      const wingDeck = new THREE.Mesh(new THREE.BoxGeometry(wingW, deckH, wingLen), deckMat);
+      wingDeck.position.set(side * wingCenterXAbs, deckY, wingCenterZ);
+      scaffold.add(wingDeck);
+      const innerEdgeX = side * innerEdgeAbs;
+      const wingLip = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, wingLen), isFriedkreuz ? steelMat : hazardMat);
+      wingLip.position.set(innerEdgeX, cw.scaffoldY + 0.02, wingCenterZ);
+      scaffold.add(wingLip);
+      // Support columns tucked underneath the gallery wings
+      [wingStartZ + 0.4, wingCenterZ, wingEndZ - 0.5].forEach((lz) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.20, cw.scaffoldY - 0.14, 0.20), blackSteelMat);
+        leg.position.set(side * (innerEdgeAbs + 0.18), (cw.scaffoldY - 0.14) * 0.5, lz);
+        scaffold.add(leg);
+      });
+    });
+  } else {
+    const scaffW = (venue.scaffoldMaxX - venue.scaffoldMinX) + 1.6;
+    const scaffZ = venue.eyeZ - 0.85;
+    const scaffDeck = new THREE.Mesh(new THREE.BoxGeometry(scaffW, 0.22, 2.8), grateMat);
+    scaffDeck.position.set(0, venue.scaffoldY - 0.11, scaffZ);
+    scaffold.add(scaffDeck);
+    const frontLip = new THREE.Mesh(new THREE.BoxGeometry(scaffW, 0.1, 0.14), hazardMat);
+    frontLip.position.set(0, venue.scaffoldY + 0.12, scaffZ + 1.32);
+    scaffold.add(frontLip);
+    [-scaffW / 2 + 0.2, 0, scaffW / 2 - 0.2].forEach((px) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 0.08), steelMat);
+      post.position.set(px, venue.scaffoldY + 0.08, scaffZ + 1.32);
+      scaffold.add(post);
+    });
+    [-scaffW / 2 + 0.2, scaffW / 2 - 0.2].forEach((lx) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, venue.scaffoldY, 0.18), blackSteelMat);
+      leg.position.set(lx, venue.scaffoldY / 2, scaffZ + 1.3);
+      scaffold.add(leg);
+    });
+  }
   root.add(scaffold);
 
-  // 11. Open Cross-Braced Metal Lattice Trusses (high at Y = 8.65, unobstructed!)
-  const trussY = 8.65;
-  [-1.8, 5.2, 12.2].forEach((tz) => {
-    const t = makeLatticeTruss(22.0, 0.34, steelMat, "x");
+  // 12. Open Cross-Braced Metal Lattice Trusses
+  const trussZs = isFriedkreuz ? [-1.8, 5.8, 13.4, 20.4] : [-1.8, 5.2, venue.roomMaxZ - 5.8];
+  trussZs.forEach((tz) => {
+    const t = makeLatticeTruss(roomW - 4.0, 0.34, steelMat, "x");
     t.position.set(0, trussY, tz);
     root.add(t);
   });
-  [-9.5, 9.5].forEach((tx) => {
-    const t = makeLatticeTruss(22.0, 0.34, steelMat, "z");
-    t.position.set(tx, trussY, 4.2);
+  const trussSpan = isFriedkreuz ? 26.0 : roomD - 8.5;
+  [-venue.roomMaxX + 3.4, venue.roomMaxX - 3.4].forEach((tx) => {
+    const t = makeLatticeTruss(trussSpan, 0.34, steelMat, "z");
+    t.position.set(tx, trussY, roomCenterZ + 1.8);
     root.add(t);
   });
 
-  // 12. Moving-Head Beams & Volumetric Light Cones
+  // 13. Moving-Head Beams & Volumetric Light Cones
   const movingHeads = [];
+  const headSpreadX = Math.min(7.4, venue.roomMaxX - 4.2);
+  const coneLen = isFriedkreuz ? 19.5 : isBunker ? 10.5 : 13.5;
   const headDefs = [
-    { x: -6.8, z: -1.8, color: 0xe8e2d8, basePitch: -0.35, phase: 0.0 },
-    { x: 6.8, z: -1.8, color: 0xff3614, basePitch: -0.38, phase: 1.4 },
-    { x: -4.2, z: 5.2, color: 0xbacbd6, basePitch: -0.1, phase: 2.3 },
-    { x: 4.2, z: 5.2, color: 0xe8e2d8, basePitch: -0.12, phase: 3.7 },
-    { x: -7.0, z: 12.2, color: 0xff3614, basePitch: 0.2, phase: 4.8 },
-    { x: 7.0, z: 12.2, color: 0xe8e2d8, basePitch: 0.22, phase: 5.5 },
+    { x: -headSpreadX, z: trussZs[0], color: 0xe8e2d8, basePitch: -0.35, phase: 0.0 },
+    { x: headSpreadX, z: trussZs[0], color: venue.accentHex, basePitch: -0.38, phase: 1.4 },
+    { x: -headSpreadX * 0.62, z: trussZs[1], color: 0xbacbd6, basePitch: -0.1, phase: 2.3 },
+    { x: headSpreadX * 0.62, z: trussZs[1], color: 0xe8e2d8, basePitch: -0.12, phase: 3.7 },
+    { x: -headSpreadX, z: trussZs[trussZs.length - 1], color: venue.accentHex, basePitch: 0.2, phase: 4.8 },
+    { x: headSpreadX, z: trussZs[trussZs.length - 1], color: 0xe8e2d8, basePitch: 0.22, phase: 5.5 },
   ];
   headDefs.forEach((def) => {
     const pivot = new THREE.Group();
@@ -450,14 +889,14 @@ export function buildClub(scene, textures) {
     lens.rotation.x = Math.PI / 2;
     lens.position.y = -0.18;
     pivot.add(lens);
-    const cone = makeBeamCone(def.color, 13.5, 2.35, 0.068);
+    const cone = makeBeamCone(def.color, coneLen, isFriedkreuz ? 2.9 : 2.35, 0.068);
     cone.position.y = -0.18;
     pivot.add(cone);
     root.add(pivot);
     movingHeads.push({ pivot, cone, lens, def });
   });
 
-  // 13. Ceiling Strobe Fixtures
+  // 14. Ceiling Strobe Fixtures
   const strobeBars = [];
   [-3.8, 0, 3.8].forEach((sx) => {
     const bar = new THREE.Mesh(
@@ -469,20 +908,22 @@ export function buildClub(scene, textures) {
     strobeBars.push(bar);
   });
 
-  // 14. Drifting Low-Lying Fog Cards
+  // 15. Drifting Low-Lying Fog Cards
   const hazeCanvas = document.createElement("canvas");
   hazeCanvas.width = 64;
   hazeCanvas.height = 64;
   const hCtx = hazeCanvas.getContext("2d");
   const grad = hCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
-  grad.addColorStop(0, "rgba(170,185,192,0.22)");
-  grad.addColorStop(1, "rgba(110,125,132,0)");
+  const hazeRgb = isBunker ? "190,175,148" : isFriedkreuz ? "168,192,216" : isMutator ? "162,184,210" : "170,185,192";
+  grad.addColorStop(0, `rgba(${hazeRgb},0.22)`);
+  grad.addColorStop(1, `rgba(${hazeRgb},0)`);
   hCtx.fillStyle = grad;
   hCtx.fillRect(0, 0, 64, 64);
   const hazeTex = new THREE.CanvasTexture(hazeCanvas);
 
   const fogPlanes = [];
-  for (let i = 0; i < 16; i++) {
+  const fogCount = isFriedkreuz ? 22 : 16;
+  for (let i = 0; i < fogCount; i++) {
     const mat = new THREE.MeshBasicMaterial({
       map: hazeTex,
       transparent: true,
@@ -492,9 +933,9 @@ export function buildClub(scene, textures) {
     });
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.5), mat);
     plane.position.set(
-      (Math.random() - 0.5) * 18,
-      1.2 + Math.random() * 2.8,
-      -2.0 + Math.random() * 17.5
+      (Math.random() - 0.5) * (roomW - 8),
+      1.2 + Math.random() * (isFriedkreuz ? 4.4 : 2.8),
+      -2.0 + Math.random() * (venue.floorMaxZ + 1.0)
     );
     root.add(plane);
     fogPlanes.push({
@@ -505,102 +946,152 @@ export function buildClub(scene, textures) {
     });
   }
 
-  // 15. High-contrast underground club baseline (decay = 0) so strobes slash sharply out of darkness!
-  const hemiLight = new THREE.HemisphereLight(0x526a7a, 0x0b1014, 0.44);
-  scene.add(hemiLight);
-
-  const archFill = new THREE.DirectionalLight(0x6e8898, 0.24);
+  // 16. Venue Baseline Lighting (all decay = 0)
+  const hemiSky = isBunker ? 0x6c5e4a : isMutator ? 0x5c80a8 : isFriedkreuz ? 0x4b6a86 : 0x526a7a;
+  const hemiLight = addLight(new THREE.HemisphereLight(hemiSky, 0x0b1014, isMutator ? 0.56 : 0.44));
+  const archFill = addLight(new THREE.DirectionalLight(isBunker ? 0x8c7458 : 0x6e8898, 0.24));
   archFill.position.set(-7, 13, -10);
-  scene.add(archFill);
+  const crowdRim = addLight(new THREE.DirectionalLight(isFriedkreuz ? 0xaad0ee : 0x9ab4c4, 0.38));
+  crowdRim.position.set(8, 10, 18);
+  const floorFill = addLight(new THREE.PointLight(isBunker ? 0x94764c : 0x708c9e, 0.16, isFriedkreuz ? 48 : 34, 0));
+  floorFill.position.set(0, Math.min(6.8, ceilY - 0.8), isFriedkreuz ? 12.5 : 9.5);
 
-  const crowdRim = new THREE.DirectionalLight(0x9ab4c4, 0.38);
-  crowdRim.position.set(8, 10, 14);
-  scene.add(crowdRim);
-
-  const floorFill = new THREE.PointLight(0x708c9e, 0.16, 34, 0);
-  floorFill.position.set(0, 6.8, 9.5);
-  scene.add(floorFill);
-
-  const djSpot = new THREE.SpotLight(0xf2ece2, 1.85, 24, Math.PI / 4.5, 0.72, 0);
-  djSpot.position.set(0, 7.2, -4.6);
+  const djSpot = addLight(new THREE.SpotLight(0xf2ece2, 1.85, 24, Math.PI / 4.5, 0.72, 0));
+  djSpot.position.set(0, Math.min(7.2, ceilY - 0.45), -4.6);
   djSpot.target.position.set(0, 1.9, -6.35);
-  scene.add(djSpot);
   scene.add(djSpot.target);
+  lights.push(djSpot.target);
 
-  const djRim = new THREE.PointLight(0xff5226, 2.4, 12, 0);
+  const djRim = addLight(new THREE.PointLight(isFriedkreuz ? 0x86c0f0 : isBunker ? 0xff9a28 : 0xff5226, 2.4, 12, 0));
   djRim.position.set(0, 3.1, -8.0);
-  scene.add(djRim);
-
-  const boothBounce = new THREE.PointLight(0xff9c70, 0.85, 6.5, 0);
+  const boothBounce = addLight(new THREE.PointLight(isBunker ? 0xffc068 : isFriedkreuz ? 0x8ab8dc : 0xff9c70, 0.85, 6.5, 0));
   boothBounce.position.set(0, 2.75, -5.25);
-  scene.add(boothBounce);
 
-  const leftWash = new THREE.PointLight(0xff3614, 0.35, 28, 0);
-  leftWash.position.set(-6.2, 6.4, 5.2);
-  scene.add(leftWash);
+  const leftWash = addLight(new THREE.PointLight(venue.accentHex, 0.35, isFriedkreuz ? 42 : 28, 0));
+  leftWash.position.set(-6.2, Math.min(6.4, ceilY - 0.9), isFriedkreuz ? 9.5 : 5.2);
+  const rightWash = addLight(new THREE.PointLight(isFriedkreuz ? 0xbfd8f2 : 0xb8ceda, 0.35, isFriedkreuz ? 42 : 28, 0));
+  rightWash.position.set(6.2, Math.min(6.4, ceilY - 0.9), isFriedkreuz ? 9.5 : 5.2);
 
-  const rightWash = new THREE.PointLight(0xb8ceda, 0.35, 28, 0);
-  rightWash.position.set(6.2, 6.4, 5.2);
-  scene.add(rightWash);
+  const strobeLight = addLight(new THREE.PointLight(0xffffff, 0, isFriedkreuz ? 58 : 42, 0));
+  strobeLight.position.set(0, Math.min(8.2, ceilY - 0.65), isFriedkreuz ? 8.0 : 3.0);
 
-  const strobeLight = new THREE.PointLight(0xffffff, 0, 42, 0);
-  strobeLight.position.set(0, 8.2, 3.0);
-  scene.add(strobeLight);
+  const bannerLight = addLight(new THREE.PointLight(isFriedkreuz ? 0xcfe4f8 : 0xe8e2d8, isFriedkreuz ? 1.85 : 1.25, isFriedkreuz ? 28 : 22, 0));
+  bannerLight.position.set(0, bannerY + 0.2, venue.farBannerZ - 3.6);
 
-  const bannerLight = new THREE.PointLight(0xe8e2d8, 1.25, 22, 0);
-  bannerLight.position.set(0, 5.6, 13.8);
-  scene.add(bannerLight);
+  return {
+    root,
+    lights,
+    venue,
+    strips,
+    wooferMeshes,
+    eqBars,
+    boothAlertMat,
+    movingHeads,
+    strobeBars,
+    fogPlanes,
+    rotatingBeacons,
+    mutatorRing,
+    mutatorRingMat,
+    hemiLight,
+    floorFill,
+    djSpot,
+    djRim,
+    boothBounce,
+    leftWash,
+    rightWash,
+    strobeLight,
+    bannerLight,
+  };
+}
 
+export function buildClub(scene, textures, initialVenue = VENUES.warehouse) {
+  let state = null;
   const tmpColor = new THREE.Color();
 
-  // Symmetrical DMX truss presets for mirrored L/R pairs: [zAngle, xAngle]
   const DMX_PRESETS = [
-    [0.58, -0.26], // Wide cathedral V fan
-    [-0.56, 0.08], // Razor X-cross
-    [0.02, -0.04], // Parallel vertical stab
-    [-0.34, 0.24], // Tight center funnel
+    [0.58, -0.26],
+    [-0.56, 0.08],
+    [0.02, -0.04],
+    [-0.34, 0.24],
   ];
 
+  function setVenue(venue) {
+    const target = venue || VENUES.warehouse;
+    applyVenueToBounds(target);
+    if (state) {
+      scene.remove(state.root);
+      state.lights.forEach((l) => scene.remove(l));
+      disposeGroup(state.root, textures);
+    }
+    state = buildVenueContents(scene, textures, target);
+    return target;
+  }
+
+  setVenue(initialVenue);
+
   function update(audioState, level, elapsedSec, rusherAlert = 0, camera, fxOpts = {}) {
+    if (!state) return;
+    const {
+      venue, strips, wooferMeshes, eqBars, boothAlertMat,
+      movingHeads, strobeBars, fogPlanes, rotatingBeacons,
+      mutatorRing, mutatorRingMat,
+      hemiLight, floorFill, djSpot, djRim, boothBounce,
+      leftWash, rightWash, strobeLight, bannerLight,
+    } = state;
     const { beat, bar, kickEnv, hatEnv, energy, isDrop, beatPhase } = audioState;
-    const { eqKill = false, flood = false, lowStrobe = false, usbHijack = 0 } = fxOpts;
-    const accentHex = level ? level.accentHex : 0xff3614;
+    const { eqKill = false, flood = false, lowStrobe = false, usbHijack = 0, encoreRed = false } = fxOpts;
+    const accentHex = encoreRed ? 0xff1e00 : (level?.venueAccent ? venue.accentHex : (level?.accentHex ?? venue.accentHex));
     const beatInBar = ((beat % 4) + 4) % 4;
     const barIn8 = ((bar % 8) + 8) % 8;
     const beatFloat = beat + beatPhase;
-    const alarmActive = rusherAlert > 0.35 || usbHijack > 0.1;
+    const alarmActive = rusherAlert > 0.35 || usbHijack > 0.1 || encoreRed;
 
-    // Suppress fog temporarily during Shutter Strobe Flood so hidden silhouettes pop!
-    const baseFog = (level ? level.fogDensity : 0.032) + (isDrop ? level?.fogDropBoost || 0.012 : 0);
-    const targetFog = flood ? baseFog * 0.42 : baseFog;
+    const fogMult = venue.fogMult || 1.0;
+    const baseFog = ((level ? level.fogDensity : 0.032) + (isDrop ? level?.fogDropBoost || 0.012 : 0)) * fogMult;
+    // [C] AIR CANNON slashes room fog down to 16% so back-row targets read crystal-clear!
+    const targetFog = flood ? baseFog * 0.16 : baseFog;
     if (scene.fog) {
-      scene.fog.density += (targetFog - scene.fog.density) * (flood ? 0.22 : 0.08);
+      scene.fog.density += (targetFog - scene.fog.density) * (flood ? 0.28 : 0.06);
     }
 
-    // Subwoofer thump (freezes during EQ Bass Kill!)
     const bump = eqKill ? 1.0 : 1 + kickEnv * 0.06;
     wooferMeshes.forEach((m) => {
       m.scale.set(bump, 1, bump);
     });
 
-    // Mixer EQ bars (kill down to faint red tick during EQ Kill!)
     eqBars.forEach((barMesh, i) => {
       const env = eqKill ? 0.05 : (i % 2 === 0 ? kickEnv : hatEnv);
       const h = eqKill ? 0.16 : 0.22 + env * (0.95 + energy * 1.15) * (0.7 + ((i * 3) % 4) * 0.14);
       barMesh.scale.set(1, 1, h);
     });
 
-    // Hard DMX shutter oscillators (sharp ON/OFF cuts — zero muddy sine drift!)
+    // BÜNKER rotating amber warning beacons
+    if (rotatingBeacons.length) {
+      rotatingBeacons.forEach((b) => {
+        const pulse = eqKill ? 0.08 : (alarmActive ? (Math.sin(elapsedSec * 20 + b.phase) > 0 ? 1.0 : 0.12) : 0.35 + Math.max(0, Math.sin(elapsedSec * 3.4 + b.phase)) * 0.75);
+        b.mat.color.setHex(alarmActive ? 0xff2810 : 0xffa824).multiplyScalar(pulse);
+        b.light.color.setHex(alarmActive ? 0xff2208 : 0xff9a18);
+        b.light.intensity = pulse * (isDrop ? 1.6 : 0.95);
+      });
+    }
+
+    // MUTATOR floating circular LED ring sculpture
+    if (mutatorRing && mutatorRingMat) {
+      mutatorRing.rotation.z = Math.sin(elapsedSec * 0.45) * 0.09;
+      mutatorRing.rotation.x = Math.cos(elapsedSec * 0.32) * 0.06;
+      mutatorRingMat.color.setHex(eqKill ? 0x1a1e24 : flood ? 0xf6f8ff : accentHex);
+    }
+
     const eighthStep = Math.floor(beatFloat * 2);
     const sixteenthFlash = Math.floor(beatFloat * 4) % 2 === 0;
     const hardKick = beatPhase < 0.14 ? 1 : 0;
     const isBuildFill = (bar % 4 === 3) && beatInBar >= 2;
     const isBlinderProg = !isDrop && (barIn8 === 6 || barIn8 === 7);
 
-    // Rapid strobe shutter trigger (safety-capped when lowStrobe is enabled)
     let strobeFire = 0;
     if (flood) {
-      strobeFire = lowStrobe ? 0.72 : (Math.sin(elapsedSec * 72) > -0.15 ? 1.35 : 0.06);
+      // Air Cannon gives a crisp steady visibility wash (no seizure strobe!)
+      strobeFire = lowStrobe ? 0.35 : 0.48;
     } else if (eqKill) {
       strobeFire = 0;
     } else if (alarmActive) {
@@ -614,7 +1105,6 @@ export function buildClub(scene, textures) {
         : 0;
     }
 
-    // Rear monolith chase strips: crisp binary chase on beat, all-slam white/orange on strobe!
     tmpColor.setHex(alarmActive ? 0xff1e00 : flood ? 0xf6f8ff : accentHex);
     strips.forEach((s, idx) => {
       if (eqKill) {
@@ -623,10 +1113,10 @@ export function buildClub(scene, textures) {
         s.material.color.setHex(alarmActive ? 0xff1e00 : 0xf4f2ee).multiplyScalar(1.35);
       } else if (isBlinderProg) {
         const leftOn = eighthStep % 2 === 0;
-        const isLeft = idx < 2;
+        const isLeft = idx % 2 === 0;
         s.material.color.copy(tmpColor).multiplyScalar((isLeft === leftOn) ? 1.25 : 0.04);
       } else {
-        const isChase = idx === beatInBar || idx === (3 - beatInBar);
+        const isChase = idx % 4 === beatInBar || (strips.length - 1 - (idx % strips.length)) === beatInBar;
         s.material.color.copy(tmpColor).multiplyScalar(isChase ? (hardKick ? 1.35 : 0.38) : 0.04);
       }
     });
@@ -638,9 +1128,8 @@ export function buildClub(scene, textures) {
         ? 4.6
         : strobeFire > 0.2
           ? 5.2
-          : (isDrop ? 0.45 : 0.68) + hardKick * (isDrop ? 2.8 : 1.25);
+          : (isDrop ? 0.55 : 0.82) + hardKick * (isDrop ? 2.8 : 1.35);
 
-    // Symmetrical mirrored L/R DMX truss choreography (snaps crisply on beats!)
     const presetIdx = isDrop
       ? (beatInBar + (bar % 2) * 2) % DMX_PRESETS.length
       : Math.floor(bar / 2 + beatInBar * 0.5) % DMX_PRESETS.length;
@@ -654,19 +1143,16 @@ export function buildClub(scene, textures) {
 
       let goalZ;
       let goalX;
-      if (alarmActive) {
-        // Lock all 6 heads straight onto DJ booth!
+      if (rusherAlert > 0.35 || usbHijack > 0.1) {
         goalZ = isLeft ? -0.45 : 0.45;
         goalX = pairIdx === 0 ? -0.25 : pairIdx === 1 ? -0.58 : -0.78;
       } else if (flood) {
         goalZ = sideSign * 0.14;
         goalX = def.basePitch;
       } else if (barIn8 < 2 && !isDrop) {
-        // FAN_HOLD breakdown: locked cathedral fan, subtle dim breathe
         goalZ = sideSign * (0.48 + pairIdx * 0.12);
         goalX = def.basePitch - 0.08;
       } else {
-        // X_SNAP / strobe preset: crisp servo whip lock
         goalZ = targetZ * sideSign * (pairIdx === 1 ? -1 : 1);
         goalX = def.basePitch + targetX * (pairIdx === 2 ? 0.65 : 1.0);
       }
@@ -675,26 +1161,15 @@ export function buildClub(scene, textures) {
       pivot.rotation.z += (goalZ - pivot.rotation.z) * snapRate;
       pivot.rotation.x += (goalX - pivot.rotation.x) * snapRate;
 
-      // Hard shutter gating (no mushy fades!)
       let shutter = 0;
-      if (eqKill) {
-        shutter = 0.02;
-      } else if (flood) {
-        shutter = lowStrobe ? 0.95 : (strobeFire > 0.2 ? 1.0 : 0.12);
-      } else if (alarmActive) {
-        shutter = strobeFire > 0.2 ? 1.0 : 0.08;
-      } else if (strobeFire > 0.2) {
-        shutter = 1.0;
-      } else if (isBlinderProg || isBuildFill) {
-        const leftBank = eighthStep % 2 === 0;
-        shutter = (isLeft === leftBank) ? 1.0 : 0.015;
-      } else if (isDrop) {
-        shutter = hardKick ? 0.92 : ((eighthStep + (isLeft ? 0 : 1)) % 2 === 0 ? 0.42 : 0.015);
-      } else if (barIn8 < 2) {
-        shutter = 0.24 + hardKick * 0.36;
-      } else {
-        shutter = (isLeft === (beatInBar % 2 === 0)) ? (hardKick ? 0.86 : 0.30) : 0.04;
-      }
+      if (eqKill) shutter = 0.02;
+      else if (flood) shutter = lowStrobe ? 0.95 : (strobeFire > 0.2 ? 1.0 : 0.12);
+      else if (alarmActive) shutter = strobeFire > 0.2 ? 1.0 : 0.08;
+      else if (strobeFire > 0.2) shutter = 1.0;
+      else if (isBlinderProg || isBuildFill) shutter = (isLeft === (eighthStep % 2 === 0)) ? 1.0 : 0.015;
+      else if (isDrop) shutter = hardKick ? 0.92 : ((eighthStep + (isLeft ? 0 : 1)) % 2 === 0 ? 0.42 : 0.015);
+      else if (barIn8 < 2) shutter = 0.24 + hardKick * 0.36;
+      else shutter = (isLeft === (beatInBar % 2 === 0)) ? (hardKick ? 0.86 : 0.30) : 0.04;
 
       const coneOpacity = shutter * (isDrop || flood ? 0.19 : 0.14) * (level ? 0.9 + level.fogDensity * 6 : 1);
       cone.material.uniforms.uOpacity.value = Math.min(0.24, coneOpacity);
@@ -708,7 +1183,6 @@ export function buildClub(scene, textures) {
       lens.material.color.setHex(beamHex).multiplyScalar(0.12 + shutter * 1.35);
     });
 
-    // Ceiling strobe bars + room xenon flash (sharp contrast out of dark shadows!)
     strobeLight.color.setHex(alarmActive ? 0xff1e00 : 0xf4f8ff);
     strobeLight.intensity = strobeFire * (lowStrobe ? 10.0 : 28.0);
     strobeBars.forEach((b, i) => {
@@ -716,10 +1190,9 @@ export function buildClub(scene, textures) {
       b.material.color.setHex(lit ? (alarmActive ? 0xff2810 : 0xffffff) : 0x101417);
     });
 
-    // Crisp alternating L/R washes (die completely dark during EQ Kill!)
     const leftOn = isBlinderProg ? (eighthStep % 2 === 0) : (beatInBar % 2 === 0);
     leftWash.color.setHex(alarmActive ? 0xff1e00 : accentHex);
-    rightWash.color.setHex(alarmActive ? 0xff1e00 : 0xb8ceda);
+    rightWash.color.setHex(alarmActive ? 0xff1e00 : (venue.id === "friedkreuz" ? 0xbfd8f2 : 0xb8ceda));
     if (eqKill) {
       leftWash.intensity = 0.06;
       rightWash.intensity = 0.06;
@@ -731,17 +1204,15 @@ export function buildClub(scene, textures) {
       rightWash.intensity = !leftOn ? (hardKick ? (isDrop ? 4.2 : 2.6) : 0.95) : 0.08;
     }
 
-    // Forest's DJ booth always reads cleanly — even in EQ Kill!
     djSpot.intensity = eqKill ? 1.45 : (1.55 + kickEnv * (isDrop ? 1.2 : 0.65));
-    djRim.color.setHex(alarmActive ? 0xff1e00 : 0xff5226);
+    djRim.color.setHex(alarmActive ? 0xff1e00 : venue.id === "friedkreuz" ? 0x86c0f0 : venue.id === "bunker" ? 0xff9a28 : 0xff5226);
     djRim.intensity = eqKill ? 1.9 : (1.7 + kickEnv * (isDrop ? 2.4 : 1.0));
     boothBounce.intensity = eqKill ? 0.55 : (0.55 + kickEnv * 0.65);
 
-    // Deep floor baseline — pops up cleanly on kicks & strobes instead of muddy constant gray
-    hemiLight.intensity = eqKill ? 0.26 : (flood ? 0.85 : (strobeFire > 0.2 ? 0.72 : 0.42));
+    hemiLight.intensity = eqKill ? 0.26 : (flood ? 0.85 : (strobeFire > 0.2 ? 0.72 : (venue.id === "mutator" ? 0.52 : 0.42)));
     floorFill.intensity = eqKill ? 0.04 : (flood ? 1.35 : (0.10 + hardKick * (isDrop ? 0.95 : 0.42)));
 
-    if (alarmActive) {
+    if (rusherAlert > 0.35 || usbHijack > 0.1) {
       const blink = Math.sin(elapsedSec * 24) > 0 ? 1.0 : 0.15;
       boothAlertMat.opacity = (0.4 + Math.max(rusherAlert, usbHijack) * 0.6) * blink;
       boothAlertMat.color.setHex(usbHijack > rusherAlert ? 0x38f0ff : 0xff1e00);
@@ -754,12 +1225,17 @@ export function buildClub(scene, textures) {
     fogPlanes.forEach((fp) => {
       fp.mesh.position.x = fp.baseX + Math.sin(elapsedSec * fp.speed + fp.phase) * 2.2;
       const baseOp = (0.07 + fogFactor * 0.20) * (isDrop ? 1.18 : 0.88);
-      fp.mesh.material.opacity = flood ? baseOp * 0.32 : eqKill ? baseOp * 0.55 : baseOp;
+      fp.mesh.material.opacity = flood ? baseOp * 0.10 : eqKill ? baseOp * 0.55 : baseOp;
       if (camera) {
         fp.mesh.lookAt(camera.position);
       }
     });
   }
 
-  return { root, update };
+  return {
+    get root() { return state?.root; },
+    get venue() { return state?.venue; },
+    setVenue,
+    update,
+  };
 }

@@ -24,6 +24,8 @@ const FRAG = /* glsl */ `
   uniform float uChroma;
   uniform float uRedPulse;
   uniform float uZoom;
+  uniform float uLaserGlare;
+  uniform float uAirGust;
   varying vec2 vUv;
 
   float bayer4(vec2 p) {
@@ -112,6 +114,25 @@ const FRAG = /* glsl */ `
     // Transient strobe flash bloom
     col = mix(col, vec3(0.96, 0.95, 0.92), clamp(uFlash, 0.0, 0.72));
 
+    // Pressurized CO2 Air Cannon cool-white mist sweep on activation
+    if (uAirGust > 0.005) {
+      float gustEdge = smoothstep(0.18, 0.78, dist);
+      float streak = 0.5 + 0.5 * sin(uv.y * 42.0 - uTime * 34.0);
+      col = mix(col, vec3(0.84, 0.93, 0.98), clamp(uAirGust * (0.28 + gustEdge * 0.24 + streak * 0.08), 0.0, 0.55));
+    }
+
+    // Laser pointer blinding emerald anamorphic lens glare + dazzle!
+    if (uLaserGlare > 0.005) {
+      float core = exp(-dist * 4.2);
+      float anamorphic = exp(-abs(center.y) * 18.0) * exp(-abs(center.x) * 1.4);
+      float diag = exp(-abs(center.x * 0.7 - center.y * 0.7) * 16.0) * 0.45;
+      float flicker = 0.85 + 0.15 * sin(uTime * 54.0);
+      float glare = clamp((core * 1.35 + anamorphic * 0.95 + diag) * uLaserGlare * flicker, 0.0, 0.96);
+      vec3 laserCol = mix(vec3(0.12, 1.0, 0.36), vec3(0.88, 1.0, 0.92), clamp(core * 1.2, 0.0, 1.0));
+      col = mix(col, laserCol, glare);
+      col += vec3(0.06, 0.38, 0.14) * uLaserGlare * 0.55;
+    }
+
     // Friendly fire / deck breach warning edge pulse
     float edgeMask = smoothstep(0.28, 0.72, dist);
     col = mix(col, vec3(0.92, 0.18, 0.06), edgeMask * uRedPulse * 0.62);
@@ -136,6 +157,8 @@ export function createPS2Pipeline(renderer, targetWidth = 854) {
     uChroma: { value: 0 },
     uRedPulse: { value: 0 },
     uZoom: { value: 0 },
+    uLaserGlare: { value: 0 },
+    uAirGust: { value: 0 },
   };
 
   const quad = new THREE.Mesh(
@@ -172,6 +195,8 @@ export function createPS2Pipeline(renderer, targetWidth = 854) {
     uniforms.uChroma.value = opts.chroma || 0;
     uniforms.uRedPulse.value = opts.redPulse || 0;
     uniforms.uZoom.value = opts.zoom || 0;
+    uniforms.uLaserGlare.value = opts.laserGlare || 0;
+    uniforms.uAirGust.value = opts.airGust || 0;
 
     renderer.setRenderTarget(rt);
     renderer.render(scene, camera);

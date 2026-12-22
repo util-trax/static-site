@@ -953,11 +953,12 @@ export function sampleSpecialPose(state, timeSec, phaseOffset = 0) {
       p.rootX = Math.sin(t * 2.13) * 0.16;
       p.spineRz = Math.sin(t * 2.13) * 0.22;
       p.chestRz = Math.sin(t * 2.13 + 0.5) * 0.16;
-      p.spineRx = 0.12;
-      p.rShRx = -1.12 + Math.sin(t * 5.77) * 0.46;
-      p.rShRz = 0.46 + Math.cos(t * 4.13) * 0.30;
-      p.rElRx = -0.68;
-      p.lShRx = -0.45 + Math.sin(t * 3.19) * 0.30;
+      p.spineRx = 0.08;
+      // Hold glowing amber cup higher/wider while stumbling so it reads over crowd shoulders!
+      p.rShRx = -1.68 + Math.sin(t * 5.77) * 0.42;
+      p.rShRz = 0.56 + Math.cos(t * 4.13) * 0.28;
+      p.rElRx = -0.44;
+      p.lShRx = -0.52 + Math.sin(t * 3.19) * 0.30;
       p.lElRx = -0.82;
       const st = Math.sin(t * 4.37);
       p.lHipRx = st * 0.32;
@@ -1160,6 +1161,66 @@ export function sampleSpecialPose(state, timeSec, phaseOffset = 0) {
       p.rShRx = -0.98;
       p.rShRz = -0.32;
       p.rElRx = -1.26;
+      break;
+    }
+
+    case "laser_aim": {
+      // Leaning slightly back aiming green laser pointer straight up at the sniper perch!
+      p.lHipRx = -0.06; p.lKneeRx = 0.12; p.rHipRx = -0.06; p.rKneeRx = 0.12;
+      p.spineRx = -0.14;
+      p.chestRx = -0.12;
+      p.headRx = -0.42;
+      p.rShRx = -2.28 + Math.sin(t * 3.8) * 0.08;
+      p.rShRz = 0.14 + Math.cos(t * 2.9) * 0.08;
+      p.rElRx = -0.16;
+      p.lShRx = -0.25;
+      p.lShRz = -0.22;
+      p.lElRx = -0.65;
+      break;
+    }
+
+    case "vape_puff": {
+      // Alternates raising glowing vape pen to mouth and tilting head back exhaling thick cloud!
+      const cyc = (t * 0.55) % 1;
+      const inhaling = cyc < 0.42;
+      p.lHipRx = -0.08; p.lKneeRx = 0.16; p.rHipRx = -0.08; p.rKneeRx = 0.16;
+      if (inhaling) {
+        p.spineRx = 0.08;
+        p.headRx = 0.14;
+        p.rShRx = -1.35;
+        p.rShRz = -0.24;
+        p.rElRx = -1.55;
+      } else {
+        p.spineRx = -0.16;
+        p.chestRx = -0.12;
+        p.headRx = -0.48;
+        p.rShRx = -0.92;
+        p.rShRz = 0.34;
+        p.rElRx = -0.68;
+      }
+      p.lShRx = -0.22;
+      p.lElRx = -0.58;
+      break;
+    }
+
+    case "floor_score_huddle": {
+      // Hunched low staring greedily down at the white-powder ziplock baggie on the floor!
+      const bob = Math.sin(t * 5.2);
+      p.hipsRx = 0.22;
+      p.spineRx = 0.46;
+      p.chestRx = 0.32;
+      p.headRx = 0.48 + bob * 0.08;
+      p.headRy = Math.sin(t * 3.1) * 0.24;
+      p.lShRx = -0.85 + bob * 0.14;
+      p.lShRz = 0.18;
+      p.lElRx = -0.72;
+      p.rShRx = -0.92 - bob * 0.14;
+      p.rShRz = -0.18;
+      p.rElRx = -0.78;
+      p.lHipRx = -0.44;
+      p.lKneeRx = 0.84;
+      p.rHipRx = -0.44;
+      p.rKneeRx = 0.84;
       break;
     }
 

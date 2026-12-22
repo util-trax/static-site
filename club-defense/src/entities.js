@@ -1,8 +1,13 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { CLUB_BOUNDS } from "./club.js";
-import { createBouncerAvatar, createCrowdDancer, resetCrowdLookDeck } from "./avatars.js";
+import {
+  createBouncerAvatar,
+  createCrowdDancer,
+  resetCrowdLookDeck,
+  updatePlurRainbowEffect,
+} from "./avatars.js";
 import { applyPose, pickNextDance, sampleDancePose, sampleSpecialPose } from "./dances.js";
-import { ENEMY_TYPES } from "./levels.js";
+import { ENEMY_TYPES, POWERUP_TYPES } from "./levels.js";
 
 /**
  * Crowd, Enemy AI (Yapper contagion rings, Camerabug charge/interrupt,
@@ -52,6 +57,8 @@ function pickWeightedEnemy(weights, isDrop = false) {
         else if (id === "wired") mult = 1.35;
         else if (id === "fan_clacker") mult = 1.15;
         else if (id === "plur_raver") mult = 1.1;
+        else if (id === "laser_pen") mult = 1.35;
+        else if (id === "smoke_blower") mult = 1.15;
         else if (id === "doomscroller") mult = 0.7;
         else if (id === "yapper") mult = 0.6;
       }
@@ -114,6 +121,84 @@ export function createClubEntities(scene, textures, callbacks) {
 
   const puddleGroup = new THREE.Group();
   scene.add(puddleGroup);
+
+  // Localized 3D Vape Smoke Cloud group (cleared by [C] AIR CANNON!)
+  const smokeGroup = new THREE.Group();
+  scene.add(smokeGroup);
+  const smokeCanvas = document.createElement("canvas");
+  smokeCanvas.width = 96;
+  smokeCanvas.height = 96;
+  const sCtx = smokeCanvas.getContext("2d");
+  const sGrad = sCtx.createRadialGradient(48, 48, 6, 48, 48, 44);
+  sGrad.addColorStop(0.0, "rgba(198,214,228,0.88)");
+  sGrad.addColorStop(0.55, "rgba(148,168,186,0.62)");
+  sGrad.addColorStop(1.0, "rgba(110,128,144,0)");
+  sCtx.fillStyle = sGrad;
+  sCtx.fillRect(0, 0, 96, 96);
+  const smokeTex = new THREE.CanvasTexture(smokeCanvas);
+
+  // Floor Score Lure (white-powder ziplock baggie grenade) group
+  const lureGroup = new THREE.Group();
+  scene.add(lureGroup);
+
+  // Hostile <33% Vibe thrown Cans & Glass Bottles group
+  const projGroup = new THREE.Group();
+  scene.add(projGroup);
+
+  // Shoot-to-collect Floating Floor Power-Up Pickups (dropped exclusively by WIRED!)
+  const powerupGroup = new THREE.Group();
+  scene.add(powerupGroup);
+  const powerupLabelCache = new Map();
+
+  function getPowerupLabelTex(text, hexColor) {
+    const key = `${text}_${hexColor}`;
+    if (powerupLabelCache.has(key)) return powerupLabelCache.get(key);
+    const c = document.createElement("canvas");
+    c.width = 320;
+    c.height = 84;
+    const ctx = c.getContext("2d");
+    const cssHex = `#${hexColor.toString(16).padStart(6, "0")}`;
+    ctx.fillStyle = "rgba(6, 10, 14, 0.90)";
+    ctx.strokeStyle = cssHex;
+    ctx.lineWidth = 5;
+    ctx.fillRect(6, 6, 308, 72);
+    ctx.strokeRect(6, 6, 308, 72);
+    ctx.fillStyle = cssHex;
+    ctx.font = "bold 34px Impact, 'Arial Narrow Bold', Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 160, 44, 290);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    powerupLabelCache.set(key, tex);
+    return tex;
+  }
+
+  // Volumetric emerald Laser Pointer beam (shared world-space cylinder from laser_pen hand -> perch)
+  const laserBeamMat = new THREE.MeshBasicMaterial({
+    color: 0x36ff68,
+    transparent: true,
+    opacity: 0.78,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fog: false,
+  });
+  const laserBeamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 1, 6, 1, true), laserBeamMat);
+  laserBeamMesh.visible = false;
+  scene.add(laserBeamMesh);
+
+  const laserCoreMat = new THREE.MeshBasicMaterial({
+    color: 0xd8ffe4,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  const laserCoreMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.011, 1, 6, 1, true), laserCoreMat);
+  laserCoreMesh.visible = false;
+  scene.add(laserCoreMesh);
 
   // Reusable overhead spotlight pin + ground shock ring pool (4 concurrent impacts)
   const fxGroup = new THREE.Group();
@@ -190,11 +275,20 @@ export function createClubEntities(scene, textures, callbacks) {
 
   let dancers = [];
   let puddles = [];
+  let smokeClouds = [];
+  let activeLures = [];
+  let projectiles = [];
+  let powerups = [];
   let spawnTimer = 1.0;
+  let breatherTimer = 0;
   let lastPhraseBar = -1;
   let camFlashAlpha = 0;
+  let laserGlareAlpha = 0;
   let yapAudioCooldown = 0;
   let fanClackCooldown = 0;
+  let throwCooldown = 2.0;
+  let rallyCount = 0;
+  let rallyWindowTimer = 0;
   let nextGroupId = 1;
   let prevIsDrop = false;
   const groupRecruitTimers = new Map();
@@ -206,12 +300,64 @@ export function createClubEntities(scene, textures, callbacks) {
   const _tmpCamRight = new THREE.Vector3();
   const _tmpCamUp = new THREE.Vector3();
   const _tmpColor = new THREE.Color();
+  const _tmpLaserFrom = new THREE.Vector3();
+  const _tmpLaserTo = new THREE.Vector3();
+  const _tmpLaserMid = new THREE.Vector3();
+  const _tmpLaserDir = new THREE.Vector3();
+  const _upAxis = new THREE.Vector3(0, 1, 0);
+
+  const LURABLE_TYPES = new Set([
+    "yapper",
+    "wired",
+    "plur_raver",
+    "attention_seeker",
+    "drink_spiller",
+    "doomscroller",
+    "fan_clacker",
+    "smoke_blower",
+    "mosh_bro",
+  ]);
+
+  function disposeObject(obj) {
+    if (!obj) return;
+    obj.traverse?.((ch) => {
+      if (ch.geometry && typeof ch.geometry.dispose === "function") ch.geometry.dispose();
+      if (ch.material) {
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        mats.forEach((m) => {
+          if (typeof m.dispose === "function") m.dispose();
+        });
+      }
+    });
+  }
 
   function clearAll() {
     dancers.forEach((d) => group.remove(d.avatar.rig.root));
     dancers = [];
     puddles.forEach((p) => puddleGroup.remove(p.mesh));
     puddles = [];
+    smokeClouds.forEach((c) => {
+      smokeGroup.remove(c.group);
+      disposeObject(c.group);
+    });
+    smokeClouds = [];
+    activeLures.forEach((l) => {
+      lureGroup.remove(l.group);
+      disposeObject(l.group);
+    });
+    activeLures = [];
+    projectiles.forEach((p) => {
+      projGroup.remove(p.mesh);
+      disposeObject(p.mesh);
+    });
+    projectiles = [];
+    powerups.forEach((pu) => {
+      powerupGroup.remove(pu.group);
+      disposeObject(pu.group);
+    });
+    powerups = [];
+    laserBeamMesh.visible = false;
+    laserCoreMesh.visible = false;
     pinPool.forEach((s) => {
       s.timer = 0;
       s.holder.visible = false;
@@ -222,8 +368,15 @@ export function createClubEntities(scene, textures, callbacks) {
     bouncerState.targetId = null;
     bouncerState.dispatchBoost = false;
     bouncerState.queue = [];
-    bouncer.rig.root.position.set(-9.5, 0, 8.8);
+    bouncerState.patrolPoints = CLUB_BOUNDS.patrolPoints.map((p) => p.clone());
+    bouncerState.patrolIdx = 0;
+    bouncer.rig.root.position.copy(CLUB_BOUNDS.patrolPoints[0]);
     camFlashAlpha = 0;
+    laserGlareAlpha = 0;
+    breatherTimer = 0;
+    throwCooldown = 2.0;
+    rallyCount = 0;
+    rallyWindowTimer = 0;
     prevIsDrop = false;
   }
 
@@ -231,24 +384,57 @@ export function createClubEntities(scene, textures, callbacks) {
     clearAll();
     resetCrowdLookDeck();
     const placed = [];
+    const maxHalfW = Math.max(4, CLUB_BOUNDS.floorMaxX - 1.0);
+    const podiums = Array.isArray(CLUB_BOUNDS.podiums) ? CLUB_BOUNDS.podiums : [];
+    const insidePodium = (px, pz, pad = 0.55) =>
+      podiums.some((pd) => Math.abs(px - pd.x) < pd.w * 0.5 + pad && Math.abs(pz - pd.z) < pd.d * 0.5 + pad);
+
+    // Reserve a small curated crew dancing on raised Berghain concrete podiums when present
+    const podiumSlots = [];
+    podiums.forEach((pd) => {
+      const slotsHere = pd.slots || 2;
+      for (let s = 0; s < slotsHere; s++) {
+        const frac = slotsHere === 1 ? 0 : (s / (slotsHere - 1)) * 2 - 1;
+        const px = pd.x + (Math.random() - 0.5) * Math.max(0.2, pd.w * 0.32);
+        const pz = pd.z + frac * Math.max(0.35, pd.d * 0.30);
+        podiumSlots.push({ x: px, y: pd.y, z: pz });
+      }
+    });
+
     for (let i = 0; i < count; i++) {
       let x = 0;
+      let y = 0;
       let z = 3;
-      let tries = 0;
-      while (tries < 40) {
-        const u = Math.pow(Math.random(), 0.85);
-        z = CLUB_BOUNDS.floorMinZ + u * (CLUB_BOUNDS.floorMaxZ - CLUB_BOUNDS.floorMinZ - 0.6);
-        const halfW = 9.4 - (1 - u) * 1.4;
-        x = (Math.random() * 2 - 1) * halfW;
-        const tooClose = placed.some((p) => dist2D(x, z, p.x, p.z) < 1.18);
-        if (!insidePillar(x, z, 0.95) && !tooClose) break;
-        tries++;
+      let onPodium = false;
+
+      if (i < podiumSlots.length) {
+        x = podiumSlots[i].x;
+        y = podiumSlots[i].y;
+        z = podiumSlots[i].z;
+        onPodium = true;
+      } else {
+        let tries = 0;
+        while (tries < 44) {
+          const u = Math.pow(Math.random(), 0.85);
+          z = CLUB_BOUNDS.floorMinZ + u * (CLUB_BOUNDS.floorMaxZ - CLUB_BOUNDS.floorMinZ - 0.6);
+          const halfW = maxHalfW - (1 - u) * 1.4;
+          x = (Math.random() * 2 - 1) * halfW;
+          const tooClose = placed.some((p) => dist2D(x, z, p.x, p.z) < 1.18);
+          if (!insidePillar(x, z, 0.95) && !insidePodium(x, z, 0.5) && !tooClose) break;
+          tries++;
+        }
       }
       placed.push({ x, z });
 
-      const zone = z < 2.2 ? "rail" : z < 9.5 && Math.abs(x) < 7.2 ? "mid" : "edge";
+      const zone = onPodium
+        ? "rail"
+        : z < 2.2
+          ? "rail"
+          : z < (CLUB_BOUNDS.floorMaxZ * 0.62) && Math.abs(x) < maxHalfW * 0.78
+            ? "mid"
+            : "edge";
       const avatar = createCrowdDancer(i, textures);
-      avatar.rig.root.position.set(x, 0, z);
+      avatar.rig.root.position.set(x, y, z);
       const baseYaw = Math.atan2(-x, -6.3 - z) + (Math.random() - 0.5) * 0.55;
       avatar.rig.root.rotation.y = baseYaw;
 
@@ -258,7 +444,9 @@ export function createClubEntities(scene, textures, callbacks) {
         avatar,
         zone,
         homeX: x,
+        homeY: y,
         homeZ: z,
+        onPodium,
         baseYaw,
         currentDance: startDance,
         nextPhraseBars: 4 + Math.floor(Math.random() * 3) * 4,
@@ -308,11 +496,361 @@ export function createClubEntities(scene, textures, callbacks) {
         wanderX: x,
         wanderZ: z,
         wanderTimer: 0,
+        laserLockTimer: 0,
+        laserWarned: false,
+        laserAimTarget: new THREE.Vector3(),
+        laserLockPos: new THREE.Vector3(),
+        vapeTimer: 0,
+        luredByLure: false,
+        wasFriendlyFired: false,
+        trustLostTimer: 0,
+        gatekeepTimer: 0,
+        gatekeepSupportGlow: 0,
       };
       dancers.push(dancer);
       group.add(avatar.rig.root);
     }
     spawnTimer = 1.6; // Let the first beat land before the first incident forms
+  }
+
+  function spawnSmokeCloud(x, z) {
+    if (smokeClouds.length >= 5) {
+      const oldest = smokeClouds.shift();
+      smokeGroup.remove(oldest.group);
+      disposeObject(oldest.group);
+    }
+    const cg = new THREE.Group();
+    cg.position.set(x, 0, z);
+    const puffs = [];
+    for (let i = 0; i < 4; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: smokeTex,
+        color: i % 2 === 0 ? 0xc2d4e4 : 0x9ab0c4,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+      });
+      const size = 2.8 + Math.random() * 1.3;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size * 0.85), mat);
+      const ox = (Math.random() - 0.5) * 1.9;
+      const oy = 1.25 + i * 0.48 + Math.random() * 0.25;
+      const oz = (Math.random() - 0.5) * 1.7;
+      mesh.position.set(ox, oy, oz);
+      cg.add(mesh);
+      puffs.push({ mesh, mat, baseX: ox, baseY: oy, baseZ: oz, phase: Math.random() * Math.PI * 2 });
+    }
+    smokeGroup.add(cg);
+    smokeClouds.push({ group: cg, puffs, x, z, age: 0, maxAge: 11.5, blowingOut: false, blowVx: (Math.random() - 0.5) * 8, blowVz: 8.5 });
+  }
+
+  function clearSmokeClouds() {
+    let count = 0;
+    smokeClouds.forEach((c) => {
+      if (!c.blowingOut) {
+        c.blowingOut = true;
+        c.age = Math.max(c.age, c.maxAge - 0.6);
+        count++;
+      }
+    });
+    return count;
+  }
+
+  function throwFloorScore(originPos, targetPos) {
+    const tx = Math.max(CLUB_BOUNDS.floorMinX + 0.9, Math.min(CLUB_BOUNDS.floorMaxX - 0.9, targetPos.x));
+    const tz = Math.max(CLUB_BOUNDS.floorMinZ + 0.9, Math.min(CLUB_BOUNDS.floorMaxZ - 0.9, targetPos.z));
+    const start = originPos.clone();
+    const end = new THREE.Vector3(tx, 0.06, tz);
+
+    const g = new THREE.Group();
+    g.position.copy(start);
+
+    // Crisp 3D glowing white-powder ziplock baggie ("FLOOR SCORE" grenade!)
+    const bagGroup = new THREE.Group();
+    const pouch = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.26, 0.045),
+      new THREE.MeshBasicMaterial({ color: 0xeaf4ff, transparent: true, opacity: 0.72, fog: false })
+    );
+    const powder = new THREE.Mesh(
+      new THREE.BoxGeometry(0.20, 0.13, 0.052),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })
+    );
+    powder.position.y = -0.045;
+    const zipRed = new THREE.Mesh(
+      new THREE.BoxGeometry(0.245, 0.028, 0.055),
+      new THREE.MeshBasicMaterial({ color: 0xff3614, fog: false })
+    );
+    zipRed.position.y = 0.085;
+    const bagHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 8, 8),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.45,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      })
+    );
+    bagGroup.add(pouch, powder, zipRed, bagHalo);
+    bagGroup.position.y = 0.14;
+    g.add(bagGroup);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.64, 24), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.04;
+    g.add(ring);
+
+    lureGroup.add(g);
+    activeLures.push({
+      group: g,
+      bagGroup,
+      ring,
+      ringMat,
+      start,
+      end,
+      pos: start.clone(),
+      flightT: 0,
+      flightDur: 0.46,
+      landed: false,
+      life: 6.8,
+      maxLife: 6.8,
+    });
+  }
+
+  function spawnHostileProjectile(camera) {
+    if (projectiles.length >= 2) return;
+    const throwers = dancers.filter((d) => d.state === "offending" || d.state === "dancing");
+    if (throwers.length === 0) return;
+    const offendersOnly = throwers.filter((d) => d.state === "offending");
+    const pool = offendersOnly.length > 0 && Math.random() < 0.7 ? offendersOnly : throwers;
+    const thrower = pool[Math.floor(Math.random() * pool.length)];
+    const sp = thrower.avatar.rig.root.position;
+    const start = new THREE.Vector3(sp.x, sp.y + 1.65, sp.z);
+
+    // 80% hurled at DJ Forest / the stage decks, 20% hurled toward the player's perch!
+    const aimAtPlayer = camera && Math.random() < 0.22;
+    const target = aimAtPlayer
+      ? camera.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, -0.25, 0))
+      : new THREE.Vector3(
+          CLUB_BOUNDS.djPos.x + (Math.random() - 0.5) * 1.4,
+          CLUB_BOUNDS.djPos.y + 1.35,
+          CLUB_BOUNDS.djPos.z + 0.35
+        );
+
+    const kind = Math.random() < 0.55 ? "bottle" : "can";
+    const g = new THREE.Group();
+    if (kind === "bottle") {
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.085, 0.095, 0.30, 8),
+        new THREE.MeshBasicMaterial({ color: 0x36c858, fog: false })
+      );
+      const neck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.036, 0.075, 0.16, 8),
+        new THREE.MeshBasicMaterial({ color: 0x58ee7c, fog: false })
+      );
+      neck.position.y = 0.22;
+      g.add(body, neck);
+    } else {
+      const can = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.085, 0.085, 0.24, 8),
+        new THREE.MeshBasicMaterial({ color: 0xe6e8ec, fog: false })
+      );
+      const stripe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.088, 0.088, 0.09, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff3614, fog: false })
+      );
+      g.add(can, stripe);
+    }
+    // Bright spinning rim halo so mid-air cans/bottles read unmistakably for clutch intercepts!
+    const aura = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 8, 8),
+      new THREE.MeshBasicMaterial({
+        color: kind === "bottle" ? 0xffe468 : 0xff6238,
+        transparent: true,
+        opacity: 0.44,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      })
+    );
+    g.add(aura);
+    g.position.copy(start);
+    projGroup.add(g);
+
+    const proj = {
+      id: Math.random(),
+      kind,
+      mesh: g,
+      start,
+      target,
+      pos: start.clone(),
+      peakY: Math.max(start.y, target.y) + 2.4 + Math.random() * 0.9,
+      t: 0,
+      dur: 1.65,
+      aimAtPlayer,
+      dead: false,
+      spinX: (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 5),
+      spinZ: (Math.random() - 0.5) * 7,
+    };
+    projectiles.push(proj);
+    callbacks.onProjectileThrown?.(kind, start.clone());
+  }
+
+  function removeProjectile(proj) {
+    proj.dead = true;
+    projGroup.remove(proj.mesh);
+    disposeObject(proj.mesh);
+    projectiles = projectiles.filter((p) => p !== proj);
+  }
+
+  function interceptProjectile(proj, onBeat = false) {
+    if (!proj || proj.dead) return null;
+    const hitPos = proj.pos.clone();
+    const kind = proj.kind;
+    removeProjectile(proj);
+    spawnSpotlightPin(hitPos.x, hitPos.z, 0xffe28a, 0.9);
+
+    rallyCount += 1;
+    rallyWindowTimer = 11.0;
+    const rallyTriggered = rallyCount >= 3;
+    if (rallyTriggered) {
+      rallyCount = 0;
+      rallyWindowTimer = 0;
+      // Clear any other mid-air cans/bottles & hype the entire club!
+      projectiles.slice().forEach((other) => removeProjectile(other));
+      dancers.forEach((d) => {
+        if (d.state === "dancing") d.hypeTimer = Math.max(d.hypeTimer, 3.6);
+      });
+    }
+    return { kind, pos: hitPos, onBeat, rallyTriggered, rallyCount };
+  }
+
+  function deflectAllProjectiles() {
+    const count = projectiles.length;
+    projectiles.slice().forEach((p) => {
+      spawnSpotlightPin(p.pos.x, p.pos.z, 0xb8e6ff, 0.7);
+      removeProjectile(p);
+    });
+    return count;
+  }
+
+  function spawnPowerupDrop(x, z) {
+    if (powerups.length >= 2) {
+      const oldest = powerups.shift();
+      oldest.dead = true;
+      powerupGroup.remove(oldest.group);
+      disposeObject(oldest.group);
+    }
+    const keys = Object.keys(POWERUP_TYPES);
+    const kind = keys[Math.floor(Math.random() * keys.length)];
+    const def = POWERUP_TYPES[kind];
+
+    const g = new THREE.Group();
+    const px = Math.max(CLUB_BOUNDS.floorMinX + 1.0, Math.min(CLUB_BOUNDS.floorMaxX - 1.0, x));
+    const pz = Math.max(CLUB_BOUNDS.floorMinZ + 1.0, Math.min(CLUB_BOUNDS.floorMaxZ - 1.0, z));
+    g.position.set(px, 1.65, pz);
+
+    const core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.32, 0),
+      new THREE.MeshBasicMaterial({ color: def.color, fog: false })
+    );
+    const wire = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.42, 0),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.75, fog: false })
+    );
+    const halo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.62, 10, 10),
+      new THREE.MeshBasicMaterial({
+        color: def.color,
+        transparent: true,
+        opacity: 0.36,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      })
+    );
+    const labelMat = new THREE.SpriteMaterial({
+      map: getPowerupLabelTex(def.label, def.color),
+      transparent: true,
+      fog: false,
+      depthWrite: false,
+    });
+    const labelSprite = new THREE.Sprite(labelMat);
+    labelSprite.position.set(0, 0.74, 0);
+    labelSprite.scale.set(1.85, 0.48, 1);
+    labelSprite.renderOrder = 3;
+
+    g.add(core, wire, halo, labelSprite);
+    powerupGroup.add(g);
+
+    const pu = {
+      id: Math.random(),
+      kind,
+      def,
+      group: g,
+      core,
+      wire,
+      halo,
+      pos: new THREE.Vector3(px, 1.65, pz),
+      baseY: 1.65,
+      life: 14.0,
+      dead: false,
+    };
+    powerups.push(pu);
+    callbacks.onPowerupDropped?.(kind, pu.pos.clone());
+  }
+
+  function collectPowerup(pu) {
+    if (!pu || pu.dead) return null;
+    pu.dead = true;
+    const out = { kind: pu.kind, def: pu.def, pos: pu.pos.clone() };
+    powerupGroup.remove(pu.group);
+    disposeObject(pu.group);
+    powerups = powerups.filter((x) => x !== pu);
+    spawnSpotlightPin(out.pos.x, out.pos.z, out.def.color, 1.15);
+    return out;
+  }
+
+  function sweepAllOffenders() {
+    let cleared = 0;
+    for (const d of dancers) {
+      if (d.state !== "offending" || !d.isOffender) continue;
+      if (d.enemyType === "creep" && d.victimId != null) {
+        const victim = dancers.find((x) => x.id === d.victimId);
+        if (victim && victim.state === "harassed") {
+          victim.state = "dancing";
+          victim.harasserId = null;
+          victim.hypeTimer = 2.0;
+        }
+        d.victimId = null;
+      }
+      d.isOffender = false;
+      d.offenderGroupId = null;
+      d.partnerId = null;
+      d.hijackWarned = false;
+      d.ringBroken = false;
+      resetEnemyProps(d);
+      d.avatar.rig.root.position.y = 0;
+      d.state = "shamed";
+      d.stateTimer = 1.2;
+      d.exitPos = nearestExit(d.avatar.rig.root.position).clone();
+      cleared++;
+    }
+    groupRecruitTimers.clear();
+    return cleared;
+  }
+
+  function triggerBreather(dur = 4.2) {
+    breatherTimer = Math.max(breatherTimer, dur);
   }
 
   function spawnPuddle(x, z) {
@@ -383,12 +921,16 @@ export function createClubEntities(scene, textures, callbacks) {
     let activePlows = 0;
     let activeMosh = 0;
     let activePlur = 0;
+    let activeLasers = 0;
+    let activeSmokers = 0;
     for (const d of dancers) {
       if (d.state !== "offending") continue;
       if (d.enemyType === "deck_rusher") activeRushers++;
       else if (d.enemyType === "the_plow") activePlows++;
       else if (d.enemyType === "mosh_bro") activeMosh++;
       else if (d.enemyType === "plur_raver") activePlur++;
+      else if (d.enemyType === "laser_pen") activeLasers++;
+      else if (d.enemyType === "smoke_blower") activeSmokers++;
     }
     const spawnWeights = { ...level.weights };
     if (activeRings.size >= maxRings) spawnWeights.yapper = 0;
@@ -396,6 +938,8 @@ export function createClubEntities(scene, textures, callbacks) {
     if (activePlows >= 1) spawnWeights.the_plow = 0;
     if (activeMosh >= maxMosh) spawnWeights.mosh_bro = 0;
     if (activePlur >= 2) spawnWeights.plur_raver = 0;
+    if (activeLasers >= 1) spawnWeights.laser_pen = 0;
+    if (activeSmokers >= 2) spawnWeights.smoke_blower = 0;
     const hasAny = Object.values(spawnWeights).some((w) => w > 0);
     if (!hasAny) return;
 
@@ -412,11 +956,16 @@ export function createClubEntities(scene, textures, callbacks) {
       d.plurLineTimer = 0;
     };
 
+    const floorCandidates = candidates.filter((d) => !d.onPodium);
+    const groundPool = floorCandidates.length >= 4 ? floorCandidates : candidates;
+    const males = groundPool.filter((d) => d.avatar.rig.look?.gender === "m");
+    const females = groundPool.filter((d) => d.avatar.rig.look?.gender === "f");
+
     if (enemyType === "yapper") {
-      const lead = candidates[Math.floor(Math.random() * candidates.length)];
+      const lead = groundPool[Math.floor(Math.random() * groundPool.length)];
       let best = null;
       let bestDist = 3.0;
-      for (const other of candidates) {
+      for (const other of groundPool) {
         if (other.id === lead.id) continue;
         const dd = dist2D(lead.homeX, lead.homeZ, other.homeX, other.homeZ);
         if (dd < bestDist) {
@@ -443,8 +992,8 @@ export function createClubEntities(scene, textures, callbacks) {
     }
 
     if (enemyType === "deck_rusher") {
-      const front = candidates.filter((d) => d.homeZ < 4.2);
-      const pool = front.length ? front : candidates;
+      const front = groundPool.filter((d) => d.homeZ < 4.2);
+      const pool = front.length ? front : groundPool;
       const d = pool[Math.floor(Math.random() * pool.length)];
       d.state = "offending";
       d.isOffender = true;
@@ -456,15 +1005,27 @@ export function createClubEntities(scene, textures, callbacks) {
     }
 
     if (enemyType === "creep") {
-      const lead = candidates[Math.floor(Math.random() * candidates.length)];
+      // Creep is ALWAYS male and preferentially targets a nearby female dancer!
+      if (males.length === 0) return;
+      const lead = males[Math.floor(Math.random() * males.length)];
       let victim = null;
-      let bestDist = 3.6;
-      for (const other of candidates) {
+      let bestDist = 4.2;
+      for (const other of females) {
         if (other.id === lead.id) continue;
         const dd = dist2D(lead.homeX, lead.homeZ, other.homeX, other.homeZ);
         if (dd < bestDist) {
           bestDist = dd;
           victim = other;
+        }
+      }
+      if (!victim) {
+        for (const other of groundPool) {
+          if (other.id === lead.id) continue;
+          const dd = dist2D(lead.homeX, lead.homeZ, other.homeX, other.homeZ);
+          if (dd < bestDist) {
+            bestDist = dd;
+            victim = other;
+          }
         }
       }
       if (!victim) return;
@@ -481,8 +1042,10 @@ export function createClubEntities(scene, textures, callbacks) {
     }
 
     if (enemyType === "wannabe_dj") {
-      const edges = candidates.filter((d) => Math.abs(d.homeX) > 4.2);
-      const pool = edges.length ? edges : candidates;
+      // USB Wannabe is ALWAYS male!
+      if (males.length === 0) return;
+      const edges = males.filter((d) => Math.abs(d.homeX) > 4.0);
+      const pool = edges.length ? edges : males;
       const d = pool[Math.floor(Math.random() * pool.length)];
       d.state = "offending";
       d.isOffender = true;
@@ -496,27 +1059,29 @@ export function createClubEntities(scene, textures, callbacks) {
     }
 
     if (enemyType === "the_plow") {
-      const back = candidates.filter((d) => d.homeZ > 7.5);
-      const pool = back.length ? back : candidates;
+      // The Plow (Giant) is ALWAYS male!
+      if (males.length === 0) return;
+      const back = males.filter((d) => d.homeZ > 7.5);
+      const pool = back.length ? back : males;
       const d = pool[Math.floor(Math.random() * pool.length)];
       d.state = "offending";
       d.isOffender = true;
       d.enemyType = "the_plow";
       initMultiHp(d, "the_plow");
-      d.avatar.rig.root.scale.setScalar(d.avatar.baseScale * 1.28);
+      d.avatar.rig.root.scale.setScalar(d.avatar.baseScale * 1.32);
       d.stateTimer = ENEMY_TYPES.the_plow.activeDuration;
       callbacks.onEnemySpawn?.("the_plow");
       return;
     }
 
     if (enemyType === "wired") {
-      const d = candidates[Math.floor(Math.random() * candidates.length)];
+      const d = groundPool[Math.floor(Math.random() * groundPool.length)];
       d.state = "offending";
       d.isOffender = true;
       d.enemyType = "wired";
       initMultiHp(d, "wired");
       d.shadesOn = true;
-      d.avatar.shadesArmorRimMat.color.setHex(0xa8ff28);
+      d.avatar.shadesArmorRimMat.color.setHex(0xb4ff28);
       d.wanderX = d.avatar.rig.root.position.x;
       d.wanderZ = d.avatar.rig.root.position.z;
       d.wanderTimer = 0.2;
@@ -526,29 +1091,33 @@ export function createClubEntities(scene, textures, callbacks) {
     }
 
     if (enemyType === "mosh_bro") {
-      const mid = candidates.filter((d) => d.homeZ > 1.0 && d.homeZ < 10.5 && Math.abs(d.homeX) < 6.8);
-      const pool = mid.length ? mid : candidates;
+      // Mosh Bro is ALWAYS male!
+      if (males.length === 0) return;
+      const mid = males.filter((d) => d.homeZ > 1.0 && d.homeZ < 10.5 && Math.abs(d.homeX) < 6.8);
+      const pool = mid.length ? mid : males;
       const d = pool[Math.floor(Math.random() * pool.length)];
       d.state = "offending";
       d.isOffender = true;
       d.enemyType = "mosh_bro";
       initMultiHp(d, "mosh_bro");
-      d.avatar.rig.root.scale.setScalar(d.avatar.baseScale * 1.12);
+      d.avatar.rig.root.scale.setScalar(d.avatar.baseScale * 1.15);
       d.stateTimer = ENEMY_TYPES.mosh_bro.activeDuration;
       callbacks.onEnemySpawn?.("mosh_bro");
       return;
     }
 
     if (enemyType === "plur_raver") {
-      const mid = candidates.filter((d) => d.homeZ < 11.5);
-      const pool = mid.length ? mid : candidates;
+      // PLUR Raver is ALWAYS female — dressed in glowing rainbow mini-skirt, crop top & glasses!
+      if (females.length === 0) return;
+      const shortBot = females.filter((d) => d.homeZ < 12.0 && d.avatar.rig.look?.bottom !== "midi_skirt");
+      const midF = females.filter((d) => d.homeZ < 12.0);
+      const pool = shortBot.length ? shortBot : midF.length ? midF : females;
       const d = pool[Math.floor(Math.random() * pool.length)];
       d.state = "offending";
       d.isOffender = true;
       d.enemyType = "plur_raver";
       initMultiHp(d, "plur_raver");
       d.shadesOn = true;
-      d.avatar.shadesArmorRimMat.color.setHex(0xff66cc);
       d.plurLineIdx = Math.floor(Math.random() * PLUR_LINES.length);
       d.plurLineTimer = 3.2 + Math.random() * 1.4;
       d.avatar.setPlurText(PLUR_LINES[d.plurLineIdx]);
@@ -573,8 +1142,8 @@ export function createClubEntities(scene, textures, callbacks) {
     }
 
     if (enemyType === "doomscroller") {
-      const front = candidates.filter((d) => d.homeZ < 8.5);
-      const pool = front.length ? front : candidates;
+      const front = groundPool.filter((d) => d.homeZ < 8.5);
+      const pool = front.length ? front : groundPool;
       const d = pool[Math.floor(Math.random() * pool.length)];
       d.state = "offending";
       d.isOffender = true;
@@ -585,7 +1154,42 @@ export function createClubEntities(scene, textures, callbacks) {
       return;
     }
 
-    const d = candidates[Math.floor(Math.random() * candidates.length)];
+    if (enemyType === "laser_pen") {
+      // Laser Pointer Guy is ALWAYS male — prefers mid/back floor so green beam slices across club!
+      if (males.length === 0) return;
+      const midBack = males.filter((d) => d.homeZ > 3.2);
+      const pool = midBack.length ? midBack : males;
+      const d = pool[Math.floor(Math.random() * pool.length)];
+      d.state = "offending";
+      d.isOffender = true;
+      d.enemyType = "laser_pen";
+      initMultiHp(d, "laser_pen");
+      d.laserLockTimer = 2.45;
+      d.laserWarned = false;
+      d.laserAimTarget.set(0, CLUB_BOUNDS.eyeY, CLUB_BOUNDS.eyeZ);
+      d.laserLockPos.set(0, CLUB_BOUNDS.eyeY, CLUB_BOUNDS.eyeZ);
+      d.stateTimer = ENEMY_TYPES.laser_pen.activeDuration;
+      callbacks.onEnemySpawn?.("laser_pen");
+      return;
+    }
+
+    if (enemyType === "smoke_blower") {
+      const mid = groundPool.filter((d) => d.homeZ > 0.5 && d.homeZ < 11.5);
+      const pool = mid.length ? mid : groundPool;
+      const d = pool[Math.floor(Math.random() * pool.length)];
+      d.state = "offending";
+      d.isOffender = true;
+      d.enemyType = "smoke_blower";
+      initMultiHp(d, "smoke_blower");
+      d.vapeTimer = 1.3;
+      d.stateTimer = ENEMY_TYPES.smoke_blower.activeDuration;
+      callbacks.onEnemySpawn?.("smoke_blower");
+      return;
+    }
+
+    const d = (enemyType === "drink_spiller" ? groundPool : candidates)[
+      Math.floor(Math.random() * (enemyType === "drink_spiller" ? groundPool.length : candidates.length))
+    ];
     d.state = "offending";
     d.isOffender = true;
     d.enemyType = enemyType;
@@ -612,9 +1216,20 @@ export function createClubEntities(scene, textures, callbacks) {
     d.avatar.cup.visible = false;
     d.avatar.usbGroup.visible = false;
     d.avatar.shadesArmor.visible = false;
+    d.avatar.plurTopGroup.visible = false;
+    d.avatar.plurSkirtMesh.visible = false;
+    d.avatar.plurGlasses.visible = false;
     d.avatar.raveFan.visible = false;
+    d.avatar.laserPenGroup.visible = false;
+    d.avatar.vapeGroup.visible = false;
+    d.avatar.doomFaceGlow.visible = false;
     d.avatar.hpGroup.visible = false;
     d.avatar.plurBubble.visible = false;
+    d.luredByLure = false;
+    d.laserLockTimer = 0;
+    d.laserWarned = false;
+    d.vapeTimer = 0;
+    d.gatekeepTimer = 0;
     d.avatar.rig.root.scale.setScalar(d.avatar.baseScale);
     d.avatar.flashBulb.material.opacity = 0;
     d.avatar.flashBulb.scale.setScalar(1);
@@ -631,9 +1246,10 @@ export function createClubEntities(scene, textures, callbacks) {
       const def = ENEMY_TYPES[type];
       const maxHp = dancer.maxHp || def.maxHp || 1;
 
-      // Multi-shot armor/stagger handling: chip HP & break shades/stagger before final KO!
-      if (dancer.hp > 1) {
-        const dmg = type === "the_plow" && ctx.onBeat && dancer.hp >= 2 ? 2 : 1;
+      // Multi-shot armor/stagger handling: BLACKOUT insta-kills; OVERCLOCK adds +1 armor crack!
+      if (dancer.hp > 1 && !ctx.instaKill) {
+        let dmg = type === "the_plow" && ctx.onBeat && dancer.hp >= 2 ? 2 : 1;
+        if (ctx.overclock) dmg += 1;
         dancer.hp = Math.max(0, dancer.hp - dmg);
         if (dancer.hp > 0) {
           let label = `ARMOR -${dmg}`;
@@ -644,8 +1260,8 @@ export function createClubEntities(scene, textures, callbacks) {
             label = "SHADES OFF";
           } else if (type === "plur_raver") {
             dancer.shadesOn = false;
-            dancer.avatar.shadesArmor.visible = false;
-            label = "GOGGLES OFF";
+            dancer.avatar.plurGlasses.visible = false;
+            label = "GLASSES OFF";
           } else if (type === "the_plow") {
             dancer.knockbackVx = (Math.random() - 0.5) * 0.9;
             dancer.knockbackVz = 3.2;
@@ -692,14 +1308,20 @@ export function createClubEntities(scene, textures, callbacks) {
         backToEdc: type === "plur_raver",
         fanBanned: type === "fan_clacker" && Boolean(ctx.onBeat),
         touchGrass: type === "doomscroller",
+        beamCut: type === "laser_pen",
+        vapeCleared: type === "smoke_blower",
+        floorScore: Boolean(dancer.luredByLure),
         ringBroken: false,
         ringSize: 1,
         worldPos: hitWorld,
       };
 
-      // Camerabug flash interrupt check
+      // Camerabug flash interrupt check (+ FRIEDKREUZ NO PHOTOS bonus)
       if (type === "pic_taker" && dancer.phoneCharging) {
         tags.flashDenied = true;
+      }
+      if (type === "pic_taker" && ctx.noPhotosBonus) {
+        tags.noPhotos = true;
       }
 
       // Deck rusher mid-rush knockback + save bonus
@@ -753,6 +1375,12 @@ export function createClubEntities(scene, textures, callbacks) {
         for (let i = Math.max(0, puddles.length - 2); i < puddles.length; i++) {
           puddles[i].age = Math.max(puddles[i].age, 18.0);
         }
+      }
+
+      // Vape blower neutralized: rapidly thin the newest smoke cloud
+      if (type === "smoke_blower" && smokeClouds.length > 0) {
+        const newest = smokeClouds[smokeClouds.length - 1];
+        newest.age = Math.max(newest.age, newest.maxAge - 1.4);
       }
 
       // Break entire yapper ring if hitting any member!
@@ -847,6 +1475,11 @@ export function createClubEntities(scene, textures, callbacks) {
         });
       }
 
+      // WIRED ("the drug guy", hardest slippery target) drops a shoot-to-collect Floor Power-Up!
+      if (type === "wired") {
+        spawnPowerupDrop(dancer.avatar.rig.root.position.x, dancer.avatar.rig.root.position.z);
+      }
+
       const resolution = useEscort ? "BOUNCER" : "SHAMED";
       callbacks.onEnemyHit?.(type, beam, resolution, tags);
       return { kind: "enemy", type, resolution, tags };
@@ -857,8 +1490,19 @@ export function createClubEntities(scene, textures, callbacks) {
       dancer.isOffender = false;
       dancer.stateTimer = 2.4;
       dancer.friendlyFlashTimer = 2.4;
-      spawnSpotlightPin(dancer.avatar.rig.root.position.x, dancer.avatar.rig.root.position.z, 0xff2052, 0.9);
-      callbacks.onFriendlyFire?.(beam, { worldPos: hitWorld });
+      dancer.wasFriendlyFired = true;
+      // Nearby crowd witnesses lose trust in you briefly and won't Gatekeep for 14s!
+      const fx = dancer.avatar.rig.root.position.x;
+      const fz = dancer.avatar.rig.root.position.z;
+      let shookWitnesses = 0;
+      for (const other of dancers) {
+        if (other.id !== dancer.id && other.state === "dancing" && dist2D(other.avatar.rig.root.position.x, other.avatar.rig.root.position.z, fx, fz) < 3.6) {
+          other.trustLostTimer = Math.max(other.trustLostTimer, 14.0);
+          shookWitnesses++;
+        }
+      }
+      spawnSpotlightPin(fx, fz, 0xff2052, 0.9);
+      callbacks.onFriendlyFire?.(beam, { worldPos: hitWorld, shookWitnesses });
       return { kind: "friendly" };
     }
 
@@ -900,6 +1544,9 @@ export function createClubEntities(scene, textures, callbacks) {
       targetDancer.avatar.rig.root.position.y = 0;
       targetDancer.state = "blinded";
       targetDancer.stateTimer = 6.0;
+      if (type === "wired") {
+        spawnPowerupDrop(targetDancer.avatar.rig.root.position.x, targetDancer.avatar.rig.root.position.z);
+      }
     }
 
     targetDancer.dispatchedTarget = true;
@@ -1023,11 +1670,26 @@ export function createClubEntities(scene, textures, callbacks) {
 
   function update(dt, audioState, level, isPlaying, camera = null, abilityState = {}) {
     const { beat, beatPhase, bar, energy, isDrop, elapsedSec, progress } = audioState;
-    const { eqKill = false, flood = false, lowStrobe = false } = abilityState;
+    const {
+      eqKill = false,
+      flood = false,
+      lowStrobe = false,
+      picTakerDrainMult = 1.0,
+      zoomAlpha = 0,
+      vibe = 100,
+      gatekeepersActive = false,
+    } = abilityState;
     const beatFloat = beat + beatPhase;
+    updatePlurRainbowEffect(elapsedSec);
     camFlashAlpha = Math.max(0, camFlashAlpha - dt * 3.8);
+    laserGlareAlpha = Math.max(0, laserGlareAlpha - dt * 2.2);
+    if (breatherTimer > 0) breatherTimer = Math.max(0, breatherTimer - dt);
     yapAudioCooldown = Math.max(0, yapAudioCooldown - dt);
     fanClackCooldown = Math.max(0, fanClackCooldown - dt);
+    if (rallyWindowTimer > 0) {
+      rallyWindowTimer = Math.max(0, rallyWindowTimer - dt);
+      if (rallyWindowTimer <= 0) rallyCount = 0;
+    }
 
     if (camera) {
       _tmpCamRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -1054,7 +1716,7 @@ export function createClubEntities(scene, textures, callbacks) {
       slot.shockMat.opacity = Math.max(0, k * k * 0.92);
     }
 
-    // Detect drop transition cue
+    // Detect drop start AND post-drop breakdown breather windows!
     if (isPlaying && !audioState.loading) {
       if (isDrop && !prevIsDrop) {
         callbacks.onDropStart?.();
@@ -1062,6 +1724,10 @@ export function createClubEntities(scene, textures, callbacks) {
         dancers.forEach((d) => {
           if (d.state === "dancing") d.hypeTimer = Math.max(d.hypeTimer, 2.5);
         });
+      } else if (!isDrop && prevIsDrop) {
+        // Exiting a drop into a breakdown -> automatic 5.0s breather to reload & spend Cash!
+        breatherTimer = Math.max(breatherTimer, 5.0);
+        callbacks.onBreatherStart?.("BREAKDOWN BREATHER");
       }
       prevIsDrop = isDrop;
     }
@@ -1069,13 +1735,13 @@ export function createClubEntities(scene, textures, callbacks) {
     const phraseTick = bar !== lastPhraseBar && bar % 4 === 0;
     if (phraseTick) lastPhraseBar = bar;
 
-    // Spawn escalating offenders (tighter surges during drops!)
-    if (isPlaying && level && !audioState.loading) {
+    // Spawn escalating offenders (paused during breathers, relaxed during quiet musical breakdowns!)
+    if (isPlaying && level && !audioState.loading && breatherTimer <= 0) {
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
         trySpawnEnemy(level, progress, isDrop);
         const [startI, endI] = level.spawnInterval;
-        const dropFactor = isDrop ? 0.78 : 1.0;
+        const dropFactor = isDrop ? 0.78 : (energy < 0.34 ? 1.45 : 1.0);
         spawnTimer = (startI + (endI - startI) * progress) * dropFactor + (Math.random() - 0.5) * 0.45;
       }
     }
@@ -1162,6 +1828,127 @@ export function createClubEntities(scene, textures, callbacks) {
       vibeDrainPerSec += Math.min(0.65, puddles.length * 0.10);
     }
 
+    // Update localized 3D Vape Smoke Clouds
+    for (let i = smokeClouds.length - 1; i >= 0; i--) {
+      const c = smokeClouds[i];
+      c.age += dt;
+      if (c.blowingOut) {
+        c.group.position.x += c.blowVx * dt;
+        c.group.position.z += c.blowVz * dt;
+        c.group.position.y += 4.2 * dt;
+      }
+      const fadeIn = Math.min(1, c.age / 0.85);
+      const fadeOut = Math.max(0, Math.min(1, (c.maxAge - c.age) / (c.blowingOut ? 0.55 : 2.2)));
+      const op = fadeIn * fadeOut * 0.72;
+      c.puffs.forEach((pf) => {
+        pf.mesh.position.x = pf.baseX + Math.sin(elapsedSec * 0.65 + pf.phase) * 0.45;
+        pf.mesh.position.y = pf.baseY + c.age * 0.06;
+        pf.mat.opacity = op;
+        if (camera) pf.mesh.lookAt(camera.position);
+      });
+      if (c.age >= c.maxAge) {
+        smokeGroup.remove(c.group);
+        disposeObject(c.group);
+        smokeClouds.splice(i, 1);
+      }
+    }
+
+    // Update Floor Score Lure baggies (parabolic toss -> landed beacon attracting offenders!)
+    for (let i = activeLures.length - 1; i >= 0; i--) {
+      const l = activeLures[i];
+      if (!l.landed) {
+        l.flightT += dt / l.flightDur;
+        const u = Math.min(1, l.flightT);
+        l.pos.lerpVectors(l.start, l.end, u);
+        l.pos.y += Math.sin(u * Math.PI) * 2.2;
+        l.group.position.copy(l.pos);
+        l.bagGroup.rotation.x += dt * 11;
+        l.bagGroup.rotation.y += dt * 8;
+        if (u >= 1) {
+          l.landed = true;
+          l.pos.copy(l.end);
+          l.group.position.copy(l.end);
+          l.bagGroup.rotation.set(0.2, 0, 0);
+          spawnSpotlightPin(l.end.x, l.end.z, 0xffffff, 0.9);
+        }
+      } else {
+        l.life -= dt;
+        l.bagGroup.rotation.y += dt * 2.6;
+        l.bagGroup.position.y = 0.14 + Math.sin(elapsedSec * 5.0) * 0.04;
+        const ringCycle = (elapsedSec * 1.4) % 1;
+        l.ring.scale.setScalar(0.8 + ringCycle * 3.8);
+        const lifeFade = Math.min(1, l.life / 1.0);
+        l.ringMat.opacity = (1 - ringCycle) * 0.75 * lifeFade;
+        if (l.life <= 0) {
+          lureGroup.remove(l.group);
+          disposeObject(l.group);
+          activeLures.splice(i, 1);
+        }
+      }
+    }
+
+    // Hostile <33% Vibe Crowd: throw cans & glass bottles at the stage / player!
+    if (isPlaying && vibe < 33 && !audioState.loading) {
+      throwCooldown -= dt;
+      if (throwCooldown <= 0) {
+        spawnHostileProjectile(camera);
+        const pressureT = Math.max(0, Math.min(1, (33 - vibe) / 25));
+        throwCooldown = 2.45 - pressureT * 0.85 + (Math.random() - 0.5) * 0.35;
+      }
+    } else {
+      throwCooldown = Math.min(throwCooldown, 1.4);
+    }
+
+    // Advance flying cans & bottles
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i];
+      if (p.dead) {
+        projectiles.splice(i, 1);
+        continue;
+      }
+      p.t += dt / p.dur;
+      const u = Math.min(1, p.t);
+      const lx = p.start.x + (p.target.x - p.start.x) * u;
+      const lz = p.start.z + (p.target.z - p.start.z) * u;
+      const baseLineY = p.start.y + (p.target.y - p.start.y) * u;
+      const arcBoost = 4 * u * (1 - u) * Math.max(0.8, p.peakY - Math.max(p.start.y, p.target.y));
+      p.pos.set(lx, baseLineY + arcBoost, lz);
+      p.mesh.position.copy(p.pos);
+      p.mesh.rotation.x += p.spinX * dt;
+      p.mesh.rotation.z += p.spinZ * dt;
+      if (u >= 1) {
+        const hitInfo = { kind: p.kind, pos: p.pos.clone(), aimAtPlayer: p.aimAtPlayer };
+        removeProjectile(p);
+        callbacks.onProjectileImpact?.(hitInfo);
+      }
+    }
+
+    // Animate floating Floor Power-Up pickups (dropped by WIRED)
+    for (let i = powerups.length - 1; i >= 0; i--) {
+      const pu = powerups[i];
+      if (pu.dead) {
+        powerups.splice(i, 1);
+        continue;
+      }
+      pu.life -= dt;
+      pu.pos.y = pu.baseY + Math.sin(elapsedSec * 3.8 + pu.id * 6) * 0.16;
+      pu.group.position.copy(pu.pos);
+      pu.core.rotation.y += dt * 2.4;
+      pu.core.rotation.x += dt * 1.1;
+      pu.wire.rotation.y -= dt * 1.9;
+      pu.group.visible = pu.life > 3.5 || Math.sin(elapsedSec * 22) > 0;
+      if (pu.life <= 0) {
+        pu.dead = true;
+        powerupGroup.remove(pu.group);
+        disposeObject(pu.group);
+        powerups.splice(i, 1);
+      }
+    }
+
+    let anyLaserActive = false;
+    const landedLures = activeLures.filter((l) => l.landed);
+    const GATEKEEP_SHAMEABLE = new Set(["yapper", "doomscroller", "pic_taker", "fan_clacker", "smoke_blower"]);
+
     const _setEmissive = (rig, hex, intensity) => {
       if (rig.bodyMesh?.material?.emissive) {
         rig.bodyMesh.material.emissive.setHex(hex);
@@ -1182,14 +1969,16 @@ export function createClubEntities(scene, textures, callbacks) {
       if (d.knockbackTimer > 0) {
         d.knockbackTimer = Math.max(0, d.knockbackTimer - dt);
         const damp = Math.exp(-3.8 * dt);
-        rig.root.position.x = Math.max(-10.8, Math.min(10.8, rig.root.position.x + d.knockbackVx * dt));
-        rig.root.position.z = Math.max(-4.6, Math.min(15.2, rig.root.position.z + d.knockbackVz * dt));
+        rig.root.position.x = Math.max(CLUB_BOUNDS.floorMinX - 0.3, Math.min(CLUB_BOUNDS.floorMaxX + 0.3, rig.root.position.x + d.knockbackVx * dt));
+        rig.root.position.z = Math.max(CLUB_BOUNDS.barrierZ - 1.0, Math.min(CLUB_BOUNDS.floorMaxZ + 0.4, rig.root.position.z + d.knockbackVz * dt));
         d.knockbackVx *= damp;
         d.knockbackVz *= damp;
       }
 
       if (d.hypeTimer > 0) d.hypeTimer = Math.max(0, d.hypeTimer - dt);
       if (d.slipCooldown > 0) d.slipCooldown = Math.max(0, d.slipCooldown - dt);
+      if (d.trustLostTimer > 0) d.trustLostTimer = Math.max(0, d.trustLostTimer - dt);
+      if (d.gatekeepSupportGlow > 0) d.gatekeepSupportGlow = Math.max(0, d.gatekeepSupportGlow - dt * 2.5);
 
       if (d.hitHaloTimer > 0) {
         d.hitHaloTimer = Math.max(0, d.hitHaloTimer - dt);
@@ -1212,9 +2001,16 @@ export function createClubEntities(scene, textures, callbacks) {
       d.avatar.yapWaveA.visible = false;
       d.avatar.yapWaveB.visible = false;
       d.avatar.shadesArmor.visible = false;
+      d.avatar.plurTopGroup.visible = false;
+      d.avatar.plurSkirtMesh.visible = false;
+      d.avatar.plurGlasses.visible = false;
       d.avatar.raveFan.visible = false;
+      d.avatar.laserPenGroup.visible = false;
+      d.avatar.vapeGroup.visible = false;
+      d.avatar.doomFaceGlow.visible = false;
       d.avatar.hpGroup.visible = false;
       d.avatar.plurBubble.visible = false;
+      d.luredByLure = false;
       if (d.state !== "offending") {
         rig.root.scale.setScalar(d.avatar.baseScale);
       }
@@ -1240,6 +2036,8 @@ export function createClubEntities(scene, textures, callbacks) {
           rig.root.position.x += (dx / dd) * Math.min(dd, 2.2 * dt);
           rig.root.position.z += (dz / dd) * Math.min(dd, 2.2 * dt);
         }
+        const targetY = d.homeY || 0;
+        rig.root.position.y += (targetY - rig.root.position.y) * Math.min(1, dt * 8);
         rig.root.rotation.y += (d.baseYaw + rig.yawOffset - rig.root.rotation.y) * (1 - Math.exp(-8 * dt));
 
         // Puddle slip comedy for dancers standing near active spills
@@ -1273,6 +2071,10 @@ export function createClubEntities(scene, textures, callbacks) {
         d.avatar.phoneGroup.visible = false;
         d.avatar.cup.visible = false;
         d.avatar.usbGroup.visible = false;
+        if (d.gatekeepSupportGlow > 0.05) {
+          d.avatar.ringMat.color.setHex(0xeef6ff);
+          d.avatar.ringMat.opacity = Math.min(0.45, d.gatekeepSupportGlow * 0.45);
+        }
         continue;
       }
 
@@ -1288,8 +2090,8 @@ export function createClubEntities(scene, textures, callbacks) {
         const awayZ = rig.root.position.z - harasser.avatar.rig.root.position.z;
         const len = Math.max(0.01, Math.hypot(awayX, awayZ));
         if (len < 0.72) {
-          rig.root.position.x = Math.max(-9.8, Math.min(9.8, rig.root.position.x + (awayX / len) * 0.45 * dt));
-          rig.root.position.z = Math.max(-2.2, Math.min(14.2, rig.root.position.z + (awayZ / len) * 0.45 * dt));
+          rig.root.position.x = Math.max(CLUB_BOUNDS.floorMinX + 0.6, Math.min(CLUB_BOUNDS.floorMaxX - 0.6, rig.root.position.x + (awayX / len) * 0.45 * dt));
+          rig.root.position.z = Math.max(CLUB_BOUNDS.floorMinZ + 0.6, Math.min(CLUB_BOUNDS.floorMaxZ - 0.8, rig.root.position.z + (awayZ / len) * 0.45 * dt));
         }
         rig.root.rotation.y = Math.atan2(awayX, awayZ);
         applyPose(rig, sampleSpecialPose("harassed_victim", elapsedSec, d.id), 1 - Math.exp(-14 * dt));
@@ -1364,6 +2166,7 @@ export function createClubEntities(scene, textures, callbacks) {
         } else {
           rig.root.position.x += (dx / len) * 3.9 * dt;
           rig.root.position.z += (dz / len) * 3.9 * dt;
+          rig.root.position.y += (0 - rig.root.position.y) * Math.min(1, dt * 10);
           rig.root.rotation.y = Math.atan2(dx, dz);
           applyPose(rig, sampleSpecialPose("escorted", elapsedSec, d.id), 0.22);
         }
@@ -1380,15 +2183,100 @@ export function createClubEntities(scene, textures, callbacks) {
       if (d.state === "offending") {
         const def = ENEMY_TYPES[d.enemyType];
         d.stateTimer -= dt;
-        // Yapper drain is computed once per ring above; broken ring recovery never drains vibe
-        if (!d.ringBroken && d.enemyType !== "yapper") {
-          vibeDrainPerSec += def.vibeDrain * (d.enemyType === "deck_rusher" ? 0.15 : 0.15);
+
+        // Check if pulled by an active landed Floor Score ziplock baggie!
+        let activeLure = null;
+        if (landedLures.length > 0 && !d.ringBroken && LURABLE_TYPES.has(d.enemyType)) {
+          let bestLd = 6.6;
+          for (const l of landedLures) {
+            const ld = dist2D(rig.root.position.x, rig.root.position.z, l.end.x, l.end.z);
+            if (ld < bestLd) {
+              bestLd = ld;
+              activeLure = l;
+            }
+          }
+        }
+        d.luredByLure = Boolean(activeLure);
+
+        // GATEKEEPERS Crowd Support: un-friendly-fired regulars standing nearby back you up!
+        let supportCount = 0;
+        const supporters = [];
+        if (!d.ringBroken && !d.luredByLure) {
+          const ox = rig.root.position.x;
+          const oz = rig.root.position.z;
+          for (const other of dancers) {
+            if (
+              other.id !== d.id &&
+              other.state === "dancing" &&
+              !other.wasFriendlyFired &&
+              other.trustLostTimer <= 0 &&
+              dist2D(other.avatar.rig.root.position.x, other.avatar.rig.root.position.z, ox, oz) < 2.75
+            ) {
+              supportCount++;
+              supporters.push(other);
+              if (gatekeepersActive) {
+                other.gatekeepSupportGlow = 1.0;
+              }
+            }
+          }
+        }
+        const gatekeepDrainMult = gatekeepersActive && supportCount >= 1
+          ? 0.48
+          : supportCount >= 2
+            ? 0.85
+            : 1.0;
+        const gatekeepSlow = gatekeepersActive && supportCount >= 1 ? 0.62 : 1.0;
+
+        // With GATEKEEPERS active, 2+ un-hit regulars next to a 1-HP nuisance shame them right out!
+        if (gatekeepersActive && supportCount >= 2 && !d.ringBroken && !d.luredByLure && GATEKEEP_SHAMEABLE.has(d.enemyType)) {
+          d.gatekeepTimer += dt;
+          if (d.gatekeepTimer >= 4.5) {
+            const gType = d.enemyType;
+            const gPos = rig.root.position.clone();
+            gPos.y += 1.4;
+            if (gType === "yapper" && d.offenderGroupId != null) {
+              const gId = d.offenderGroupId;
+              groupRecruitTimers.delete(gId);
+              dancers.forEach((m) => {
+                if (m.id !== d.id && m.offenderGroupId === gId && m.state === "offending") {
+                  m.ringBroken = true;
+                  m.offenderGroupId = null;
+                  m.partnerId = null;
+                  m.stateTimer = 1.3;
+                  m.yapRole = "lost";
+                }
+              });
+            }
+            d.isOffender = false;
+            d.offenderGroupId = null;
+            d.partnerId = null;
+            d.ringBroken = false;
+            resetEnemyProps(d);
+            d.state = "shamed";
+            d.stateTimer = 1.4;
+            d.exitPos = nearestExit(rig.root.position).clone();
+            supporters.slice(0, 4).forEach((s) => {
+              s.state = "shaming_other";
+              s.stateTimer = 1.6;
+              s.shameTargetPos = rig.root.position.clone();
+            });
+            spawnSpotlightPin(rig.root.position.x, rig.root.position.z, 0xf4efe8, 0.9);
+            callbacks.onGatekept?.(gType, gPos);
+            continue;
+          }
+        } else {
+          d.gatekeepTimer = Math.max(0, d.gatekeepTimer - dt * 0.8);
+        }
+
+        // Yapper drain is computed once per ring above; lured offenders pause vibe drain!
+        if (!d.ringBroken && !d.luredByLure && d.enemyType !== "yapper") {
+          const picMult = d.enemyType === "pic_taker" ? picTakerDrainMult : 1.0;
+          vibeDrainPerSec += def.vibeDrain * 0.15 * picMult * gatekeepDrainMult;
         }
 
         const specBlend = dt > 0 ? 1 - Math.exp(-15 * dt) : 1;
 
-        // Strong per-archetype silhouette glow + subtle fog-piercing overhead tell
-        // (keeps the warehouse pitch-dark while killing the eyesight-test frustration!)
+        // Prop-first readability + subtle dark-club enemy glow + crisp ADS Scope Threat-Optics!
         if (d.armorFlashTimer > 0) d.armorFlashTimer = Math.max(0, d.armorFlashTimer - dt);
         if (d.wiredBoostTimer > 0) d.wiredBoostTimer = Math.max(0, d.wiredBoostTimer - dt);
 
@@ -1397,23 +2285,34 @@ export function createClubEntities(scene, textures, callbacks) {
         if (d.enemyType === "plur_raver") {
           plurHex = _tmpColor.setHSL(plurHue, 0.95, 0.58).getHex();
         }
+        const inScope = zoomAlpha > 0.12;
         if (d.armorFlashTimer > 0) {
-          _setEmissive(rig, 0xf8fbff, 2.0);
+          _setEmissive(rig, 0xf8fbff, 1.9);
         } else if (!d.ringBroken) {
-          if (d.enemyType === "yapper") _setEmissive(rig, 0x994a0e, 1.45);
-          else if (d.enemyType === "pic_taker") _setEmissive(rig, 0x2e6e99, 1.35);
-          else if (d.enemyType === "attention_seeker") _setEmissive(rig, 0xb82e10, 1.55);
-          else if (d.enemyType === "drink_spiller") _setEmissive(rig, 0x9c720c, 1.45);
-          else if (d.enemyType === "creep") _setEmissive(rig, 0xb8103c, 1.65);
-          else if (d.enemyType === "wannabe_dj") _setEmissive(rig, 0x0c88a8, 1.60);
-          else if (d.enemyType === "deck_rusher") _setEmissive(rig, 0xc81808, 1.85);
-          else if (d.enemyType === "the_plow") _setEmissive(rig, 0x687e96, 1.45);
-          else if (d.enemyType === "wired") _setEmissive(rig, 0x6ca814, 1.55);
-          else if (d.enemyType === "mosh_bro") _setEmissive(rig, 0xb83c0c, 1.55);
-          else if (d.enemyType === "plur_raver") _setEmissive(rig, plurHex, 1.55);
-          else if (d.enemyType === "fan_clacker") _setEmissive(rig, 0xa8189c, 1.55);
-          else if (d.enemyType === "doomscroller") _setEmissive(rig, 0x8aa4c8, 1.35);
+          if (inScope) {
+            // Crisp tactical scope glow so EVERY offender pops cleanly off innocents standing in front!
+            const scopeHex = d.enemyType === "plur_raver" ? plurHex : def.color;
+            _setEmissive(rig, scopeHex, 0.62 + zoomAlpha * 0.78);
+          } else {
+            // Subtle dark-club rim glow (item-holders stay restrained so held items lead!)
+            if (d.enemyType === "yapper") _setEmissive(rig, 0x4c2408, 0.74);
+            else if (d.enemyType === "attention_seeker") _setEmissive(rig, 0x5c1a0a, 0.76);
+            else if (d.enemyType === "creep") _setEmissive(rig, 0x4d0b20, 0.72);
+            else if (d.enemyType === "deck_rusher") _setEmissive(rig, 0x6e1008, 0.92);
+            else if (d.enemyType === "the_plow") _setEmissive(rig, 0x344658, 0.68);
+            else if (d.enemyType === "mosh_bro") _setEmissive(rig, 0x56200a, 0.70);
+            else if (d.enemyType === "plur_raver") _setEmissive(rig, 0x161b22, 0.48); // keep her body natural matte!
+            else _setEmissive(rig, 0x1e2c3a, 0.54); // subtle cool silhouette lift on item-holders
+          }
         }
+
+        // Slight distance scale boost on held fog:false props at back of club so items stay crisp!
+        const backScale = rig.root.position.z > 8.5 ? 1.0 + Math.min(0.32, (rig.root.position.z - 8.5) * 0.03) : 1.0;
+        d.avatar.phoneGroup.scale.setScalar(backScale);
+        d.avatar.cup.scale.setScalar(backScale);
+        d.avatar.usbGroup.scale.setScalar(backScale);
+        d.avatar.laserPenGroup.scale.setScalar(backScale);
+        d.avatar.vapeGroup.scale.setScalar(backScale);
 
         // Floating armor/HP pip bar for multi-shot targets
         if (d.maxHp > 1 && !d.ringBroken) {
@@ -1441,58 +2340,69 @@ export function createClubEntities(scene, textures, callbacks) {
           d.avatar.marker.scale.setScalar(scale);
         };
 
+        // Diegetic rings / markers: item-holders rely on glowing prop; [C] AIR CANNON & ADS Scope reveal rings!
         if (d.enemyType === "deck_rusher") {
           d.avatar.ringMat.color.setHex(def.color);
-          d.avatar.ringMat.opacity = 0.88 * pulse;
-          showMarker(def.color, 0.96 * pulse, 2.52, 1.15);
+          d.avatar.ringMat.opacity = 0.85 * pulse;
+          showMarker(def.color, 0.94 * pulse, 2.52, 1.12);
         } else if (d.enemyType === "yapper" && !d.ringBroken) {
-          // Zero chevron on yappers — bright amber ground bounce + glowing warm bodies + high `)))` waves!
           d.avatar.ringMat.color.setHex(0xffa642);
-          d.avatar.ringMat.opacity = (eqKill ? 0.78 : 0.44) * pulse;
+          d.avatar.ringMat.opacity = (eqKill ? 0.78 : 0.34) * pulse;
         } else if (d.enemyType === "creep") {
           d.avatar.ringMat.color.setHex(0xff2855);
-          d.avatar.ringMat.opacity = 0.76 * pulse;
-          showMarker(0xff2855, 0.82 * pulse, 2.38, 0.72);
+          d.avatar.ringMat.opacity = 0.62 * pulse;
         } else if (d.enemyType === "attention_seeker") {
           d.avatar.ringMat.color.setHex(0xff4a18);
-          d.avatar.ringMat.opacity = 0.68 * pulse;
-          showMarker(0xff5a22, 0.78 * pulse, 2.58, 0.70);
-        } else if (d.enemyType === "wannabe_dj") {
-          d.avatar.ringMat.color.setHex(0x38f0ff);
-          d.avatar.ringMat.opacity = 0.72 * pulse;
-          showMarker(0x38f0ff, 0.88 * pulse, 2.40, 0.74);
-        } else if (d.enemyType === "drink_spiller") {
-          d.avatar.ringMat.color.setHex(0xffd24a);
-          d.avatar.ringMat.opacity = 0.60 * pulse;
-          showMarker(0xffd24a, 0.74 * pulse, 2.36, 0.64);
-        } else if (d.enemyType === "pic_taker") {
-          d.avatar.ringMat.color.setHex(0x88dcff);
-          d.avatar.ringMat.opacity = 0.58 * pulse;
+          d.avatar.ringMat.opacity = 0.42 * pulse;
         } else if (d.enemyType === "the_plow") {
           d.avatar.ringMat.color.setHex(0xc8d6e8);
-          d.avatar.ringMat.opacity = 0.82 * pulse;
-          showMarker(0xc8d6e8, 0.86 * pulse, 2.66, 0.92);
-        } else if (d.enemyType === "wired") {
-          d.avatar.ringMat.color.setHex(0xa8ff28);
-          d.avatar.ringMat.opacity = 0.76 * pulse;
-          showMarker(0xa8ff28, 0.80 * pulse, 2.62, 0.68);
+          d.avatar.ringMat.opacity = 0.56 * pulse;
         } else if (d.enemyType === "mosh_bro") {
           d.avatar.ringMat.color.setHex(0xff6420);
-          d.avatar.ringMat.opacity = 0.84 * pulse;
-          showMarker(0xff6420, 0.84 * pulse, 2.62, 0.84);
-        } else if (d.enemyType === "plur_raver") {
-          d.avatar.ringMat.color.setHex(plurHex);
-          d.avatar.ringMat.opacity = 0.78 * pulse;
-        } else if (d.enemyType === "fan_clacker") {
-          d.avatar.ringMat.color.setHex(0xff44ee);
-          d.avatar.ringMat.opacity = 0.72 * pulse;
-          showMarker(0xff44ee, 0.82 * pulse, 2.42, 0.68);
-        } else if (d.enemyType === "doomscroller") {
-          d.avatar.ringMat.color.setHex(0xe8f0ff);
-          d.avatar.ringMat.opacity = 0.64 * pulse;
+          d.avatar.ringMat.opacity = 0.62 * pulse;
+        } else {
+          d.avatar.ringMat.color.setHex(d.enemyType === "plur_raver" ? plurHex : def.color);
+          d.avatar.ringMat.opacity = 0;
         }
-        if (flood && !d.ringBroken) {
-          d.avatar.ringMat.opacity = Math.max(d.avatar.ringMat.opacity, 0.85 * pulse);
+        if ((flood || zoomAlpha > 0.12) && !d.ringBroken) {
+          const revealOp = flood ? 0.88 : Math.min(0.88, 0.36 + zoomAlpha * 0.56);
+          d.avatar.ringMat.opacity = Math.max(d.avatar.ringMat.opacity, revealOp * pulse);
+        }
+
+        // If lured by a landed Floor Score baggie, walk straight to it and huddle hunched down!
+        if (activeLure) {
+          if (d.enemyType === "plur_raver") {
+            d.avatar.plurTopGroup.visible = true;
+            d.avatar.plurSkirtMesh.visible = true;
+            d.avatar.plurGlasses.visible = d.shadesOn;
+          } else if (d.enemyType === "wired") {
+            d.avatar.shadesArmor.visible = d.shadesOn;
+          } else if (d.enemyType === "drink_spiller") {
+            d.avatar.cup.visible = true;
+          } else if (d.enemyType === "fan_clacker") {
+            d.avatar.raveFan.visible = true;
+          } else if (d.enemyType === "smoke_blower") {
+            d.avatar.vapeGroup.visible = true;
+          } else if (d.enemyType === "doomscroller") {
+            d.avatar.phoneGroup.visible = true;
+            d.avatar.doomFaceGlow.visible = true;
+          }
+          const slotAng = (d.id * 1.93) % (Math.PI * 2);
+          const tx = activeLure.end.x + Math.cos(slotAng) * 0.95;
+          const tz = activeLure.end.z + Math.sin(slotAng) * 0.95;
+          const ldx = tx - rig.root.position.x;
+          const ldz = tz - rig.root.position.z;
+          const ldist = Math.hypot(ldx, ldz);
+          if (ldist > 0.16) {
+            const step = Math.min(ldist, 2.75 * dt);
+            rig.root.position.x += (ldx / ldist) * step;
+            rig.root.position.z += (ldz / ldist) * step;
+          }
+          rig.root.rotation.y = Math.atan2(activeLure.end.x - rig.root.position.x, activeLure.end.z - rig.root.position.z);
+          d.avatar.ringMat.color.setHex(0xffffff);
+          d.avatar.ringMat.opacity = Math.max(d.avatar.ringMat.opacity, 0.55 * pulse);
+          applyPose(rig, sampleSpecialPose("floor_score_huddle", elapsedSec, d.id), specBlend);
+          continue;
         }
 
         if (d.enemyType === "yapper") {
@@ -1604,7 +2514,7 @@ export function createClubEntities(scene, textures, callbacks) {
             d.avatar.flashBulb.material.opacity = 1.0;
             d.avatar.flashBulb.scale.setScalar(1.9);
             camFlashAlpha = Math.min(0.46, camFlashAlpha + 0.26);
-            vibeDrainPerSec += 1.6;
+            vibeDrainPerSec += 1.6 * picTakerDrainMult;
             callbacks.onCameraFlash?.();
           }
         } else if (d.enemyType === "attention_seeker") {
@@ -1614,8 +2524,8 @@ export function createClubEntities(scene, textures, callbacks) {
         } else if (d.enemyType === "drink_spiller") {
           d.avatar.cup.visible = true;
           const swayX = Math.sin(elapsedSec * 1.6 + d.id) * 1.1;
-          rig.root.position.x = Math.max(-9.6, Math.min(9.6, rig.root.position.x + swayX * dt * 0.65));
-          rig.root.position.z = Math.max(-2.1, Math.min(14.0, rig.root.position.z + Math.cos(elapsedSec * 1.3 + d.id) * dt * 0.45));
+          rig.root.position.x = Math.max(CLUB_BOUNDS.floorMinX + 0.8, Math.min(CLUB_BOUNDS.floorMaxX - 0.8, rig.root.position.x + swayX * dt * 0.65));
+          rig.root.position.z = Math.max(CLUB_BOUNDS.floorMinZ + 0.7, Math.min(CLUB_BOUNDS.floorMaxZ - 1.0, rig.root.position.z + Math.cos(elapsedSec * 1.3 + d.id) * dt * 0.45));
           applyPose(rig, sampleSpecialPose("drink_spilling", elapsedSec, d.id), specBlend);
           d.spillTimer -= dt;
           if (d.spillTimer <= 0) {
@@ -1624,10 +2534,9 @@ export function createClubEntities(scene, textures, callbacks) {
             callbacks.onSpill?.();
           }
         } else if (d.enemyType === "deck_rusher") {
-          // Aim for LEFT or RIGHT front barrier gap (never duck behind DJ booth blind spot!).
-          // Stopping at z = -3.10 keeps the rusher 100% visible & snipeable clear of the desk!
-          const gapX = rig.root.position.x < 0 ? -2.05 : 2.05;
-          const stopZ = CLUB_BOUNDS.barrierZ + 0.35; // -3.10 — fully clear of booth fascia (-4.80)!
+          // Aim for LEFT or RIGHT front barrier gap from active venue bounds!
+          const gapX = rig.root.position.x < 0 ? CLUB_BOUNDS.breachGaps[0] : CLUB_BOUNDS.breachGaps[1];
+          const stopZ = CLUB_BOUNDS.barrierZ + 0.35;
           const dx = gapX - rig.root.position.x;
           const dz = stopZ - rig.root.position.z;
           const len = Math.hypot(dx, dz);
@@ -1698,14 +2607,14 @@ export function createClubEntities(scene, textures, callbacks) {
           let tz;
           let ty = 0;
           if (curZ > -2.5) {
-            tx = sX * 8.9;
-            tz = -2.8;
-          } else if (curZ > -6.0) {
-            tx = sX * 4.25;
-            tz = -6.5;
+            tx = sX * CLUB_BOUNDS.usbFlankX;
+            tz = CLUB_BOUNDS.floorMinZ;
+          } else if (curZ > CLUB_BOUNDS.usbRiserZ) {
+            tx = sX * CLUB_BOUNDS.usbStepX;
+            tz = CLUB_BOUNDS.usbStepZ;
           } else {
-            tx = sX * 2.35; // Stay on visible riser flanks (clear of Forest & center CDJs!)
-            tz = -6.0;
+            tx = sX * CLUB_BOUNDS.usbRiserX;
+            tz = CLUB_BOUNDS.usbRiserZ;
             ty = 1.0;
           }
           const dx = tx - rig.root.position.x;
@@ -1731,9 +2640,9 @@ export function createClubEntities(scene, textures, callbacks) {
             usbHijack = Math.max(usbHijack, 0.42);
           }
         } else if (d.enemyType === "the_plow") {
-          // 1.28x tall tank marching straight back -> front rail, shoving dancers sideways!
-          rig.root.scale.setScalar(d.avatar.baseScale * 1.28);
-          const marchSpeed = d.armorFlashTimer > 0 ? 0.22 : 0.72;
+          // 1.32x towering male tank marching straight back -> front rail, shoving dancers sideways!
+          rig.root.scale.setScalar(d.avatar.baseScale * 1.32);
+          const marchSpeed = (d.armorFlashTimer > 0 ? 0.22 : 0.72) * gatekeepSlow;
           const stopZ = -2.1;
           if (rig.root.position.z > stopZ) {
             rig.root.position.z = Math.max(stopZ, rig.root.position.z - marchSpeed * dt);
@@ -1755,8 +2664,8 @@ export function createClubEntities(scene, textures, callbacks) {
             const od = Math.hypot(ox, oz);
             if (od < 1.35) {
               const side = ox >= 0 ? 1 : -1;
-              other.avatar.rig.root.position.x = Math.max(-9.8, Math.min(9.8, other.avatar.rig.root.position.x + side * 3.1 * dt));
-              other.avatar.rig.root.position.z = Math.max(-2.2, Math.min(14.5, other.avatar.rig.root.position.z + (oz / Math.max(0.1, od)) * 0.9 * dt));
+              other.avatar.rig.root.position.x = Math.max(CLUB_BOUNDS.floorMinX + 0.6, Math.min(CLUB_BOUNDS.floorMaxX - 0.6, other.avatar.rig.root.position.x + side * 3.1 * dt));
+              other.avatar.rig.root.position.z = Math.max(CLUB_BOUNDS.floorMinZ + 0.6, Math.min(CLUB_BOUNDS.floorMaxZ - 0.5, other.avatar.rig.root.position.z + (oz / Math.max(0.1, od)) * 0.9 * dt));
             }
           }
           applyPose(rig, sampleSpecialPose("plow_march", elapsedSec, d.id), specBlend);
@@ -1767,24 +2676,24 @@ export function createClubEntities(scene, textures, callbacks) {
           d.wanderTimer -= dt;
           if (d.wanderTimer <= 0 || dist2D(rig.root.position.x, rig.root.position.z, d.wanderX, d.wanderZ) < 0.45) {
             d.wanderTimer = (d.wiredBoostTimer > 0 ? 0.55 : 0.9) + Math.random() * 0.5;
-            d.wanderX = Math.max(-8.8, Math.min(8.8, d.homeX + (Math.random() - 0.5) * 7.5));
-            d.wanderZ = Math.max(-1.6, Math.min(13.8, d.homeZ + (Math.random() - 0.5) * 5.8));
+            d.wanderX = Math.max(CLUB_BOUNDS.floorMinX + 1.4, Math.min(CLUB_BOUNDS.floorMaxX - 1.4, d.homeX + (Math.random() - 0.5) * 7.5));
+            d.wanderZ = Math.max(CLUB_BOUNDS.floorMinZ + 1.2, Math.min(CLUB_BOUNDS.floorMaxZ - 1.2, d.homeZ + (Math.random() - 0.5) * 5.8));
           }
           const wdx = d.wanderX - rig.root.position.x;
           const wdz = d.wanderZ - rig.root.position.z;
           const wlen = Math.hypot(wdx, wdz);
-          const wSpeed = d.wiredBoostTimer > 0 ? 3.2 : 1.95;
+          const wSpeed = (d.wiredBoostTimer > 0 ? 3.2 : 1.95) * gatekeepSlow;
           if (wlen > 0.08) {
-            rig.root.position.x = Math.max(-9.8, Math.min(9.8, rig.root.position.x + (wdx / wlen) * wSpeed * dt));
-            rig.root.position.z = Math.max(-2.0, Math.min(14.2, rig.root.position.z + (wdz / wlen) * wSpeed * dt));
+            rig.root.position.x = Math.max(CLUB_BOUNDS.floorMinX + 0.6, Math.min(CLUB_BOUNDS.floorMaxX - 0.6, rig.root.position.x + (wdx / wlen) * wSpeed * dt));
+            rig.root.position.z = Math.max(CLUB_BOUNDS.floorMinZ + 0.8, Math.min(CLUB_BOUNDS.floorMaxZ - 0.8, rig.root.position.z + (wdz / wlen) * wSpeed * dt));
             rig.root.rotation.y = Math.atan2(wdx, wdz);
           }
           applyPose(rig, sampleSpecialPose("wired_twitch", elapsedSec * (d.wiredBoostTimer > 0 ? 1.45 : 1.0), d.id), specBlend);
         } else if (d.enemyType === "mosh_bro") {
-          // 1.12x broad flailer carving a dead hole in the crowd around him!
-          rig.root.scale.setScalar(d.avatar.baseScale * 1.12);
-          rig.root.position.x = Math.max(-9.4, Math.min(9.4, rig.root.position.x + Math.sin(elapsedSec * 2.1 + d.id) * 0.85 * dt));
-          rig.root.position.z = Math.max(-1.8, Math.min(13.8, rig.root.position.z + Math.cos(elapsedSec * 1.8 + d.id) * 0.65 * dt));
+          // 1.15x broad male flailer carving a dead hole in the crowd around him!
+          rig.root.scale.setScalar(d.avatar.baseScale * 1.15);
+          rig.root.position.x = Math.max(CLUB_BOUNDS.floorMinX + 1.0, Math.min(CLUB_BOUNDS.floorMaxX - 1.0, rig.root.position.x + Math.sin(elapsedSec * 2.1 + d.id) * 0.85 * dt));
+          rig.root.position.z = Math.max(CLUB_BOUNDS.floorMinZ + 1.0, Math.min(CLUB_BOUNDS.floorMaxZ - 1.2, rig.root.position.z + Math.cos(elapsedSec * 1.8 + d.id) * 0.65 * dt));
           rig.root.rotation.y += 3.1 * dt;
           const mx = rig.root.position.x;
           const mz = rig.root.position.z;
@@ -1794,15 +2703,16 @@ export function createClubEntities(scene, textures, callbacks) {
             const oz = other.avatar.rig.root.position.z - mz;
             const od = Math.hypot(ox, oz);
             if (od < 2.15 && od > 0.02) {
-              other.avatar.rig.root.position.x = Math.max(-9.9, Math.min(9.9, other.avatar.rig.root.position.x + (ox / od) * 3.3 * dt));
-              other.avatar.rig.root.position.z = Math.max(-2.2, Math.min(14.6, other.avatar.rig.root.position.z + (oz / od) * 3.3 * dt));
+              other.avatar.rig.root.position.x = Math.max(CLUB_BOUNDS.floorMinX + 0.5, Math.min(CLUB_BOUNDS.floorMaxX - 0.5, other.avatar.rig.root.position.x + (ox / od) * 3.3 * dt));
+              other.avatar.rig.root.position.z = Math.max(CLUB_BOUNDS.floorMinZ + 0.6, Math.min(CLUB_BOUNDS.floorMaxZ - 0.4, other.avatar.rig.root.position.z + (oz / od) * 3.3 * dt));
             }
           }
           applyPose(rig, sampleSpecialPose("mosh_flail", elapsedSec, d.id), specBlend);
         } else if (d.enemyType === "plur_raver") {
-          // Rainbow bouncy raver with goggles armor + deadpan speech bubble!
-          d.avatar.shadesArmor.visible = d.shadesOn;
-          d.avatar.shadesArmorRimMat.color.setHex(0xff66cc);
+          // Raver girl wearing ONLY glowing rainbow mini-skirt, crop top & glasses + speech bubble!
+          d.avatar.plurTopGroup.visible = true;
+          d.avatar.plurSkirtMesh.visible = true;
+          d.avatar.plurGlasses.visible = d.shadesOn;
           d.avatar.plurBubble.position.y = 2.86;
           d.avatar.plurBubble.visible = true;
           d.plurLineTimer -= dt;
@@ -1814,8 +2724,8 @@ export function createClubEntities(scene, textures, callbacks) {
           d.wanderTimer -= dt;
           if (d.wanderTimer <= 0 || dist2D(rig.root.position.x, rig.root.position.z, d.wanderX, d.wanderZ) < 0.4) {
             d.wanderTimer = 2.0 + Math.random() * 1.4;
-            d.wanderX = Math.max(-8.2, Math.min(8.2, d.homeX + (Math.random() - 0.5) * 4.8));
-            d.wanderZ = Math.max(-1.0, Math.min(12.8, d.homeZ + (Math.random() - 0.5) * 4.2));
+            d.wanderX = Math.max(CLUB_BOUNDS.floorMinX + 1.8, Math.min(CLUB_BOUNDS.floorMaxX - 1.8, d.homeX + (Math.random() - 0.5) * 4.8));
+            d.wanderZ = Math.max(CLUB_BOUNDS.floorMinZ + 1.8, Math.min(CLUB_BOUNDS.floorMaxZ - 2.0, d.homeZ + (Math.random() - 0.5) * 4.2));
           }
           const pdx = d.wanderX - rig.root.position.x;
           const pdz = d.wanderZ - rig.root.position.z;
@@ -1842,8 +2752,9 @@ export function createClubEntities(scene, textures, callbacks) {
           }
           applyPose(rig, sampleSpecialPose("fan_clack", elapsedSec, d.id), specBlend);
         } else if (d.enemyType === "doomscroller") {
-          // Dead still scrolling bright lowered phone at chest height (NO flash!)
+          // Dead still scrolling bright lowered phone at chest height (NO flash!) + upward face glow!
           d.avatar.phoneGroup.visible = true;
+          d.avatar.doomFaceGlow.visible = true;
           d.avatar.flashBulb.material.opacity = 0;
           rig.root.rotation.y += (d.baseYaw - rig.root.rotation.y) * (1 - Math.exp(-8 * dt));
           for (const other of dancers) {
@@ -1857,6 +2768,81 @@ export function createClubEntities(scene, textures, callbacks) {
             }
           }
           applyPose(rig, sampleSpecialPose("doomscroll", elapsedSec, d.id), specBlend);
+        } else if (d.enemyType === "laser_pen") {
+          // Male offender sweeping a vivid green laser pointer right at your scope/perch!
+          d.avatar.laserPenGroup.visible = true;
+          const camP = camera ? camera.position : _tmpLaserTo.set(0, CLUB_BOUNDS.eyeY, CLUB_BOUNDS.eyeZ);
+          const ang = Math.atan2(camP.x - rig.root.position.x, camP.z - rig.root.position.z);
+          rig.root.rotation.y += (ang - rig.root.rotation.y) * (1 - Math.exp(-9 * dt));
+          applyPose(rig, sampleSpecialPose("laser_aim", elapsedSec, d.id), specBlend);
+
+          if (camera) {
+            anyLaserActive = true;
+            d.avatar.lpTip.getWorldPosition(_tmpLaserFrom);
+            if (d.laserLockTimer > 0) {
+              if (!d.laserWarned) {
+                d.laserWarned = true;
+                callbacks.onLaserWarn?.();
+              }
+              d.laserLockTimer -= dt;
+              const tLeft = Math.max(0, d.laserLockTimer / 2.45);
+              // Slower, fairer sweeping green beam closing smoothly onto your camera perch!
+              d.laserAimTarget.set(
+                camera.position.x + Math.sin(elapsedSec * 4.4 + d.id) * tLeft * 3.1,
+                camera.position.y - 0.15 + Math.cos(elapsedSec * 3.8) * tLeft * 1.5,
+                camera.position.z + 0.35
+              );
+              if (d.laserLockTimer <= 0) {
+                d.laserLockPos.copy(camera.position);
+              }
+            } else {
+              // Locked beam tracks player gently (0.78 m/s) — easy to out-strafe with A/D!
+              const chaseDir = _tmpDir.copy(camera.position).sub(d.laserLockPos);
+              const chaseDist = chaseDir.length();
+              if (chaseDist > 1.85) {
+                d.laserLockTimer = 2.05;
+                d.laserWarned = false;
+                callbacks.onLaserDodged?.();
+              } else {
+                if (chaseDist > 0.05) {
+                  d.laserLockPos.addScaledVector(chaseDir.divideScalar(chaseDist), Math.min(chaseDist, 0.78 * dt));
+                }
+                d.laserAimTarget.copy(d.laserLockPos);
+                if (chaseDist < 1.25) {
+                  const maxGlare = lowStrobe ? 0.46 : 0.76;
+                  laserGlareAlpha = Math.min(maxGlare, laserGlareAlpha + dt * 1.45);
+                }
+              }
+            }
+
+            // Position & orient volumetric emerald laser beam from pen tip to aim target
+            const beamLen = _tmpLaserFrom.distanceTo(d.laserAimTarget);
+            _tmpLaserMid.addVectors(_tmpLaserFrom, d.laserAimTarget).multiplyScalar(0.5);
+            _tmpLaserDir.subVectors(d.laserAimTarget, _tmpLaserFrom).normalize();
+            laserBeamMesh.position.copy(_tmpLaserMid);
+            laserBeamMesh.quaternion.setFromUnitVectors(_upAxis, _tmpLaserDir);
+            laserBeamMesh.scale.set(1, beamLen, 1);
+            laserBeamMesh.visible = true;
+            laserCoreMesh.position.copy(_tmpLaserMid);
+            laserCoreMesh.quaternion.setFromUnitVectors(_upAxis, _tmpLaserDir);
+            laserCoreMesh.scale.set(1, beamLen, 1);
+            laserCoreMesh.visible = true;
+            const lockedPulse = d.laserLockTimer <= 0 ? 0.92 : 0.55 + Math.sin(elapsedSec * 18) * 0.25;
+            laserBeamMat.opacity = lockedPulse * 0.72;
+            laserCoreMat.opacity = lockedPulse * 0.92;
+          }
+        } else if (d.enemyType === "smoke_blower") {
+          // Glowing cyan-violet vape pen blowing thick localized 3D smoke clouds over the floor!
+          d.avatar.vapeGroup.visible = true;
+          const vapePulse = 0.55 + Math.sin(elapsedSec * 4.8 + d.id) * 0.45;
+          d.avatar.vapeHaloMat.opacity = 0.42 + vapePulse * 0.44;
+          rig.root.rotation.y += (d.baseYaw - rig.root.rotation.y) * (1 - Math.exp(-8 * dt));
+          applyPose(rig, sampleSpecialPose("vape_puff", elapsedSec, d.id), specBlend);
+          d.vapeTimer -= dt;
+          if (d.vapeTimer <= 0) {
+            d.vapeTimer = 4.2 + Math.random() * 1.0;
+            spawnSmokeCloud(rig.root.position.x, rig.root.position.z);
+          }
         }
 
         const persists =
@@ -1867,6 +2853,7 @@ export function createClubEntities(scene, textures, callbacks) {
           d.enemyType === "wired" ||
           d.enemyType === "mosh_bro" ||
           d.enemyType === "plur_raver" ||
+          d.enemyType === "laser_pen" ||
           (d.enemyType === "yapper" && !d.ringBroken && d.offenderGroupId != null);
         if (d.stateTimer <= 0 && !persists) {
           d.state = "dancing";
@@ -1879,6 +2866,11 @@ export function createClubEntities(scene, textures, callbacks) {
       }
     }
 
+    if (!anyLaserActive) {
+      laserBeamMesh.visible = false;
+      laserCoreMesh.visible = false;
+    }
+
     updateBouncer(dt, elapsedSec);
 
     return {
@@ -1887,7 +2879,12 @@ export function createClubEntities(scene, textures, callbacks) {
       usbHijack,
       activeEnemies: activeOffenderCount(),
       camFlashAlpha,
+      laserGlareAlpha,
+      breatherLeft: breatherTimer,
       puddleCount: puddles.length,
+      smokeCount: smokeClouds.length,
+      activeProjectiles: projectiles.length,
+      activePowerups: powerups.length,
     };
   }
 
@@ -1897,6 +2894,15 @@ export function createClubEntities(scene, textures, callbacks) {
     update,
     handleStrobeHit,
     dispatchBouncerTo,
+    clearSmokeClouds,
+    throwFloorScore,
+    getActiveProjectiles: () => projectiles,
+    interceptProjectile,
+    deflectAllProjectiles,
+    getActivePowerups: () => powerups,
+    collectPowerup,
+    sweepAllOffenders,
+    triggerBreather,
     getDancers: () => dancers,
     getActiveCount: activeOffenderCount,
   };

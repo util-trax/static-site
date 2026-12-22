@@ -1139,14 +1139,82 @@ export function createDJAvatar(textures) {
     contactAOTex: textures.contactAO,
   });
 
-  function update(audioState, elapsedSec, rusherAlert = 0) {
+  let blindTimer = 0;
+
+  function triggerBlind(dur = 2.5) {
+    blindTimer = Math.max(blindTimer, dur);
+  }
+
+  function reset() {
+    blindTimer = 0;
+    if (rig.bodyMesh?.material?.emissive) {
+      rig.bodyMesh.material.emissive.setHex(0x13171d);
+      rig.bodyMesh.material.emissiveIntensity = 0.42;
+    }
+    if (rig.extrasMesh?.material?.emissive) {
+      rig.extrasMesh.material.emissive.setHex(0x13171d);
+      rig.extrasMesh.material.emissiveIntensity = 0.42;
+    }
+  }
+
+  function update(audioState, elapsedSec, rusherAlert = 0, dt = 0.016, lowStrobe = false) {
     const { beat, beatPhase, bar, barPhase, energy, isDrop } = audioState;
     const beatFloat = beat + beatPhase;
     const b = beatFloat * Math.PI * 2;
     const h = beatFloat * Math.PI;
-    // Sharp grounded bounce directly locked to tempo (down on kick!)
     const kickDip = Math.pow(Math.max(0, 1 - beatPhase * 2.4), 1.8);
     const { hips, spine, chest, neck, head, lShoulder, lElbow, lWrist, rShoulder, rElbow, rWrist, lHip, lKnee, rHip, rKnee } = rig.bones;
+
+    if (blindTimer > 0) {
+      blindTimer = Math.max(0, blindTimer - dt);
+      const fade = Math.min(1, blindTimer / 0.65);
+      const blinkHz = lowStrobe ? 6 : 20;
+      const phaseWhite = Math.sin(elapsedSec * blinkHz) > 0;
+      const emHex = phaseWhite ? 0xf8fbff : 0xff2818;
+      const emInt = (phaseWhite ? 1.8 : 1.55) * fade;
+      if (rig.bodyMesh?.material?.emissive) {
+        rig.bodyMesh.material.emissive.setHex(emHex);
+        rig.bodyMesh.material.emissiveIntensity = emInt;
+      }
+      if (rig.extrasMesh?.material?.emissive) {
+        rig.extrasMesh.material.emissive.setHex(emHex);
+        rig.extrasMesh.material.emissiveIntensity = emInt;
+      }
+
+      // Recoil backward throwing both forearms over eyes!
+      hips.position.y = rig.baseBodyY - 0.06;
+      hips.position.x = Math.sin(elapsedSec * 11) * 0.045 * fade;
+      hips.rotation.y = Math.sin(elapsedSec * 7) * 0.14;
+      spine.rotation.x = -0.18;
+      chest.rotation.x = -0.16;
+      chest.rotation.y = Math.sin(elapsedSec * 9) * 0.22;
+      chest.rotation.z = Math.sin(elapsedSec * 12) * 0.08;
+      neck.rotation.x = -0.12;
+      head.rotation.x = -0.22;
+      head.rotation.y = Math.sin(elapsedSec * 14) * 0.45;
+      lHip.rotation.x = -0.18;
+      lKnee.rotation.x = 0.34;
+      rHip.rotation.x = -0.18;
+      rKnee.rotation.x = 0.34;
+      lShoulder.rotation.x = -2.15;
+      lShoulder.rotation.z = -0.42;
+      lElbow.rotation.x = -1.68;
+      lWrist.rotation.x = 0.2;
+      rShoulder.rotation.x = -2.15;
+      rShoulder.rotation.z = 0.42;
+      rElbow.rotation.x = -1.68;
+      rWrist.rotation.x = 0.2;
+      return;
+    }
+
+    if (rig.bodyMesh?.material?.emissive) {
+      rig.bodyMesh.material.emissive.setHex(0x13171d);
+      rig.bodyMesh.material.emissiveIntensity = 0.42;
+    }
+    if (rig.extrasMesh?.material?.emissive) {
+      rig.extrasMesh.material.emissive.setHex(0x13171d);
+      rig.extrasMesh.material.emissiveIntensity = 0.42;
+    }
 
     hips.position.y = rig.baseBodyY - kickDip * (isDrop ? 0.065 : 0.045);
     hips.position.x = Math.sin(h) * 0.032;
@@ -1190,7 +1258,14 @@ export function createDJAvatar(textures) {
     rWrist.rotation.x = Math.cos(b) * 0.18;
   }
 
-  return { rig, update };
+  return {
+    rig,
+    update,
+    triggerBlind,
+    reset,
+    isBlinded: () => blindTimer > 0,
+    getBlindTimer: () => blindTimer,
+  };
 }
 
 export function createBouncerAvatar(textures) {
@@ -1293,82 +1368,102 @@ export function createCrowdDancer(id, textures) {
   });
   rig.hitMesh.userData.dancerId = id;
 
-  // Phone prop mounted to right wrist bone (hidden unless pic_taking)
+  // Phone prop mounted to right wrist bone (bold prop-first tell for pic_taker & doomscroller!)
   const phoneGroup = new THREE.Group();
   const phoneBody = new THREE.Mesh(
-    new THREE.BoxGeometry(0.10, 0.19, 0.02),
-    new THREE.MeshPhongMaterial({ color: 0x16181c, specular: 0x8a9299, shininess: 60 })
+    new THREE.BoxGeometry(0.135, 0.24, 0.026),
+    new THREE.MeshBasicMaterial({ color: 0x161c22, fog: false })
   );
   const phoneScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.088, 0.162),
-    new THREE.MeshBasicMaterial({ color: 0xe6f6ff, side: THREE.DoubleSide, fog: false })
+    new THREE.PlaneGeometry(0.118, 0.212),
+    new THREE.MeshBasicMaterial({ color: 0xf0faff, side: THREE.DoubleSide, fog: false })
   );
-  phoneScreen.position.z = 0.012;
-  phoneGroup.add(phoneBody, phoneScreen);
+  phoneScreen.position.z = 0.015;
+  const phoneScreenBack = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.112, 0.205),
+    new THREE.MeshBasicMaterial({ color: 0xc8ebff, side: THREE.DoubleSide, fog: false })
+  );
+  phoneScreenBack.position.z = -0.015;
+  phoneGroup.add(phoneBody, phoneScreen, phoneScreenBack);
   const phoneGlowMat = new THREE.MeshBasicMaterial({
-    color: 0x8ad8ff,
+    color: 0x94e0ff,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.56,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     fog: false,
   });
-  const phoneGlow = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), phoneGlowMat);
-  phoneGlow.position.set(0, 0, 0.04);
+  const phoneGlow = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), phoneGlowMat);
+  phoneGlow.position.set(0, 0, 0.05);
   phoneGroup.add(phoneGlow);
   const flashBulb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.16, 6, 6),
+    new THREE.SphereGeometry(0.19, 6, 6),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: false })
   );
-  flashBulb.position.z = 0.05;
+  flashBulb.position.z = 0.06;
   phoneGroup.add(flashBulb);
-  phoneGroup.position.set(0, -0.09, 0.05);
+  phoneGroup.position.set(0, -0.09, 0.06);
   phoneGroup.visible = false;
   rig.bones.rWrist.add(phoneGroup);
 
-  // Drink cup prop mounted to right wrist bone (fog-piercing glowing amber cup + halo!)
+  // Drink cup prop mounted to right wrist bone (bold glowing amber cup + foam rim + halo!)
   const cup = new THREE.Group();
   const cupBody = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.082, 0.056, 0.21, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffd24a, fog: false })
+    new THREE.CylinderGeometry(0.102, 0.072, 0.26, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffc838, fog: false })
   );
+  const cupFoam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.106, 0.102, 0.045, 8),
+    new THREE.MeshBasicMaterial({ color: 0xfff6d4, fog: false })
+  );
+  cupFoam.position.y = 0.14;
   const cupHalo = new THREE.Mesh(
-    new THREE.SphereGeometry(0.18, 8, 8),
+    new THREE.SphereGeometry(0.26, 8, 8),
     new THREE.MeshBasicMaterial({
-      color: 0xffbe2e,
+      color: 0xffb824,
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.46,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
     })
   );
-  cup.add(cupBody, cupHalo);
-  cup.position.set(0, -0.07, 0.065);
+  cup.add(cupBody, cupFoam, cupHalo);
+  cup.position.set(0, -0.08, 0.075);
   cup.visible = false;
   rig.bones.rWrist.add(cup);
 
-  // Blinking cyan USB stick prop (hidden unless wannabe_dj)
+  // Blinking cyan USB stick prop (bold prop-first identifier for wannabe_dj!)
   const usbGroup = new THREE.Group();
   const usbBody = new THREE.Mesh(
-    new THREE.BoxGeometry(0.068, 0.032, 0.16),
-    new THREE.MeshBasicMaterial({ color: 0x1a2026 })
+    new THREE.BoxGeometry(0.085, 0.042, 0.21),
+    new THREE.MeshBasicMaterial({ color: 0x16222a, fog: false })
   );
+  const usbPlug = new THREE.Mesh(
+    new THREE.BoxGeometry(0.056, 0.024, 0.075),
+    new THREE.MeshBasicMaterial({ color: 0xd8ecf4, fog: false })
+  );
+  usbPlug.position.set(0, 0, 0.135);
   const usbLedMat = new THREE.MeshBasicMaterial({ color: 0x38f0ff, fog: false });
-  const usbLed = new THREE.Mesh(new THREE.SphereGeometry(0.048, 6, 6), usbLedMat);
-  usbLed.position.set(0, 0.025, 0.06);
+  const usbLed = new THREE.Mesh(new THREE.SphereGeometry(0.068, 6, 6), usbLedMat);
+  usbLed.position.set(0, 0.03, 0.06);
+  const usbLanyard = new THREE.Mesh(
+    new THREE.TorusGeometry(0.075, 0.012, 5, 10),
+    usbLedMat
+  );
+  usbLanyard.position.set(0, -0.055, -0.11);
   const usbHaloMat = new THREE.MeshBasicMaterial({
     color: 0x38f0ff,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.92,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     fog: false,
   });
-  const usbHalo = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), usbHaloMat);
+  const usbHalo = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), usbHaloMat);
   usbHalo.position.set(0, 0.025, 0.06);
-  usbGroup.add(usbBody, usbLed, usbHalo);
-  usbGroup.position.set(0, -0.08, 0.08);
+  usbGroup.add(usbBody, usbPlug, usbLed, usbLanyard, usbHalo);
+  usbGroup.position.set(0, -0.08, 0.10);
   usbGroup.visible = false;
   rig.bones.rWrist.add(usbGroup);
 
@@ -1438,33 +1533,167 @@ export function createCrowdDancer(id, textures) {
   yapWaveB.visible = false;
   rig.root.add(yapWaveB);
 
-  // Oversized dark/neon shades armor prop (wired & plur_raver; pops off when hit #1 breaks armor!)
-  const shadesArmorMat = new THREE.MeshBasicMaterial({ color: 0x101214, fog: false });
-  const shadesArmorRimMat = new THREE.MeshBasicMaterial({ color: 0xa8ff28, fog: false });
+  // Oversized glowing neon rave shades armor prop (wired — glowing rim + lens glow!)
+  const shadesArmorMat = new THREE.MeshBasicMaterial({ color: 0x101418, fog: false });
+  const shadesArmorRimMat = new THREE.MeshBasicMaterial({ color: 0xb4ff28, fog: false });
   const shadesArmor = new THREE.Group();
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.068, 0.055), shadesArmorMat);
-  const visorRim = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.016, 0.060), shadesArmorRimMat);
-  visorRim.position.y = 0.036;
-  shadesArmor.add(visor, visorRim);
-  shadesArmor.position.set(0, 0.125, 0.095);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.074, 0.058), shadesArmorMat);
+  const visorTopRim = new THREE.Mesh(new THREE.BoxGeometry(0.228, 0.022, 0.066), shadesArmorRimMat);
+  visorTopRim.position.y = 0.038;
+  const visorBotRim = new THREE.Mesh(new THREE.BoxGeometry(0.222, 0.016, 0.064), shadesArmorRimMat);
+  visorBotRim.position.y = -0.036;
+  const visorGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.28, 0.14),
+    new THREE.MeshBasicMaterial({
+      color: 0xa8ff28,
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    })
+  );
+  visorGlow.position.z = 0.035;
+  shadesArmor.add(visor, visorTopRim, visorBotRim, visorGlow);
+  shadesArmor.position.set(0, 0.125, 0.098);
   shadesArmor.visible = false;
   rig.bones.head.add(shadesArmor);
 
-  // Giant folding rave fan prop (fan_clacker!)
+  // PLUR Raver girl outfit overlay: glowing rainbow mini-skirt, glowing rainbow crop top,
+  // and glowing rainbow glasses — while the rest of her body stays dark-club matte!
+  const P = getProportions(look);
+  const plurRainbowMat = getPlurRainbowMat();
+  const plurTopGroup = new THREE.Group();
+  const plurTopMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(P.chestRx * 1.18, P.ribRx * 1.16, 0.21, 14, 1, true),
+    plurRainbowMat
+  );
+  plurTopMesh.scale.set(1.0, 1.0, 0.86);
+  plurTopMesh.position.set(0, 0.025, 0.012);
+  plurTopGroup.add(plurTopMesh);
+  [-0.088, 0.088].forEach((sx) => {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.11, 0.032), plurRainbowMat);
+    strap.position.set(sx, 0.145, 0.022);
+    plurTopGroup.add(strap);
+  });
+  plurTopGroup.visible = false;
+  rig.bones.chest.add(plurTopGroup);
+
+  const plurSkirtMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(P.pelvisRx * 1.14, P.hipRx * 1.56, 0.38, 16, 1, true),
+    plurRainbowMat
+  );
+  plurSkirtMesh.scale.set(1.0, 1.0, 0.74);
+  plurSkirtMesh.position.set(0, -0.13, -0.012);
+  plurSkirtMesh.visible = false;
+  rig.bones.hips.add(plurSkirtMesh);
+
+  const plurGlasses = new THREE.Group();
+  const pgFrame = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.078, 0.060), plurRainbowMat);
+  const pgLens = new THREE.Mesh(
+    new THREE.BoxGeometry(0.195, 0.048, 0.064),
+    new THREE.MeshBasicMaterial({ color: 0x160a1e, fog: false })
+  );
+  const pgBridge = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.022, 0.068), plurRainbowMat);
+  plurGlasses.add(pgFrame, pgLens, pgBridge);
+  plurGlasses.position.set(0, 0.125, 0.098);
+  plurGlasses.visible = false;
+  rig.bones.head.add(plurGlasses);
+
+  // Giant folding rave fan prop (bold prop-first identifier for fan_clacker!)
   const raveFan = new THREE.Mesh(
-    new THREE.CircleGeometry(0.32, 10, 0, Math.PI),
-    new THREE.MeshBasicMaterial({ color: 0xff44ee, side: THREE.DoubleSide, fog: false })
+    new THREE.CircleGeometry(0.40, 12, 0, Math.PI),
+    new THREE.MeshBasicMaterial({ color: 0xff38ee, side: THREE.DoubleSide, fog: false })
   );
   const fanRib = new THREE.Mesh(
-    new THREE.CircleGeometry(0.22, 8, 0.15, Math.PI - 0.3),
-    new THREE.MeshBasicMaterial({ color: 0xf4efe8, side: THREE.DoubleSide, fog: false })
+    new THREE.CircleGeometry(0.29, 8, 0.15, Math.PI - 0.3),
+    new THREE.MeshBasicMaterial({ color: 0xfff4fc, side: THREE.DoubleSide, fog: false })
   );
-  fanRib.position.z = 0.008;
-  raveFan.add(fanRib);
-  raveFan.position.set(0, -0.06, 0.06);
+  fanRib.position.z = 0.010;
+  const fanHalo = new THREE.Mesh(
+    new THREE.CircleGeometry(0.48, 12, 0, Math.PI),
+    new THREE.MeshBasicMaterial({
+      color: 0xff44ee,
+      transparent: true,
+      opacity: 0.30,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    })
+  );
+  fanHalo.position.z = -0.006;
+  raveFan.add(fanRib, fanHalo);
+  raveFan.position.set(0, -0.06, 0.07);
   raveFan.rotation.x = 0.25;
   raveFan.visible = false;
   rig.bones.rWrist.add(raveFan);
+
+  // Laser Pointer Pen prop (laser_pen — glowing emerald emitter tip!)
+  const laserPenGroup = new THREE.Group();
+  const lpBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.022, 0.024, 0.22, 6),
+    new THREE.MeshBasicMaterial({ color: 0x262c32, fog: false })
+  );
+  lpBody.rotation.x = Math.PI / 2;
+  const lpTipMat = new THREE.MeshBasicMaterial({ color: 0x38ff66, fog: false });
+  const lpTip = new THREE.Mesh(new THREE.SphereGeometry(0.056, 6, 6), lpTipMat);
+  lpTip.position.set(0, 0, 0.12);
+  const lpHaloMat = new THREE.MeshBasicMaterial({
+    color: 0x2cff5e,
+    transparent: true,
+    opacity: 0.78,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  const lpHalo = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), lpHaloMat);
+  lpHalo.position.set(0, 0, 0.12);
+  laserPenGroup.add(lpBody, lpTip, lpHalo);
+  laserPenGroup.position.set(0, -0.07, 0.08);
+  laserPenGroup.visible = false;
+  rig.bones.rWrist.add(laserPenGroup);
+
+  // Glowing LED Disposable Vape prop (smoke_blower!)
+  const vapeGroup = new THREE.Group();
+  const vapeBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.054, 0.16, 0.032),
+    new THREE.MeshBasicMaterial({ color: 0x1a2838, fog: false })
+  );
+  const vapeLedMat = new THREE.MeshBasicMaterial({ color: 0x90e8ff, fog: false });
+  const vapeLed = new THREE.Mesh(new THREE.SphereGeometry(0.052, 6, 6), vapeLedMat);
+  vapeLed.position.set(0, -0.085, 0.015);
+  const vapeHaloMat = new THREE.MeshBasicMaterial({
+    color: 0x98dcff,
+    transparent: true,
+    opacity: 0.62,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  const vapeHalo = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), vapeHaloMat);
+  vapeHalo.position.set(0, -0.06, 0.02);
+  vapeGroup.add(vapeBody, vapeLed, vapeHalo);
+  vapeGroup.position.set(0, -0.06, 0.06);
+  vapeGroup.visible = false;
+  rig.bones.rWrist.add(vapeGroup);
+
+  // Subtle upward cold phone-screen face-glow halo on head for doomscroller readability behind crowd!
+  const doomFaceGlow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 8, 8),
+    new THREE.MeshBasicMaterial({
+      color: 0xcce8ff,
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    })
+  );
+  doomFaceGlow.position.set(0, 0.10, 0.12);
+  doomFaceGlow.visible = false;
+  rig.bones.head.add(doomFaceGlow);
 
   // Floating 3-pip armor/HP bar (only shown on multi-shot enemies: THE PLOW, WIRED, MOSH BRO, PLUR RAVER)
   const hpGroup = new THREE.Group();
@@ -1537,7 +1766,17 @@ export function createCrowdDancer(id, textures) {
     usbHaloMat,
     shadesArmor,
     shadesArmorRimMat,
+    plurTopGroup,
+    plurSkirtMesh,
+    plurGlasses,
     raveFan,
+    laserPenGroup,
+    lpTip,
+    lpHaloMat,
+    vapeGroup,
+    vapeLedMat,
+    vapeHaloMat,
+    doomFaceGlow,
     hpGroup,
     hpPipMats,
     hpPipMeshes,
@@ -1557,3 +1796,45 @@ export function createCrowdDancer(id, textures) {
 }
 
 const plurBubbleCache = new Map();
+let plurRainbowTex = null;
+let plurRainbowSharedMat = null;
+
+function getPlurRainbowMat() {
+  if (plurRainbowSharedMat) return plurRainbowSharedMat;
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 64;
+  const ctx = c.getContext("2d");
+  const grad = ctx.createLinearGradient(0, 0, 256, 48);
+  grad.addColorStop(0.0, "#ff2266");
+  grad.addColorStop(0.16, "#ff8814");
+  grad.addColorStop(0.33, "#ffee22");
+  grad.addColorStop(0.50, "#2cff68");
+  grad.addColorStop(0.67, "#1ee8ff");
+  grad.addColorStop(0.84, "#7b4dff");
+  grad.addColorStop(1.0, "#ff2266");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 64);
+  // Subtle crisp horizontal shimmer bands for rave holographic pop
+  ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+  for (let y = 4; y < 64; y += 16) {
+    ctx.fillRect(0, y, 256, 4);
+  }
+  plurRainbowTex = new THREE.CanvasTexture(c);
+  plurRainbowTex.wrapS = THREE.RepeatWrapping;
+  plurRainbowTex.wrapT = THREE.RepeatWrapping;
+  plurRainbowTex.colorSpace = THREE.SRGBColorSpace;
+  plurRainbowSharedMat = new THREE.MeshBasicMaterial({
+    map: plurRainbowTex,
+    side: THREE.DoubleSide,
+    fog: false,
+  });
+  return plurRainbowSharedMat;
+}
+
+export function updatePlurRainbowEffect(elapsedSec) {
+  if (plurRainbowTex) {
+    plurRainbowTex.offset.x = (elapsedSec * 0.42) % 1;
+    plurRainbowTex.offset.y = (elapsedSec * 0.16) % 1;
+  }
+}
