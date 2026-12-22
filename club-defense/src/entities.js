@@ -15,6 +15,13 @@ import { ENEMY_TYPES, POWERUP_TYPES } from "./levels.js";
  * knockback), overhead spotlight pin FX, crowd shaming ripple, and Bouncer AI.
  */
 
+function setRigScale(rig, mult = 1.0) {
+  const sx = (rig.baseScaleX || 1.0) * mult;
+  const sy = (rig.baseScaleY || 1.0) * mult;
+  const sz = (rig.baseScaleZ || 1.0) * mult;
+  rig.root.scale.set(sx, sy, sz);
+}
+
 function dist2D(ax, az, bx, bz) {
   return Math.hypot(ax - bx, az - bz);
 }
@@ -1071,7 +1078,7 @@ export function createClubEntities(scene, textures, callbacks) {
       d.isOffender = true;
       d.enemyType = "the_plow";
       initMultiHp(d, "the_plow");
-      d.avatar.rig.root.scale.setScalar(d.avatar.baseScale * 1.32);
+      setRigScale(d.avatar.rig, 1.32);
       d.stateTimer = ENEMY_TYPES.the_plow.activeDuration;
       callbacks.onEnemySpawn?.("the_plow");
       return;
@@ -1103,7 +1110,7 @@ export function createClubEntities(scene, textures, callbacks) {
       d.isOffender = true;
       d.enemyType = "mosh_bro";
       initMultiHp(d, "mosh_bro");
-      d.avatar.rig.root.scale.setScalar(d.avatar.baseScale * 1.15);
+      setRigScale(d.avatar.rig, 1.15);
       d.stateTimer = ENEMY_TYPES.mosh_bro.activeDuration;
       callbacks.onEnemySpawn?.("mosh_bro");
       return;
@@ -1233,7 +1240,7 @@ export function createClubEntities(scene, textures, callbacks) {
     d.laserWarned = false;
     d.vapeTimer = 0;
     d.gatekeepTimer = 0;
-    d.avatar.rig.root.scale.setScalar(d.avatar.baseScale);
+    setRigScale(d.avatar.rig, 1.0);
     d.avatar.flashBulb.material.opacity = 0;
     d.avatar.flashBulb.scale.setScalar(1);
   }
@@ -2026,7 +2033,7 @@ export function createClubEntities(scene, textures, callbacks) {
       d.avatar.plurBubble.visible = false;
       d.luredByLure = false;
       if (d.state !== "offending") {
-        rig.root.scale.setScalar(d.avatar.baseScale);
+        setRigScale(rig, 1.0);
       }
       if (!d.phoneCharging) {
         d.avatar.flashBulb.material.opacity = Math.max(0, d.avatar.flashBulb.material.opacity - dt * 6);
@@ -2650,7 +2657,7 @@ export function createClubEntities(scene, textures, callbacks) {
           }
         } else if (d.enemyType === "the_plow") {
           // 1.32x towering male tank marching straight back -> front rail, shoving dancers sideways!
-          rig.root.scale.setScalar(d.avatar.baseScale * 1.32);
+          setRigScale(rig, 1.32);
           const marchSpeed = (d.armorFlashTimer > 0 ? 0.22 : 0.72) * gatekeepSlow;
           const stopZ = -2.1;
           if (rig.root.position.z > stopZ) {
@@ -2700,7 +2707,7 @@ export function createClubEntities(scene, textures, callbacks) {
           applyPose(rig, sampleSpecialPose("wired_twitch", elapsedSec * (d.wiredBoostTimer > 0 ? 1.45 : 1.0), d.id), specBlend);
         } else if (d.enemyType === "mosh_bro") {
           // 1.15x broad male flailer carving a dead hole in the crowd around him!
-          rig.root.scale.setScalar(d.avatar.baseScale * 1.15);
+          setRigScale(rig, 1.15);
           rig.root.position.x = Math.max(CLUB_BOUNDS.floorMinX + 1.0, Math.min(CLUB_BOUNDS.floorMaxX - 1.0, rig.root.position.x + Math.sin(elapsedSec * 2.1 + d.id) * 0.85 * dt));
           rig.root.position.z = Math.max(CLUB_BOUNDS.floorMinZ + 1.0, Math.min(CLUB_BOUNDS.floorMaxZ - 1.2, rig.root.position.z + Math.cos(elapsedSec * 1.8 + d.id) * 0.65 * dt));
           rig.root.rotation.y += 3.1 * dt;

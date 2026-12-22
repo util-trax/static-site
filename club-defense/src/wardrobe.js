@@ -79,7 +79,8 @@ function rgba(hex, a) {
   return `rgba(${r},${g},${b},${a})`;
 }
 
-const SKIN_TONES = ["#f4d8c4", "#eac6aa", "#dba988", "#ca9674", "#b58262", "#9b6c50", "#82563e", "#6d4834"];
+// Slightly desaturated cinematic club skin tones (prevents glowing plastic-peach bloom!)
+const SKIN_TONES = ["#dec0aa", "#d0ad92", "#c09679", "#ae8265", "#996e54", "#825b44", "#6b4936", "#583c2d"];
 const HAIR_COLORS = [
   ["#15120f", 5], ["#2a1c14", 5], ["#47301f", 4], ["#6b3f24", 2], ["#b99a67", 2.2],
   ["#d9d1c1", 1.4], ["#8b867c", 0.6], ["#7c2c18", 0.9], ["#a85a74", 0.5], ["#283655", 0.4],
@@ -127,8 +128,8 @@ function makeLook(seed, gender) {
     id: `${gender}${seed}`,
     gender,
     build: f
-      ? weighted([["slim", 4.4], ["avg", 2.8], ["curvy", 2.8]])
-      : weighted([["slim", 2.2], ["avg", 3.6], ["athletic", 2.8], ["broad", 2.4]]),
+      ? weighted([["jsr_tall", 3.4], ["slim", 3.2], ["petite", 2.2], ["curvy", 2.6]])
+      : weighted([["lanky", 3.6], ["lean", 3.4], ["boxy", 2.2], ["solid", 1.8]]),
     bust: f ? 0.018 + rand() * 0.022 : 0,
     skin: pick(SKIN_TONES),
     eye: pick(EYE_COLORS),
@@ -481,16 +482,17 @@ function fabricShade(ctx, w, h, rand, opts = {}) {
   }
 }
 
-/** Glossy vinyl / latex / leather vertical specular streaks (MGS2 sneaking-suit sheen). */
-function glossStreaks(ctx, w, h, positions, strength = 0.35) {
+/** Subtle matte-graphic fabric contour highlight (zero plastic doll gloss!). */
+function glossStreaks(ctx, w, h, positions, strength = 0.25) {
+  const s = strength * 0.24;
   for (const p of positions) {
     const x = p * w;
-    const g = ctx.createLinearGradient(x - 4, 0, x + 4, 0);
+    const g = ctx.createLinearGradient(x - 3, 0, x + 3, 0);
     g.addColorStop(0, "rgba(255,255,255,0)");
-    g.addColorStop(0.5, `rgba(235,240,248,${strength})`);
+    g.addColorStop(0.5, `rgba(220,228,236,${s.toFixed(3)})`);
     g.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = g;
-    ctx.fillRect(x - 4, 0, 8, h);
+    ctx.fillRect(x - 3, 0, 6, h);
   }
 }
 
@@ -625,45 +627,37 @@ function paintTorso(ctx, look, L, rand) {
       ctx.fill();
       ctx.fillRect(cx - 0.8, row(L.bustY) - 5, 1.6, 9);
     } else {
-      // Sculpted EBM/techno male pecs, collarbones, obliques & abs (reads clean on shirtless/tank!)
-      ctx.fillStyle = "rgba(38,18,12,0.28)";
+      // Subtle stylized painterly male chest / collarbone / waist planes (natural, zero doll stripes!)
+      ctx.fillStyle = "rgba(32,16,12,0.20)";
       ctx.beginPath();
-      ctx.moveTo(cx - 19, row(L.bustY) + 3);
-      ctx.quadraticCurveTo(cx - 10, row(L.bustY) + 6, cx - 2, row(L.bustY) + 3);
-      ctx.lineTo(cx - 2, row(L.bustY) + 4.8);
-      ctx.quadraticCurveTo(cx - 10, row(L.bustY) + 7.5, cx - 19, row(L.bustY) + 4.4);
+      ctx.moveTo(cx - 17, row(L.bustY) + 3);
+      ctx.quadraticCurveTo(cx - 9, row(L.bustY) + 5.5, cx - 2, row(L.bustY) + 3);
+      ctx.lineTo(cx - 2, row(L.bustY) + 4.4);
+      ctx.quadraticCurveTo(cx - 9, row(L.bustY) + 6.8, cx - 17, row(L.bustY) + 4.0);
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(cx + 19, row(L.bustY) + 3);
-      ctx.quadraticCurveTo(cx + 10, row(L.bustY) + 6, cx + 2, row(L.bustY) + 3);
-      ctx.lineTo(cx + 2, row(L.bustY) + 4.8);
-      ctx.quadraticCurveTo(cx + 10, row(L.bustY) + 7.5, cx + 19, row(L.bustY) + 4.4);
+      ctx.moveTo(cx + 17, row(L.bustY) + 3);
+      ctx.quadraticCurveTo(cx + 9, row(L.bustY) + 5.5, cx + 2, row(L.bustY) + 3);
+      ctx.lineTo(cx + 2, row(L.bustY) + 4.4);
+      ctx.quadraticCurveTo(cx + 9, row(L.bustY) + 6.8, cx + 17, row(L.bustY) + 4.0);
       ctx.fill();
-      ctx.fillStyle = "rgba(255,240,224,0.12)";
-      ctx.fillRect(cx - 15, row(L.bustY) - 2, 11, 2.2);
-      ctx.fillRect(cx + 4, row(L.bustY) - 2, 11, 2.2);
-      // Abs & V-line
-      ctx.fillStyle = "rgba(38,18,12,0.22)";
-      for (let i = 0; i < 3; i++) {
-        ctx.fillRect(cx - 8, row(L.underbustY) + 4 + i * 5.2, 6, 1.2);
-        ctx.fillRect(cx + 2, row(L.underbustY) + 4 + i * 5.2, 6, 1.2);
-      }
-      // Brutalist industrial blackwork chest/shoulder tattoo on bare-chested / tank dudes
+      // Soft oblique / rib taper shadows for sleek stylized silhouette
+      ctx.fillStyle = "rgba(32,16,12,0.14)";
+      ctx.fillRect(cx - 20, row(L.underbustY), 5, row(L.beltY) - row(L.underbustY));
+      ctx.fillRect(cx + 15, row(L.underbustY), 5, row(L.beltY) - row(L.underbustY));
+      // Tasteful understated dark-ink collarbone / asymmetric rib tattoo (not boxy armor bars!)
       if (look.chestTattoo) {
-        ctx.strokeStyle = "rgba(18,22,28,0.68)";
-        ctx.fillStyle = "rgba(18,22,28,0.58)";
-        ctx.lineWidth = 1.6;
-        // Bold angular cyber-brutalist / EBM stencil bars across pec & sternum
+        ctx.strokeStyle = "rgba(18,22,26,0.44)";
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.moveTo(cx - 16, row(L.bustY) - 1);
-        ctx.lineTo(cx - 4, row(L.bustY) - 5);
-        ctx.lineTo(cx, row(L.underbustY) + 2);
-        ctx.lineTo(cx + 4, row(L.bustY) - 5);
-        ctx.lineTo(cx + 16, row(L.bustY) - 1);
+        // Thin angular cybersigilism / Berlin blackwork lines near collarbone & side ribs
+        ctx.moveTo(cx - 17, row(L.shoulderY) + 6);
+        ctx.quadraticCurveTo(cx - 9, row(L.bustY) - 4, cx - 4, row(L.bustY) + 2);
+        ctx.moveTo(cx - 13, row(L.bustY) - 2);
+        ctx.lineTo(cx - 7, row(L.bustY) - 6);
+        ctx.moveTo(cx + 8, row(L.underbustY) + 2);
+        ctx.quadraticCurveTo(cx + 14, row(L.waistY) - 2, cx + 11, row(L.waistY) + 7);
         ctx.stroke();
-        ctx.fillRect(cx - 14, row(L.bustY) + 1, 8, 2);
-        ctx.fillRect(cx + 6, row(L.bustY) + 1, 8, 2);
-        ctx.fillRect(cx - 1.2, row(L.bustY) - 7, 2.4, 14);
       }
     }
     // navel
@@ -833,15 +827,24 @@ function paintTop(ctx, look, L, w, h, row, rand) {
     ctx.fillStyle = color;
     ctx.fillRect(0, row(yTop), w, row(yBot) - row(yTop));
   };
-  const armHoles = (strapHalf = 4) => {
-    // Bare shoulders at the sides above armpit (u ~0.25 / 0.75) leaving straps
-    const yA = row(L.armpitY + 0.01);
+  const armHoles = (deep = false) => {
+    // Graceful curved anatomical tank-top / A-shirt armholes around sides (u=0.25 & u=0.75)
+    // leaving sleek ribbed straps over the collarbones — zero blocky suspender stripes!
+    const yA = row(deep ? L.underbustY + 0.025 : L.armpitY - 0.015);
+    const rxCut = deep ? 15.5 : 14.0;
     for (const sx of [w * 0.25, w * 0.75]) {
-      skinWindow(sx - 13, 0, sx + 13, yA);
-    }
-    ctx.fillStyle = c;
-    for (const sx of [w * 0.17, w * 0.33, w * 0.67, w * 0.83]) {
-      ctx.fillRect(sx - strapHalf / 2, 0, strapHalf, yA);
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(sx, 0, rxCut, yA, 0, 0, Math.PI * 2);
+      ctx.clip();
+      skinBase(ctx, w, h, look.skin);
+      ctx.restore();
+      // Subtle stitched tank armhole binding edge
+      ctx.strokeStyle = shade(c, -0.32);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(sx, 0, rxCut, yA, 0, 0.12, Math.PI - 0.12);
+      ctx.stroke();
     }
   };
   const neckScoop = (depth, width) => {
@@ -887,14 +890,13 @@ function paintTop(ctx, look, L, w, h, row, rand) {
         ctx.fillStyle = "rgba(0,0,0,0.11)";
         for (let x = 0; x < w; x += 2) ctx.fillRect(x, 0, 1, row(hem));
       }
-      armHoles(isMuscle ? 4 : 5);
-      if (isMuscle) {
-        // Deeper side armhole cutouts showing ribs/lats (classic dark techno cutoff!)
-        const yDeep = row(L.underbustY + 0.02);
-        skinWindow(w * 0.25 - 10, 0, w * 0.25 + 10, yDeep);
-        skinWindow(w * 0.75 - 10, 0, w * 0.75 + 10, yDeep);
-      }
-      neckScoop(isMuscle ? 0.07 : 0.065, isMuscle ? 14 : 13);
+      armHoles(isMuscle);
+      neckScoop(isMuscle ? 0.075 : 0.068, isMuscle ? 14 : 13);
+      ctx.strokeStyle = shade(c, -0.34);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(cx, 0, isMuscle ? 14 : 13, row(L.torsoTop - (isMuscle ? 0.075 : 0.068)), 0, 0.15, Math.PI - 0.15);
+      ctx.stroke();
       ctx.fillStyle = "rgba(0,0,0,0.32)";
       ctx.fillRect(0, row(hem) - 2, w, 2);
       break;
@@ -902,7 +904,6 @@ function paintTop(ctx, look, L, w, h, row, rand) {
     case "cropped_vest": {
       // Sleeveless boxy tactical / moto EBM vest (JSR + industrial silhouette!)
       const hem = f ? L.underbustY - 0.03 : L.waistY - 0.04;
-      // Optional dark inner layer for women, bare skin / tank peek for men
       if (f) {
         ctx.fillStyle = "#141519";
         ctx.fillRect(cx - 10, row(L.bustY + 0.04), 20, row(hem) - row(L.bustY + 0.04));
@@ -911,7 +912,7 @@ function paintTop(ctx, look, L, w, h, row, rand) {
       ctx.fillRect(0, 0, cx - 7, row(hem));
       ctx.fillRect(cx + 7, 0, w - (cx + 7), row(hem));
       fabricShade(ctx, w, row(hem), rand, { folds: 8, foldLen: 14 });
-      armHoles(7);
+      armHoles(false);
       // Chest utility pockets, buckles & vertical zipper teeth
       ctx.fillStyle = "#9da4ac";
       ctx.fillRect(cx - 8, 0, 1.5, row(hem));
@@ -1025,7 +1026,7 @@ function paintTop(ctx, look, L, w, h, row, rand) {
       const hem = L.underbustY - 0.035;
       band(L.torsoTop, hem);
       fabricShade(ctx, w, row(hem), rand, { folds: 6 });
-      if (rand() < 0.5) armHoles(5);
+      if (rand() < 0.5) armHoles(false);
       neckScoop(0.05, 12);
       ctx.fillStyle = "rgba(0,0,0,0.35)";
       ctx.fillRect(0, row(hem) - 1.5, w, 1.5);
@@ -1844,25 +1845,24 @@ function paintHair(ctx, look, rand) {
     const hc = look.hairColor;
     ctx.fillStyle = hc;
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 160; i++) {
+    // Crisp matte graphic ink-strand texture (ZERO plastic bowling-ball specular sheen!)
+    for (let i = 0; i < 210; i++) {
       const x = rand() * w;
       const y = rand() * h;
-      const len = 6 + rand() * 22;
-      ctx.fillStyle = rand() < 0.5 ? rgba("#ffffff", 0.07 + rand() * 0.06) : "rgba(0,0,0,0.22)";
-      ctx.fillRect(x, y, 1, len);
+      const len = 8 + rand() * 24;
+      ctx.fillStyle = rand() < 0.42 ? rgba("#e6dfd4", 0.06 + rand() * 0.05) : "rgba(0,0,0,0.32)";
+      ctx.fillRect(x, y, 1.2, len);
     }
-    // sheen band (glossy PS2 styled hair highlight)
-    const g = ctx.createLinearGradient(0, h * 0.12, 0, h * 0.42);
-    g.addColorStop(0, "rgba(255,248,236,0)");
-    g.addColorStop(0.5, "rgba(255,248,236,0.28)");
-    g.addColorStop(1, "rgba(255,248,236,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, h * 0.12, w, h * 0.3);
-    const tips = ctx.createLinearGradient(0, h * 0.7, 0, h);
+    const roots = ctx.createLinearGradient(0, 0, 0, h * 0.25);
+    roots.addColorStop(0, "rgba(0,0,0,0.32)");
+    roots.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = roots;
+    ctx.fillRect(0, 0, w, h * 0.25);
+    const tips = ctx.createLinearGradient(0, h * 0.68, 0, h);
     tips.addColorStop(0, "rgba(0,0,0,0)");
-    tips.addColorStop(1, "rgba(0,0,0,0.3)");
+    tips.addColorStop(1, "rgba(0,0,0,0.38)");
     ctx.fillStyle = tips;
-    ctx.fillRect(0, h * 0.7, w, h * 0.3);
+    ctx.fillRect(0, h * 0.68, w, h * 0.32);
   });
 }
 

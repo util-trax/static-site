@@ -57,7 +57,7 @@ const FRAG = /* glsl */ `
   vec3 bloomTap(vec2 uv) {
     vec3 s = texture2D(tScene, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
     float l = dot(s, vec3(0.299, 0.587, 0.114));
-    return s * smoothstep(0.58, 1.0, l);
+    return s * smoothstep(0.68, 1.0, l);
   }
 
   void main() {

@@ -156,20 +156,20 @@ function ZERO() {
     headRy: 0,
     headRz: 0,
     lShRx: 0.04,
-    lShRy: 0,
-    lShRz: -0.13,
-    lElRx: -0.32,
-    lElRy: 0,
-    lElRz: 0,
+    lShRy: 0.08,
+    lShRz: -0.06,
+    lElRx: -0.42,
+    lElRy: 0.14,
+    lElRz: 0.06,
     lWrRx: 0,
     lWrRy: 0,
     lWrRz: 0,
     rShRx: 0.04,
-    rShRy: 0,
-    rShRz: 0.13,
-    rElRx: -0.32,
-    rElRy: 0,
-    rElRz: 0,
+    rShRy: -0.08,
+    rShRz: 0.06,
+    rElRx: -0.42,
+    rElRy: -0.14,
+    rElRz: -0.06,
     rWrRx: 0,
     rWrRy: 0,
     rWrRz: 0,
@@ -261,11 +261,19 @@ function applyKneeDip(p, bend, lExtra = 0, rExtra = 0) {
 
 /**
  * Clamp arms safely under shoulder/head height so overhead hands remain
- * strictly reserved for `pic_taker` and `attention_seeker`.
+ * strictly reserved for `pic_taker` and `attention_seeker`, AND keep shoulder
+ * abduction relaxed/close to the ribcage so dancers look cool and natural
+ * instead of splayed out like stiff A-pose action figures!
  */
 function clampDanceArms(p) {
   p.lShRx = Math.max(-0.90, p.lShRx);
   p.rShRx = Math.max(-0.90, p.rShRx);
+  // Relax excessive outward A-pose arm splay while preserving inward arm-cross poses
+  if (p.lShRz < 0) p.lShRz = Math.max(-0.19, p.lShRz * 0.56);
+  if (p.rShRz > 0) p.rShRz = Math.min(0.19, p.rShRz * 0.56);
+  // Subtle natural inward forearm carry (eliminates stiff parallel robot elbows)
+  p.lElRz = (p.lElRz || 0) + 0.08;
+  p.rElRz = (p.rElRz || 0) - 0.08;
 }
 
 export function sampleDancePose(danceId, beatFloat, energy = 0.72, isDrop = false, style = null) {

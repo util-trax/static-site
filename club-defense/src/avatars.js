@@ -81,109 +81,179 @@ const B = {
   rAnkle: 16,
 };
 
+// Shared moody 5-step matte graphic toon ramp (JSRF / MGS2 / Yoji Shinkawa style — ZERO plastic gloss!)
+let clubToonGradientTex = null;
+function getClubToonGradient() {
+  if (clubToonGradientTex) return clubToonGradientTex;
+  const levels = [52, 102, 154, 206, 244];
+  const data = new Uint8Array(levels.length * 4);
+  for (let i = 0; i < levels.length; i++) {
+    const v = levels[i];
+    data[i * 4 + 0] = v;
+    data[i * 4 + 1] = v;
+    data[i * 4 + 2] = v;
+    data[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, levels.length, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  clubToonGradientTex = tex;
+  return tex;
+}
+
 // ---------------------------------------------------------------------------
-// Build-specific proportions
+// Build-specific stylized proportions (varied JSR / MGS2 club archetypes!)
 // ---------------------------------------------------------------------------
 
 function getProportions(look) {
   const f = look.gender === "f";
-  const b = look.build || "avg";
+  const b = look.build || "slim";
   if (f) {
     const curvy = b === "curvy" ? 1.0 : b === "avg" ? 0.5 : 0.0;
+    const tall = b === "jsr_tall" ? 1.0 : 0.0;
+    const petite = b === "petite" ? 1.0 : 0.0;
     return {
-      hipX: 0.090 + curvy * 0.012,
-      shoulderX: 0.184 + (b === "slim" ? -0.008 : curvy * 0.006),
-      pelvisRx: 0.146 + curvy * 0.024,
-      pelvisRz: 0.102 + curvy * 0.016,
-      hipRx: 0.164 + curvy * 0.026,
-      hipRz: 0.114 + curvy * 0.018,
-      waistRx: 0.100 + curvy * 0.011,
-      waistRz: 0.080 + curvy * 0.008,
-      ribRx: 0.128 + curvy * 0.010,
-      ribRz: 0.094 + curvy * 0.008,
-      chestRx: 0.150 + curvy * 0.014,
-      chestRz: 0.106 + curvy * 0.012,
-      shoulderRx: 0.170 + (b === "slim" ? -0.008 : curvy * 0.006),
-      shoulderRz: 0.092,
-      neckRx: 0.044,
-      neckRz: 0.044,
-      thighR: 0.075 + curvy * 0.014,
-      kneeR: 0.049 + curvy * 0.004,
-      calfR: 0.050 + curvy * 0.005,
-      ankleR: 0.032,
-      armR: 0.041 + curvy * 0.004,
-      elbowR: 0.033,
-      wristR: 0.025,
-      bust: look.bust || 0.026,
-      headScale: 0.95,
-      jawWidth: 0.78,
+      hipX: 0.088 + curvy * 0.012 - petite * 0.004,
+      shoulderX: 0.162 - petite * 0.008 + curvy * 0.006,
+      pelvisRx: 0.142 + curvy * 0.024 - tall * 0.006,
+      pelvisRz: 0.100 + curvy * 0.015,
+      hipRx: 0.160 + curvy * 0.026 - tall * 0.005,
+      hipRz: 0.112 + curvy * 0.017,
+      waistRx: 0.096 + curvy * 0.011 - tall * 0.004,
+      waistRz: 0.078 + curvy * 0.008,
+      ribRx: 0.124 + curvy * 0.010,
+      ribRz: 0.092 + curvy * 0.008,
+      chestRx: 0.146 + curvy * 0.013,
+      chestRz: 0.104 + curvy * 0.011,
+      shoulderRx: 0.156 - petite * 0.008 + curvy * 0.006,
+      shoulderRz: 0.088,
+      neckRx: 0.042,
+      neckRz: 0.042,
+      thighR: 0.073 + curvy * 0.014 - tall * 0.003,
+      kneeR: 0.047 + curvy * 0.004,
+      calfR: 0.048 + curvy * 0.005,
+      ankleR: 0.031,
+      armR: 0.036 + curvy * 0.003,
+      elbowR: 0.029,
+      wristR: 0.022,
+      bust: look.bust || 0.025,
+      headScale: 0.94,
+      jawWidth: 0.76,
       glutePush: 0.028 + curvy * 0.018,
+      scaleX: b === "jsr_tall" ? 0.96 : b === "petite" ? 0.93 : b === "curvy" ? 1.03 : 0.97,
+      scaleY: b === "jsr_tall" ? 1.04 : b === "petite" ? 0.92 : b === "curvy" ? 0.97 : 0.99,
+      scaleZ: b === "jsr_tall" ? 0.96 : b === "petite" ? 0.94 : b === "curvy" ? 1.03 : 0.97,
     };
   }
   if (look.isDJ) {
-    // True rounded, puffed barrel MA-1 flight bomber silhouette:
-    // Smooth oval curve (`(` `)`) widest across lower-mid belly/ribs, softly rounding in at
-    // BOTH the dropped shoulders and the snug ribbed waist hem — zero dorito taper!
+    // True rounded, bloused matte black MA-1 bomber silhouette:
+    // Smooth rounded oval widest across lower-mid ribs/belly, softly curving in at dropped
+    // shoulders and snug ribbed waistband — zero dorito taper, sleek integrated arms!
     return {
-      hipX: 0.096,
-      shoulderX: 0.204,
-      pelvisRx: 0.158,
-      pelvisRz: 0.114,
-      hipRx: 0.166,
-      hipRz: 0.120,
-      waistRx: 0.194,
-      waistRz: 0.144,
-      ribRx: 0.206,
-      ribRz: 0.154,
-      chestRx: 0.200,
-      chestRz: 0.148,
-      shoulderRx: 0.180,
-      shoulderRz: 0.122,
-      neckRx: 0.054,
-      neckRz: 0.054,
-      thighR: 0.086,
-      kneeR: 0.058,
-      calfR: 0.060,
-      ankleR: 0.041,
-      armR: 0.060,
-      elbowR: 0.052,
-      wristR: 0.032,
+      hipX: 0.092,
+      shoulderX: 0.188,
+      pelvisRx: 0.152,
+      pelvisRz: 0.112,
+      hipRx: 0.160,
+      hipRz: 0.118,
+      waistRx: 0.188,
+      waistRz: 0.142,
+      ribRx: 0.200,
+      ribRz: 0.152,
+      chestRx: 0.194,
+      chestRz: 0.144,
+      shoulderRx: 0.172,
+      shoulderRz: 0.116,
+      neckRx: 0.052,
+      neckRz: 0.052,
+      thighR: 0.082,
+      kneeR: 0.055,
+      calfR: 0.056,
+      ankleR: 0.038,
+      armR: 0.054,
+      elbowR: 0.046,
+      wristR: 0.029,
       bust: 0,
-      headScale: 0.98,
-      jawWidth: 0.96,
-      glutePush: 0.014,
+      headScale: 0.97,
+      jawWidth: 0.88,
+      glutePush: 0.012,
+      scaleX: 1.0,
+      scaleY: 1.0,
+      scaleZ: 1.0,
     };
   }
-  const broad = b === "heavy" ? 1.35 : b === "broad" ? 0.88 : b === "athletic" ? 0.56 : b === "avg" ? 0.34 : 0.0;
-  const ath = b === "athletic" ? 1.0 : 0.0;
+  // Varied sleek stylized male archetypes (lanky JSR raver / lean Berlin techno / boxy street / solid EBM / heavy bouncer)
+  if (b === "heavy") {
+    return {
+      hipX: 0.100,
+      shoulderX: 0.202,
+      pelvisRx: 0.160,
+      pelvisRz: 0.118,
+      hipRx: 0.168,
+      hipRz: 0.122,
+      waistRx: 0.156,
+      waistRz: 0.114,
+      ribRx: 0.184,
+      ribRz: 0.130,
+      chestRx: 0.202,
+      chestRz: 0.138,
+      shoulderRx: 0.196,
+      shoulderRz: 0.116,
+      neckRx: 0.058,
+      neckRz: 0.056,
+      thighR: 0.092,
+      kneeR: 0.062,
+      calfR: 0.064,
+      ankleR: 0.042,
+      armR: 0.056,
+      elbowR: 0.044,
+      wristR: 0.032,
+      bust: 0,
+      headScale: 0.97,
+      jawWidth: 0.90,
+      glutePush: 0.012,
+      scaleX: 1.04,
+      scaleY: 1.02,
+      scaleZ: 1.04,
+    };
+  }
+  const isLanky = b === "lanky" || b === "slim";
+  const isBoxy = b === "boxy";
+  const isSolid = b === "solid" || b === "broad";
+  const wMod = isLanky ? -0.012 : isSolid ? 0.014 : isBoxy ? 0.008 : 0.0;
   return {
-    hipX: 0.092 + broad * 0.007,
-    shoulderX: 0.192 + broad * 0.020 + ath * 0.006,
-    pelvisRx: 0.140 + broad * 0.014 - ath * 0.005,
-    pelvisRz: 0.100 + broad * 0.012,
-    hipRx: 0.148 + broad * 0.016 - ath * 0.004,
-    hipRz: 0.104 + broad * 0.014,
-    waistRx: 0.128 + broad * 0.015 - ath * 0.008,
-    waistRz: 0.092 + broad * 0.011 - ath * 0.003,
-    ribRx: 0.156 + broad * 0.018 + ath * 0.005,
-    ribRz: 0.108 + broad * 0.014 + ath * 0.003,
-    chestRx: 0.182 + broad * 0.021 + ath * 0.008,
-    chestRz: 0.118 + broad * 0.015 + ath * 0.006,
-    shoulderRx: 0.188 + broad * 0.021 + ath * 0.008,
-    shoulderRz: 0.104 + broad * 0.010,
-    neckRx: 0.052 + broad * 0.004,
-    neckRz: 0.050 + broad * 0.004,
-    thighR: 0.080 + broad * 0.010,
-    kneeR: 0.054 + broad * 0.004,
-    calfR: 0.055 + broad * 0.006,
-    ankleR: 0.037 + broad * 0.003,
-    armR: 0.048 + broad * 0.008 + ath * 0.004,
-    elbowR: 0.039 + broad * 0.004 + ath * 0.002,
-    wristR: 0.030 + broad * 0.003,
+    hipX: 0.088 + (isSolid ? 0.006 : isLanky ? -0.004 : 0),
+    shoulderX: 0.172 + wMod * 1.15,
+    pelvisRx: 0.136 + wMod * 0.8,
+    pelvisRz: 0.098 + wMod * 0.6,
+    hipRx: 0.144 + wMod * 0.8,
+    hipRz: 0.102 + wMod * 0.6,
+    waistRx: 0.120 + (isBoxy ? 0.014 : wMod * 0.8),
+    waistRz: 0.088 + (isBoxy ? 0.008 : wMod * 0.5),
+    ribRx: 0.148 + wMod * 1.0,
+    ribRz: 0.104 + wMod * 0.6,
+    chestRx: 0.166 + wMod * 1.15,
+    chestRz: 0.112 + wMod * 0.7,
+    shoulderRx: 0.164 + wMod * 1.1,
+    shoulderRz: 0.096 + wMod * 0.5,
+    neckRx: 0.047 + (isSolid ? 0.004 : isLanky ? -0.002 : 0),
+    neckRz: 0.046 + (isSolid ? 0.004 : 0),
+    thighR: 0.076 + wMod * 0.55,
+    kneeR: 0.050 + wMod * 0.3,
+    calfR: 0.052 + wMod * 0.35,
+    ankleR: 0.035 + wMod * 0.2,
+    armR: 0.042 + wMod * 0.45,
+    elbowR: 0.033 + wMod * 0.3,
+    wristR: 0.025 + wMod * 0.2,
     bust: 0,
-    headScale: 0.98,
-    jawWidth: 0.94,
+    headScale: isLanky ? 0.96 : 0.97,
+    jawWidth: isLanky ? 0.80 : isSolid ? 0.86 : 0.83,
     glutePush: 0.010,
+    scaleX: isLanky ? 0.94 : isBoxy ? 1.04 : isSolid ? 1.05 : 0.98,
+    scaleY: isLanky ? 1.07 : isBoxy ? 0.95 : isSolid ? 1.03 : 1.01,
+    scaleZ: isLanky ? 0.95 : isBoxy ? 1.04 : isSolid ? 1.04 : 0.98,
   };
 }
 
@@ -410,6 +480,7 @@ function buildBodyGeometry(look, P) {
     return [x, y, z + oz];
   };
 
+  // Graceful diagonal trapezius & collarbone slope (eliminates the horizontal LEGO shoulder shelf!)
   const torsoHeights = [
     { y: 0.89, rx: P.pelvisRx * 0.90, rz: P.pelvisRz * 0.92, oz: -0.008, w: [[B.hips, 1.0]] },
     { y: 0.96, rx: P.hipRx, rz: P.hipRz, oz: -0.006, w: [[B.hips, 0.92], [B.spine, 0.08]] },
@@ -418,9 +489,10 @@ function buildBodyGeometry(look, P) {
     { y: 1.16, rx: P.waistRx, rz: P.waistRz, oz: 0.003, w: [[B.spine, 0.80], [B.chest, 0.20]] },
     { y: 1.25, rx: P.ribRx, rz: P.ribRz, oz: 0.006, w: [[B.spine, 0.36], [B.chest, 0.64]] },
     { y: 1.34, rx: P.chestRx, rz: P.chestRz, oz: 0.010, w: [[B.spine, 0.12], [B.chest, 0.88]] },
-    { y: 1.425, rx: (P.chestRx + P.shoulderRx) * 0.51, rz: P.shoulderRz * 1.04, oz: 0.004, w: [[B.chest, 0.92], [B.neck, 0.08]] },
-    { y: 1.475, rx: P.shoulderRx * 0.94, rz: P.shoulderRz * 0.96, oz: 0.0, w: [[B.chest, 0.76], [B.neck, 0.24]] },
-    { y: 1.505, rx: P.neckRx * (look.isDJ ? 1.36 : 1.22), rz: P.neckRz * (look.isDJ ? 1.28 : 1.15), oz: -0.004, w: [[B.chest, 0.32], [B.neck, 0.68]] },
+    { y: 1.415, rx: (P.chestRx + P.shoulderRx) * 0.50, rz: P.shoulderRz * 1.02, oz: 0.004, w: [[B.chest, 0.94], [B.neck, 0.06]] },
+    { y: 1.455, rx: P.shoulderRx * 0.80, rz: P.shoulderRz * 0.88, oz: -0.001, w: [[B.chest, 0.78], [B.neck, 0.22]] },
+    { y: 1.488, rx: P.neckRx * (look.isDJ ? 1.56 : 1.42), rz: P.neckRz * (look.isDJ ? 1.36 : 1.24), oz: -0.004, w: [[B.chest, 0.48], [B.neck, 0.52]] },
+    { y: 1.512, rx: P.neckRx * (look.isDJ ? 1.24 : 1.10), rz: P.neckRz * (look.isDJ ? 1.18 : 1.06), oz: -0.005, w: [[B.chest, 0.22], [B.neck, 0.78]] },
   ].map((ring) => {
     const [jx, jz] = jPadXZ(ring.y);
     const bs = bPad(ring.y);
@@ -434,48 +506,47 @@ function buildBodyGeometry(look, P) {
   });
   gb.addTube(torsoHeights, 14, torsoUV, { capBot: true, capTop: false });
 
-  // --- 2. Neck (skinned smoothly from chest -> neck -> head)
+  // --- 2. Neck (skinned smoothly from trapezius -> neck -> jaw base)
   gb.addTube([
-    { y: 1.48, rx: P.neckRx * 1.12, rz: P.neckRz * 1.08, oz: -0.004, v: 0.0, w: [[B.chest, 0.35], [B.neck, 0.65]] },
-    { y: 1.525, rx: P.neckRx * 0.96, rz: P.neckRz * 0.96, oz: -0.002, v: 0.5, w: [[B.neck, 0.85], [B.head, 0.15]] },
-    { y: 1.575, rx: P.neckRx * 0.98, rz: P.neckRz * 1.00, oz: 0.004, v: 1.0, w: [[B.neck, 0.25], [B.head, 0.75]] },
+    { y: 1.485, rx: P.neckRx * 1.10, rz: P.neckRz * 1.06, oz: -0.004, v: 0.0, w: [[B.chest, 0.35], [B.neck, 0.65]] },
+    { y: 1.530, rx: P.neckRx * 0.94, rz: P.neckRz * 0.94, oz: -0.002, v: 0.5, w: [[B.neck, 0.85], [B.head, 0.15]] },
+    { y: 1.578, rx: P.neckRx * 0.96, rz: P.neckRz * 0.98, oz: 0.004, v: 1.0, w: [[B.neck, 0.25], [B.head, 0.75]] },
   ], 10, headUV, { capBot: false, capTop: false });
 
-  // --- 3. Sculpted MGS2 Head (16 radial segs, nose bridge, brow ridge, cheekbones, angular jaw)
+  // --- 3. Stylized Angular MGS2 / JSR Head (sharp cheekbones, tapered jawline — NOT a round pill!)
   const hs = P.headScale;
   const jaw = P.jawWidth;
   const faceSculpt = (theta, u, x, y, z) => {
     const dy = (y - L.headBaseY) / hs;
-    // Distance from front center u = 0.5 (in radians)
     const dFront = Math.abs(theta - Math.PI);
-    const noseFactor = Math.exp(-Math.pow(dFront / 0.26, 2));
+    const noseFactor = Math.exp(-Math.pow(dFront / 0.24, 2));
     const eyeFactor = Math.exp(-Math.pow((Math.abs(dFront - 0.39)) / 0.20, 2));
-    const cheekFactor = Math.exp(-Math.pow((Math.abs(dFront - 0.62)) / 0.28, 2));
-    const browFactor = Math.exp(-Math.pow(dFront / 0.80, 2));
+    const cheekFactor = Math.exp(-Math.pow((Math.abs(dFront - 0.64)) / 0.26, 2));
+    const browFactor = Math.exp(-Math.pow(dFront / 0.78, 2));
 
     let dz = 0;
-    // Protruding sculpted nose bridge & tip (subtle clean plane so shadows stay tidy)
-    const noseVert = Math.exp(-Math.pow((dy - L.noseDy) / 0.024, 2));
+    const noseVert = Math.exp(-Math.pow((dy - L.noseDy) / 0.022, 2));
     const bridgeVert = smoothstep(L.noseDy - 0.01, L.eyeDy + 0.01, dy) * (1 - smoothstep(L.eyeDy + 0.01, L.browDy + 0.01, dy));
-    dz += noseFactor * (0.020 * noseVert + 0.008 * bridgeVert);
+    dz += noseFactor * (0.022 * noseVert + 0.009 * bridgeVert);
 
-    // Very gentle eye socket plane (avoids harsh lumpy dark shading across painted eyes)
     const eyeVert = Math.exp(-Math.pow((dy - L.eyeDy) / 0.018, 2));
-    dz -= eyeFactor * eyeVert * 0.003;
+    dz -= eyeFactor * eyeVert * 0.004;
 
-    // Gentle brow ridge protrusion
     const browVert = Math.exp(-Math.pow((dy - L.browDy) / 0.015, 2));
-    dz += browFactor * browVert * 0.004;
+    dz += browFactor * browVert * 0.006;
 
-    // Cheekbones
-    const cheekVert = Math.exp(-Math.pow((dy - (L.noseDy + 0.012)) / 0.026, 2));
-    dz += cheekFactor * cheekVert * 0.004;
+    // Sharper stylized cheekbones + subtly tapered lower-jaw hollow
+    const cheekVert = Math.exp(-Math.pow((dy - (L.noseDy + 0.014)) / 0.024, 2));
+    dz += cheekFactor * cheekVert * 0.006;
 
-    // Subtle lip fullness
     const lipVert = Math.exp(-Math.pow((dy - L.mouthDy) / 0.014, 2));
-    dz += Math.exp(-Math.pow(dFront / 0.34, 2)) * lipVert * 0.002;
+    dz += Math.exp(-Math.pow(dFront / 0.32, 2)) * lipVert * 0.003;
 
-    return [x, y, z + dz * hs];
+    // Slight angular jaw taper toward chin for sleek anime/MGS2 silhouette
+    const jawPinch = smoothstep(L.noseDy, L.chinDy, dy) * Math.exp(-Math.pow((dFront - 0.82) / 0.42, 2));
+    const xOut = x * (1 - jawPinch * 0.11);
+
+    return [xOut, y, z + dz * hs];
   };
 
   const headSpan = L.headTop - L.headBot;
@@ -490,18 +561,20 @@ function buildBodyGeometry(look, P) {
   });
 
   gb.addTube([
-    hRing(L.headBot, 0.026 * jaw, 0.036, 0.024),
-    hRing(L.chinDy, 0.044 * jaw, 0.064, 0.024),
-    hRing(L.mouthDy, 0.070 * jaw, 0.088, 0.016),
-    hRing(L.noseDy, 0.084, 0.098, 0.012),
-    hRing(L.eyeDy, 0.088, 0.104, 0.006),
-    hRing(L.browDy, 0.091, 0.106, 0.004),
-    hRing(0.195, 0.087, 0.102, -0.004),
-    hRing(0.228, 0.064, 0.078, -0.008),
-    hRing(L.headTop, 0.024, 0.030, -0.010),
+    hRing(L.headBot, 0.022 * jaw, 0.032, 0.026),
+    hRing(L.chinDy, 0.038 * jaw, 0.060, 0.026),
+    hRing(L.mouthDy, 0.064 * jaw, 0.086, 0.016),
+    hRing(L.noseDy, 0.082, 0.098, 0.012),
+    hRing(L.eyeDy, 0.085, 0.104, 0.006),
+    hRing(L.browDy, 0.087, 0.106, 0.004),
+    hRing(0.195, 0.084, 0.101, -0.004),
+    hRing(0.228, 0.060, 0.075, -0.008),
+    hRing(L.headTop, 0.022, 0.028, -0.010),
   ], 16, headUV, { capBot: true, capTop: true });
 
-  // --- 4. Arms (continuous shoulder cap -> bicep -> elbow -> forearm -> wrist + hand)
+  // --- 4. Anatomically Integrated, Stylized Tapered Arms + Sculpted Lofted Hands
+  // Upper deltoid embeds seamlessly into the trapezius slope (zero action-figure peg socket!)
+  // Subtle natural curvature through bicep -> elbow -> forearm -> wrist + sculpted curled hand.
   for (const side of [-1, 1]) {
     const isRight = side > 0;
     const armUV = regionUV("arm", isRight);
@@ -511,53 +584,49 @@ function buildBodyGeometry(look, P) {
     const ax = side * P.shoulderX;
     const slPad = (y) => {
       if (isBomber) {
-        // Rounded puffed MA-1 bomber sleeves with gathered elbow volume & snug ribbed cuffs!
         if (y <= L.wristY + 0.038) return 0.94;
-        if (y < L.elbowY - 0.04) return look.isDJ ? 1.22 : 1.18;
-        if (y < L.elbowY + 0.09) return look.isDJ ? 1.28 : 1.24;
-        return look.isDJ ? 1.24 : 1.20;
+        if (y < L.elbowY - 0.04) return look.isDJ ? 1.24 : 1.20;
+        if (y < L.elbowY + 0.09) return look.isDJ ? 1.32 : 1.26;
+        return look.isDJ ? 1.22 : 1.18;
       }
-      if (croppedVest) return 1.0; // sleeveless!
+      if (croppedVest) return 1.0;
       if (jacket && y >= L.wristY) return 1.18;
-      if (top === "oversized_tee" && y >= L.elbowY + 0.01) return 1.32;
-      if (["tee", "shirt", "security"].includes(top) && y >= L.shoulderY - 0.13) return 1.14;
+      if (top === "oversized_tee" && y >= L.elbowY + 0.01) return 1.38;
+      if (["tee", "shirt", "security"].includes(top) && y >= L.shoulderY - 0.13) return 1.16;
       if (look.armWarmers && y <= L.elbowY + 0.03 && y >= L.wristY) return 1.14;
       return 1.0;
     };
 
-    const aRing = (y, r, w, cxOff = 0) => ({
+    const aRing = (y, rx, rz, w, cxOff = 0, oz = 0) => ({
       y,
-      rx: r * slPad(y) * 0.96,
-      rz: r * slPad(y) * 1.04,
+      rx: rx * slPad(y),
+      rz: rz * slPad(y),
       cx: ax + side * cxOff,
+      oz,
       v: (y - L.armBot) / (L.armTop - L.armBot),
       w,
     });
 
     gb.addTube([
-      aRing(L.armBot, P.wristR * 0.92, [[wrB, 0.85], [elB, 0.15]]),
-      aRing(L.wristY + 0.03, P.wristR * 1.05, [[elB, 0.85], [wrB, 0.15]]),
-      aRing(L.elbowY - 0.12, P.elbowR * 1.14, [[elB, 1.0]]),
-      aRing(L.elbowY, P.elbowR, [[shB, 0.45], [elB, 0.55]]),
-      aRing(L.elbowY + 0.09, P.armR * 0.98, [[shB, 0.92], [elB, 0.08]]),
-      aRing(L.shoulderY - 0.11, P.armR * 1.08, [[shB, 1.0]]),
-      aRing(L.shoulderY - 0.04, P.armR * 1.14, [[B.chest, 0.25], [shB, 0.75]], -0.015),
-      aRing(L.armTop, P.armR * 0.72, [[B.chest, 0.78], [shB, 0.22]], -0.038),
+      aRing(L.armBot, P.wristR * 0.86, P.wristR * 1.04, [[wrB, 0.82], [elB, 0.18]], -0.012, 0.016),
+      aRing(L.wristY + 0.04, P.wristR * 1.00, P.wristR * 1.12, [[elB, 0.86], [wrB, 0.14]], -0.010, 0.012),
+      aRing(L.elbowY - 0.11, P.elbowR * 1.10, P.elbowR * 1.14, [[elB, 1.0]], -0.006, 0.004),
+      aRing(L.elbowY, P.elbowR * 0.94, P.elbowR * 1.02, [[shB, 0.45], [elB, 0.55]], -0.003, -0.004),
+      aRing(L.elbowY + 0.10, P.armR * 0.90, P.armR * 1.02, [[shB, 0.92], [elB, 0.08]], -0.004, 0.002),
+      aRing(L.shoulderY - 0.10, P.armR * 1.04, P.armR * 1.10, [[shB, 0.95], [B.chest, 0.05]], -0.012, 0.002),
+      aRing(L.shoulderY - 0.045, P.armR * 1.08, P.armR * 1.12, [[B.chest, 0.36], [shB, 0.64]], -0.026, -0.002),
+      aRing(L.shoulderY - 0.008, P.armR * 0.82, P.armR * 0.88, [[B.chest, 0.72], [shB, 0.28]], -0.050, -0.004),
     ], 10, armUV, { capBot: false, capTop: true });
 
-    // Sculpted palm + tapered finger wedge (hand)
-    const handGeo = new THREE.BoxGeometry(0.034, 0.115, 0.068, 1, 2, 1);
-    const mat = new THREE.Matrix4().makeTranslation(ax + side * 0.004, L.wristY - 0.065, 0.008);
-    // Taper finger tips subtly
-    const hp = handGeo.getAttribute("position");
-    for (let i = 0; i < hp.count; i++) {
-      if (hp.getY(i) < -0.02) {
-        hp.setZ(i, hp.getZ(i) * 0.78);
-        hp.setX(i, hp.getX(i) * 0.68);
-      }
-    }
-    gb.addRawGeo(handGeo, handUV, [[wrB, 1.0]], { matrix: mat });
-    handGeo.dispose();
+    // Sculpted 5-ring lofted stylized hand (relaxed slightly curled palm & fingers — NOT a boxy brick!)
+    const hx = ax - side * 0.012;
+    gb.addTube([
+      { y: L.wristY - 0.115, rx: 0.010, rz: 0.022, cx: hx - side * 0.006, oz: 0.030, v: 0.0, w: [[wrB, 1.0]] },
+      { y: L.wristY - 0.085, rx: 0.014, rz: 0.032, cx: hx - side * 0.004, oz: 0.026, v: 0.32, w: [[wrB, 1.0]] },
+      { y: L.wristY - 0.048, rx: 0.017, rz: 0.038, cx: hx - side * 0.001, oz: 0.022, v: 0.64, w: [[wrB, 1.0]] },
+      { y: L.wristY - 0.015, rx: 0.019, rz: 0.030, cx: hx, oz: 0.018, v: 0.88, w: [[wrB, 1.0]] },
+      { y: L.armBot + 0.004, rx: P.wristR * 0.86, rz: P.wristR * 1.02, cx: hx, oz: 0.016, v: 1.0, w: [[wrB, 0.85], [elB, 0.15]] },
+    ], 8, handUV, { capBot: true, capTop: false });
   }
 
   // --- 5. Legs (continuous hip -> thigh -> knee -> calf -> ankle)
@@ -1146,9 +1215,34 @@ function buildExtrasGeometry(look, P) {
     pouch.dispose();
   }
 
+  // --- 8b. Layered 3D Open Jacket / Cropped Vest Shell & Hanging JSR Webbing Straps!
+  // Gives real graphic outer-garment silhouette depth without any extra draw calls!
+  if (look.top === "cropped_jacket" || look.top === "cropped_vest" || look.top === "leather") {
+    const torsoUV = regionUV("torso");
+    const hemY = look.top === "cropped_jacket" ? L.underbustY - 0.025
+      : look.top === "cropped_vest" ? (look.gender === "f" ? L.underbustY - 0.03 : L.waistY - 0.03)
+      : L.beltY - 0.01;
+    const pad = look.top === "cropped_jacket" ? 1.18 : 1.14;
+    // Open-front layered garment shell wrapping back + sides + flared open front lapels!
+    gb.addTube([
+      { y: hemY, rx: P.ribRx * (pad + 0.05), rz: P.ribRz * (pad + 0.04), oz: -0.004, v: (hemY - L.torsoBot) / (L.torsoTop - L.torsoBot), w: [[B.spine, 0.55], [B.chest, 0.45]] },
+      { y: (hemY + 1.40) * 0.5, rx: P.chestRx * pad, rz: P.chestRz * pad, oz: 0.004, v: ((hemY + 1.40) * 0.5 - L.torsoBot) / (L.torsoTop - L.torsoBot), w: [[B.spine, 0.20], [B.chest, 0.80]] },
+      { y: 1.43, rx: P.shoulderRx * (pad - 0.02), rz: P.shoulderRz * pad, oz: 0.0, v: (1.43 - L.torsoBot) / (L.torsoTop - L.torsoBot), w: [[B.chest, 0.90], [B.neck, 0.10]] },
+    ], 12, torsoUV, { arcStart: -2.42, arcEnd: 2.42 });
+  }
+
+  if (look.bottom === "baggy_camo" || look.bottom === "jsr_cargo") {
+    // Hanging JSR/industrial belt webbing tail & tactical knee-strap loops on side of baggy pants!
+    const beltTail = new THREE.BoxGeometry(0.028, 0.24, 0.010);
+    beltTail.rotateZ(0.14);
+    beltTail.applyMatrix4(new THREE.Matrix4().makeTranslation(-P.hipRx * 0.65, 0.90, P.hipRz * 1.15));
+    gb.addRawGeo(beltTail, hardwareUV, [[B.hips, 0.72], [B.lHip, 0.28]]);
+    beltTail.dispose();
+  }
+
   // --- 9. DJ Forest Ribbed MA-1 Bomber Collar (snug knit stand-up collar)
   if (look.isDJ) {
-    const collar = new THREE.TorusGeometry(0.076, 0.019, 6, 14);
+    const collar = new THREE.TorusGeometry(0.072, 0.018, 6, 14);
     collar.rotateX(Math.PI / 2);
     collar.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 1.488, -0.004));
     gb.addRawGeo(collar, hardwareUV, [[B.chest, 0.65], [B.neck, 0.35]]);
@@ -1223,7 +1317,11 @@ function buildRig(look, opts = {}) {
   const extrasGeo = buildExtrasGeometry(look, P);
 
   const root = new THREE.Group();
-  root.scale.setScalar(scale);
+  root.scale.set(
+    scale * (P.scaleX || 1.0),
+    scale * (P.scaleY || 1.0),
+    scale * (P.scaleZ || 1.0)
+  );
 
   // Soft grounded radial contact AO decal
   if (contactAOTex) {
@@ -1255,12 +1353,12 @@ function buildRig(look, opts = {}) {
   const neck = mkBone("neck", 0, 0.20, 0);
   const head = mkBone("head", 0, 0.04, 0);
 
-  const lShoulder = mkBone("lShoulder", -P.shoulderX, 0.175, 0);
-  const lElbow = mkBone("lElbow", 0, -0.295, 0);
+  const lShoulder = mkBone("lShoulder", -P.shoulderX, 0.148, 0);
+  const lElbow = mkBone("lElbow", 0, -0.268, 0);
   const lWrist = mkBone("lWrist", 0, -0.26, 0);
 
-  const rShoulder = mkBone("rShoulder", P.shoulderX, 0.175, 0);
-  const rElbow = mkBone("rElbow", 0, -0.295, 0);
+  const rShoulder = mkBone("rShoulder", P.shoulderX, 0.148, 0);
+  const rElbow = mkBone("rElbow", 0, -0.268, 0);
   const rWrist = mkBone("rWrist", 0, -0.26, 0);
 
   const lHip = mkBone("lHip", -P.hipX, -0.02, 0);
@@ -1301,27 +1399,17 @@ function buildRig(look, opts = {}) {
   ];
   const skeleton = new THREE.Skeleton(bones);
 
-  // True MGS2 painterly matte crowd material; DJ gets subtle satin nylon specMap for black MA-1 bomber!
+  // 100% Matte Stylized Graphic Toon Shading (JSRF / MGS2 concept-art ink planes — ZERO plastic gloss!)
+  const toonGrad = getClubToonGradient();
   const baseMatOpts = {
     map,
+    gradientMap: toonGrad,
     emissive: isDJ ? new THREE.Color(0x13171d) : new THREE.Color(0x0b0f13),
-    emissiveIntensity: isDJ ? 0.42 : 0.42,
+    emissiveIntensity: 0.42,
   };
-  const bodyMat = isDJ
-    ? new THREE.MeshPhongMaterial({
-        ...baseMatOpts,
-        specularMap,
-        specular: new THREE.Color(0x283038),
-        shininess: 14,
-      })
-    : new THREE.MeshLambertMaterial(baseMatOpts);
-  // Extras carry silver 3D chain necklaces, goggles/shades, vinyl skirts & styled hair:
-  // calibrated specMap keeps matte hats flat while silver chains glint sharply under strobes!
-  const extrasMat = new THREE.MeshPhongMaterial({
+  const bodyMat = new THREE.MeshToonMaterial(baseMatOpts);
+  const extrasMat = new THREE.MeshToonMaterial({
     ...baseMatOpts,
-    specularMap,
-    specular: new THREE.Color(0xb8c6d4),
-    shininess: 46,
     side: THREE.DoubleSide,
   });
 
@@ -1336,10 +1424,10 @@ function buildRig(look, opts = {}) {
   extrasMesh.frustumCulled = false;
   root.add(extrasMesh);
 
-  // Forest DJ studio headphones attached right on head bone!
+  // Forest DJ studio headphones attached right on head bone (matte gunmetal, zero plastic shine!)
   if (isDJ) {
-    const hpMat = new THREE.MeshPhongMaterial({ color: 0x262b33, specular: 0x8a99a8, shininess: 48 });
-    const bandMat = new THREE.MeshPhongMaterial({ color: 0x7c848c, specular: 0xc2cbd2, shininess: 65 });
+    const hpMat = new THREE.MeshToonMaterial({ color: 0x262b33, gradientMap: toonGrad });
+    const bandMat = new THREE.MeshToonMaterial({ color: 0x727c84, gradientMap: toonGrad });
     const hpBand = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.011, 6, 14, Math.PI), bandMat);
     hpBand.position.set(0, 0.175, 0.004);
     head.add(hpBand);
@@ -1361,9 +1449,9 @@ function buildRig(look, opts = {}) {
     head.add(rAccent);
   }
 
-  // Bouncer tactical vest + crisp back badge attached to chest bone
+  // Bouncer tactical vest + crisp back badge attached to chest bone (matte toon!)
   if (isBouncer) {
-    const vestMat = new THREE.MeshPhongMaterial({ color: 0x1a1d22, specular: 0x555e66, shininess: 22 });
+    const vestMat = new THREE.MeshToonMaterial({ color: 0x1a1d22, gradientMap: toonGrad });
     const vest = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.27), vestMat);
     vest.position.set(0, 0.04, 0);
     chest.add(vest);
@@ -1414,6 +1502,9 @@ function buildRig(look, opts = {}) {
     look,
     hitMesh,
     yawOffset: 0,
+    baseScaleX: scale * (P.scaleX || 1.0),
+    baseScaleY: scale * (P.scaleY || 1.0),
+    baseScaleZ: scale * (P.scaleZ || 1.0),
   };
 }
 
