@@ -1100,7 +1100,7 @@ async function resolveVaultTransition(nextLvl, showNow = false) {
       eyebrow: nextLvl.id === "tank" ? "NIGHT 01 CLEARED" : `${nextLvl.code} // VAULT`,
       title: nextLvl.title,
       message: nextLvl.id === "tank"
-        ? "TRK 01–04 CLEARED. BÜNKER & CUSTOM SET UNLOCKED. TANK PREVIEW UNAVAILABLE IN THIS BUILD."
+        ? "TRK 01–03 CLEARED. BÜNKER & CUSTOM SET UNLOCKED. TANK PREVIEW UNAVAILABLE IN THIS BUILD."
         : "CORRODED PREVIEW UNAVAILABLE IN THIS BUILD.",
       buttonLabel: nextVenue ? "ENTER BÜNKER" : "BACK TO TITLE",
       actionMode: nextVenue ? "next_venue" : "title",

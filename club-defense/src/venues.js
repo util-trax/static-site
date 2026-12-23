@@ -2,10 +2,10 @@
  * Venue registry & spatial descriptors for ÜTIL // CLUB DEFENSE.
  *
  * Progression order (FRIEDKREUZ is the climactic final venue):
- *   1. WAREHOUSE   (5 tracks — starter Night 01: Geiger -> Cargo -> Razor Wire -> Trench -> Tank)
- *   2. BÜNKER      (4 tracks — LA industrial bunker cage)
- *   3. MUTATOR     (4 tracks — post-industrial factory + sawtooth twilight)
- *   4. FRIEDKREUZ  (4 tracks — monumental Berlin turbine hall, FINAL LEVEL)
+ *   1. WAREHOUSE   (4 tracks — starter Night 01: Geiger -> Cargo -> ICBM -> Tank)
+ *   2. BÜNKER      (4 tracks — LA industrial bunker cage, EBM set)
+ *   3. MUTATOR     (4 tracks — post-industrial factory + sawtooth twilight, Soviet set)
+ *   4. FRIEDKREUZ  (4 tracks — monumental Berlin turbine hall, Techno FINAL LEVEL)
  *
  * Clearing all 4 venues unlocks the vault encore: CORRODED (160 BPM).
  * Each entry owns all floor bounds, pillars, exits, breach gaps, DJ flank waypoints,
@@ -81,13 +81,12 @@ export const VENUES = {
       { x: -7.8, z: 11.2, r: 0.72 },
       { x: 7.8, z: 11.2, r: 0.72 },
     ],
-    // Default 5-track setlist (Night 01: 1–5)
+    // Default 4-track setlist (Night 01: 1–4)
     defaultSet: [
       { trackId: "geiger", startSec: 48.007, durSec: 60.0, label: "CUT A · 0:48", clockLabel: "02:00" },
       { trackId: "cargo", startSec: 61.095, durSec: 56.73, label: "CUT A · 1:01", clockLabel: "02:45" },
-      { trackId: "razorwire", startSec: 129.604, durSec: 60.0, label: "CUT B · 2:10", clockLabel: "03:30" },
-      { trackId: "trench", startSec: 76.238, durSec: 62.0, label: "CUT A · 1:16", clockLabel: "04:15" },
-      { trackId: "tank", startSec: 0.0, durSec: 60.0, label: "VAULT · 0:00", clockLabel: "05:00" },
+      { trackId: "icbm", startSec: 56.0, durSec: 60.0, label: "CUT A · 0:56", clockLabel: "03:30" },
+      { trackId: "tank", startSec: 0.0, durSec: 60.0, label: "VAULT · 0:00", clockLabel: "04:15" },
     ],
   },
 
@@ -156,12 +155,12 @@ export const VENUES = {
       { x: -6.2, z: 10.4, r: 0.68 },
       { x: 6.2, z: 10.4, r: 0.68 },
     ],
-    // Default 4-track setlist (grinding industrial mid-tempo)
+    // Default 4-track setlist (EBM)
     defaultSet: [
       { trackId: "razorwire", startSec: 0.0, durSec: 60.0, label: "CUT A · INTRO", clockLabel: "02:30" },
-      { trackId: "icbm", startSec: 56.0, durSec: 60.0, label: "CUT A · 0:56", clockLabel: "03:15" },
-      { trackId: "cargo", startSec: 206.0, durSec: 60.0, label: "CUT B · 3:26", clockLabel: "04:00" },
-      { trackId: "cult", startSec: 18.0, durSec: 60.0, label: "CUT A · 0:18", clockLabel: "04:45" },
+      { trackId: "cargo", startSec: 206.0, durSec: 60.0, label: "CUT B · 3:26", clockLabel: "03:15" },
+      { trackId: "trench", startSec: 129.12, durSec: 60.0, label: "CUT B · 110BPM", clockLabel: "04:00" },
+      { trackId: "geiger", startSec: 148.0, durSec: 60.0, label: "CUT B · 2:28", clockLabel: "04:45" },
     ],
   },
 
@@ -237,12 +236,12 @@ export const VENUES = {
       { x: -9.0, z: 10.6, r: 0.76 },
       { x: 5.8, z: 12.0, r: 0.74 },
     ],
-    // Default 4-track setlist (twisted breaks & high energy)
+    // Default 4-track setlist (Soviet industrial vibe)
     defaultSet: [
-      { trackId: "cult", startSec: 96.0, durSec: 60.0, label: "CUT B · 1:36", clockLabel: "03:00" },
-      { trackId: "carcinophrenic", startSec: 40.0, durSec: 60.0, label: "CUT A · 0:40", clockLabel: "03:45" },
+      { trackId: "carcinophrenic", startSec: 40.0, durSec: 60.0, label: "CUT A · 0:40", clockLabel: "03:00" },
+      { trackId: "trench", startSec: 76.238, durSec: 62.0, label: "CUT A · 1:16", clockLabel: "03:45" },
       { trackId: "icbm", startSec: 158.0, durSec: 60.0, label: "CUT B · 2:38", clockLabel: "04:30" },
-      { trackId: "iqshredder", startSec: 46.0, durSec: 60.0, label: "CUT B · 0:46", clockLabel: "05:15" },
+      { trackId: "razorwire", startSec: 129.604, durSec: 60.0, label: "CUT B · 2:10", clockLabel: "05:15" },
     ],
   },
 
@@ -327,12 +326,12 @@ export const VENUES = {
       { x: -7.4, z: 18.4, r: 0.88 },
       { x: 7.4, z: 18.4, r: 0.88 },
     ],
-    // Default 4-track setlist (relentless driving finale)
+    // Default 4-track setlist (driving techno finale)
     defaultSet: [
-      { trackId: "geiger", startSec: 148.0, durSec: 60.0, label: "CUT B · 2:28", clockLabel: "03:30" },
+      { trackId: "cult", startSec: 96.0, durSec: 60.0, label: "CUT B · 1:36", clockLabel: "03:30" },
       { trackId: "wirehead", startSec: 24.0, durSec: 60.0, label: "CUT A · 0:24", clockLabel: "04:15" },
-      { trackId: "trench", startSec: 129.12, durSec: 60.0, label: "CUT B · 110BPM", clockLabel: "05:00" },
-      { trackId: "ambush", startSec: 98.0, durSec: 62.0, label: "CUT A · 1:38", clockLabel: "05:45" },
+      { trackId: "ambush", startSec: 98.0, durSec: 62.0, label: "CUT A · 1:38", clockLabel: "05:00" },
+      { trackId: "iqshredder", startSec: 46.0, durSec: 60.0, label: "CUT B · 0:46", clockLabel: "05:45" },
     ],
   },
 };

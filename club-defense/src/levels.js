@@ -1,12 +1,11 @@
 /**
  * Track/level definitions for CLUB DEFENSE.
  *
- * Flagship Warehouse Night Set (`NIGHT_SET_IDS`, 5 tracks, ~5 min continuous mix):
+ * Flagship Warehouse Night Set (`NIGHT_SET_IDS`, 4 tracks, ~4 min continuous mix):
  *   02:00 TRK 01 Geiger     (120 BPM, released)     — Yappers + Camerabugs
  *   02:45 TRK 02 Cargo      (110 BPM, released)     — + Spillers · [Q] EQ KILL
- *   03:30 TRK 03 Razor Wire (100 BPM, released)     — + Creeps · [E] DISPATCH
- *   04:15 TRK 04 Trench     (85->110 BPM, released) — + USB Wannabe · [C] FLOOD
- *   05:00 TRK 05 Tank       (100 BPM, VAULT/Dec 25) — + Deck Rushers (unlocks BÜNKER + Custom!)
+ *   03:30 TRK 03 ICBM       (100 BPM, released)     — + Creeps · [E] DISPATCH · [C] FLOOD
+ *   04:15 TRK 04 Tank       (100 BPM, VAULT/Dec 25) — + Deck Rushers (unlocks BÜNKER + Custom!)
  *
  * Clearing all 4 clubs (Warehouse -> BÜNKER -> Mutator -> Friedkreuz [Final])
  * unlocks the vault encore: Corroded (160 BPM).
@@ -235,7 +234,7 @@ export const POWERUP_TYPES = {
   sweep: { id: "sweep", label: "BOUNCER SWEEP", sub: "FLOOR CLEARED +300", color: 0x38f0ff },
 };
 
-export const NIGHT_SET_IDS = ["geiger", "cargo", "razorwire", "trench", "tank"];
+export const NIGHT_SET_IDS = ["geiger", "cargo", "icbm", "tank"];
 
 export const CORRODED_ID = "corroded";
 
@@ -344,13 +343,13 @@ export const LEVELS = [
   {
     index: 4,
     id: "tank",
-    code: "TRK 05",
+    code: "TRK 04",
     title: "TANK",
     audioUrl: null, // Streamed only via signed /api/vault-audio from R2
     vault: true,
     releaseDate: "2026-12-25T08:00:00Z",
     releaseLabel: "DEC 25",
-    unlockRule: "CLEAR TRK 01–04 TO HEAR TANK.",
+    unlockRule: "CLEAR TRK 01–03 TO HEAR TANK.",
     minVibe: 1,
     bpm: 100,
     bpmLabel: "100",
@@ -358,7 +357,7 @@ export const LEVELS = [
     durationSec: 60.0,
     nightStartSec: 0.0,
     nightDurSec: 60.0,
-    clockLabel: "05:00",
+    clockLabel: "04:15",
     crowdCount: 86,
     fogDensity: 0.066,
     fogDropBoost: 0.024,

@@ -1,7 +1,7 @@
 /**
  * Persistent campaign progression store for ÜTIL // CLUB DEFENSE.
  * Tracks cleared venues (warehouse -> bunker -> mutator -> friedkreuz),
- * custom mixtape unlock (after clearing full Night 01: warehouse TRK 01–05),
+ * custom mixtape unlock (after clearing full Night 01: warehouse TRK 01–04),
  * and CORRODED vault bonus eligibility (after clearing ALL 4 venues).
  */
 import { VENUE_ORDER } from "./venues.js";
