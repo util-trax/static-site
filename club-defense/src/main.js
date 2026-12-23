@@ -123,11 +123,13 @@ const ui = {
   invertY: document.getElementById("input-invert-y"),
   lowStrobe: document.getElementById("input-low-strobe"),
   scopeMetaR: document.getElementById("scope-meta-r"),
+  hudBottom: document.querySelector(".hud-bottom"),
+  hudAbilities: document.getElementById("hud-abilities"),
+  hudVibe: document.getElementById("hud-vibe"),
+  hudWeapon: document.getElementById("hud-weapon"),
+  mobileBar: document.getElementById("hud-mobile-bar"),
   btnShiftLeft: document.getElementById("btn-shift-left"),
   btnShiftRight: document.getElementById("btn-shift-right"),
-  btnTouchReload: document.getElementById("btn-touch-reload"),
-  btnTouchScope: document.getElementById("btn-touch-scope"),
-  btnTouchFire: document.getElementById("btn-touch-fire"),
   // Summary fields
   sumCode: document.getElementById("sum-code"),
   sumTitle: document.getElementById("sum-title"),
@@ -221,7 +223,6 @@ const input = {
   invertY: false,
   adsHeld: false,
   adsToggle: false,
-  holdBreath: false,
   keys: new Set(),
   pointerLocked: false,
   dragging: false,
@@ -244,7 +245,7 @@ let currentAspect = window.innerWidth / Math.max(1, window.innerHeight);
 function applyTouchModeUI() {
   document.documentElement.classList.add("has-touch");
   if (ui.sensLabel) ui.sensLabel.textContent = "AIM SENSITIVITY";
-  if (ui.scopeMetaR) ui.scopeMetaR.textContent = "AUTO STEADY";
+  if (ui.scopeMetaR) ui.scopeMetaR.textContent = "2-FINGER TAP";
 }
 
 function enableTouchMode() {
@@ -258,11 +259,54 @@ if (isTouchMode) {
   applyTouchModeUI();
 }
 
+const mobileHudMQ = window.matchMedia
+  ? window.matchMedia("(max-width: 760px), (max-height: 520px) and (orientation: landscape)")
+  : null;
+
+function syncMobileHudLayout() {
+  if (!ui.mobileBar || !ui.hudVibe || !ui.abLure || !ui.hudBottom || !ui.hudAbilities) return;
+  const useMobileTop = Boolean(mobileHudMQ ? mobileHudMQ.matches : window.innerWidth <= 760);
+  if (useMobileTop) {
+    ui.mobileBar.hidden = false;
+    if (ui.hudVibe.parentElement !== ui.mobileBar) ui.mobileBar.appendChild(ui.hudVibe);
+    if (ui.abLure.parentElement !== ui.mobileBar) ui.mobileBar.appendChild(ui.abLure);
+  } else {
+    ui.mobileBar.hidden = true;
+    if (ui.hudVibe.parentElement !== ui.hudBottom) {
+      const ref = ui.hudBottom.querySelector(".hud-center-controls");
+      ui.hudBottom.insertBefore(ui.hudVibe, ref || null);
+    }
+    if (ui.abLure.parentElement !== ui.hudAbilities) ui.hudAbilities.appendChild(ui.abLure);
+  }
+}
+syncMobileHudLayout();
+if (mobileHudMQ) {
+  if (typeof mobileHudMQ.addEventListener === "function") mobileHudMQ.addEventListener("change", syncMobileHudLayout);
+  else if (typeof mobileHudMQ.addListener === "function") mobileHudMQ.addListener(syncMobileHudLayout);
+}
+
+const activeCanvasTouches = new Map();
+let lookPointerId = null;
+let gestureStartTime = 0;
+let gestureMaxTouches = 0;
+let gestureMaxMoved = 0;
+let gestureCancelled = false;
+
+function resetCanvasTouchGesture() {
+  activeCanvasTouches.clear();
+  lookPointerId = null;
+  gestureStartTime = 0;
+  gestureMaxTouches = 0;
+  gestureMaxMoved = 0;
+  gestureCancelled = false;
+}
+
 function resetTouchMovement() {
   input.touchMoveLeft = false;
   input.touchMoveRight = false;
   ui.btnShiftLeft?.classList.remove("pressed");
   ui.btnShiftRight?.classList.remove("pressed");
+  resetCanvasTouchGesture();
 }
 
 function syncMuteUI(muted) {
@@ -1290,7 +1334,6 @@ function pauseGame() {
   mode = "paused";
   audio.setPaused(true);
   input.adsHeld = false;
-  input.holdBreath = false;
   resetTouchMovement();
   unlockPointerSafe();
   setOverlayVisible("pause");
@@ -1585,6 +1628,7 @@ function handleResize() {
   updateCameraFovTargets(currentAspect);
   camera.aspect = currentAspect;
   camera.updateProjectionMatrix();
+  syncMobileHudLayout();
 }
 window.addEventListener("resize", handleResize);
 handleResize();
@@ -1631,12 +1675,6 @@ document.addEventListener("pointerlockchange", () => {
   }
 });
 
-let lookPointerId = null;
-let lookStartTime = 0;
-let lookLastX = 0;
-let lookLastY = 0;
-let lookMoved = 0;
-
 function clampAim() {
   const cw = getCatwalkPose();
   input.yaw = Math.max(cw.baseYaw - CLUB_BOUNDS.yawLimit, Math.min(cw.baseYaw + CLUB_BOUNDS.yawLimit, input.yaw));
@@ -1656,28 +1694,42 @@ canvas.addEventListener("touchmove", (e) => {
 canvas.addEventListener("pointerdown", (e) => {
   if (e.pointerType !== "touch") return;
   enableTouchMode();
-  input.lastTouchTime = performance.now();
+  const now = performance.now();
+  input.lastTouchTime = now;
   audio.unlock();
   if (mode !== "playing") return;
   e.preventDefault();
-  if (lookPointerId === null) {
+  activeCanvasTouches.set(e.pointerId, {
+    lastX: e.clientX,
+    lastY: e.clientY,
+    moved: 0,
+  });
+  if (activeCanvasTouches.size === 1) {
     lookPointerId = e.pointerId;
-    lookStartTime = performance.now();
-    lookLastX = e.clientX;
-    lookLastY = e.clientY;
-    lookMoved = 0;
+    gestureStartTime = now;
+    gestureMaxTouches = 1;
+    gestureMaxMoved = 0;
+    gestureCancelled = false;
+  } else {
+    gestureMaxTouches = Math.max(gestureMaxTouches, activeCanvasTouches.size);
+    // Pause single-finger camera look while 2+ fingers are down so a two-finger tap never jerks aim.
+    lookPointerId = null;
   }
 });
 
 window.addEventListener("pointermove", (e) => {
-  if (e.pointerType !== "touch" || e.pointerId !== lookPointerId) return;
+  if (e.pointerType !== "touch") return;
+  const t = activeCanvasTouches.get(e.pointerId);
+  if (!t) return;
   input.lastTouchTime = performance.now();
   if (mode !== "playing") return;
-  const dx = e.clientX - lookLastX;
-  const dy = e.clientY - lookLastY;
-  lookLastX = e.clientX;
-  lookLastY = e.clientY;
-  lookMoved += Math.hypot(dx, dy);
+  const dx = e.clientX - t.lastX;
+  const dy = e.clientY - t.lastY;
+  t.lastX = e.clientX;
+  t.lastY = e.clientY;
+  t.moved += Math.hypot(dx, dy);
+  if (t.moved > gestureMaxMoved) gestureMaxMoved = t.moved;
+  if (e.pointerId !== lookPointerId || activeCanvasTouches.size !== 1) return;
 
   const zoomScale = THREE.MathUtils.lerp(1.0, 0.36, input.zoomAlpha);
   const signY = input.invertY ? -1 : 1;
@@ -1688,13 +1740,27 @@ window.addEventListener("pointermove", (e) => {
 });
 
 function handleTouchLookEnd(e) {
-  if (e.pointerType !== "touch" || e.pointerId !== lookPointerId) return;
-  input.lastTouchTime = performance.now();
-  const elapsed = performance.now() - lookStartTime;
-  const wasQuickTap = e.type === "pointerup" && elapsed < 200 && lookMoved < 10;
-  lookPointerId = null;
-  if (wasQuickTap && mode === "playing" && !audio.needsUnlock()) {
-    fireWeapon();
+  if (e.pointerType !== "touch" || !activeCanvasTouches.has(e.pointerId)) return;
+  const now = performance.now();
+  input.lastTouchTime = now;
+  if (e.type === "pointercancel") gestureCancelled = true;
+  activeCanvasTouches.delete(e.pointerId);
+  if (e.pointerId === lookPointerId) lookPointerId = null;
+
+  if (activeCanvasTouches.size === 0) {
+    const elapsed = now - gestureStartTime;
+    const maxTouches = gestureMaxTouches;
+    const maxMoved = gestureMaxMoved;
+    const cancelled = gestureCancelled;
+    resetCanvasTouchGesture();
+
+    if (!cancelled && mode === "playing") {
+      if (maxTouches === 2 && elapsed < 360 && maxMoved < 18) {
+        input.adsToggle = !input.adsToggle;
+      } else if (maxTouches === 1 && elapsed < 220 && maxMoved < 12 && !audio.needsUnlock()) {
+        fireWeapon();
+      }
+    }
   }
 }
 window.addEventListener("pointerup", handleTouchLookEnd);
@@ -1803,13 +1869,7 @@ function bindHoldControl(el, setHeld) {
 
 bindHoldControl(ui.btnShiftLeft, (down) => { input.touchMoveLeft = down; });
 bindHoldControl(ui.btnShiftRight, (down) => { input.touchMoveRight = down; });
-bindInstantControl(ui.btnTouchFire, () => {
-  if (mode === "playing") fireWeapon();
-});
-bindInstantControl(ui.btnTouchScope, () => {
-  if (mode === "playing") input.adsToggle = !input.adsToggle;
-});
-bindInstantControl(ui.btnTouchReload, () => {
+bindInstantControl(ui.hudWeapon, () => {
   if (mode === "playing" && rifle.startReload()) audio.playReload();
 });
 bindInstantControl(ui.abEq, () => triggerEqKill());
@@ -1832,9 +1892,6 @@ window.addEventListener("keydown", (e) => {
   const code = e.code;
   input.keys.add(code);
 
-  if (code === "ShiftLeft" || code === "ShiftRight") {
-    input.holdBreath = true;
-  }
   if (code === "KeyM") {
     syncMuteUI(audio.toggleMute());
   }
@@ -1871,9 +1928,6 @@ window.addEventListener("keydown", (e) => {
 
 window.addEventListener("keyup", (e) => {
   input.keys.delete(e.code);
-  if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
-    input.holdBreath = false;
-  }
 });
 
 // --- Custom / Stage Set Builder State ---
@@ -2661,9 +2715,7 @@ function updateHUD(level, audioState, entState) {
   ui.scopeBeatRing.style.transform = `translate(-50%, -50%) scale(${(djBlinded ? 0.84 : 0.9 + audioState.kickEnv * 0.28).toFixed(3)})`;
   ui.scopeBeatRing.classList.toggle("locked", locked);
   ui.scopeBeatRing.classList.toggle("blinded", djBlinded);
-  if (ui.btnTouchFire) ui.btnTouchFire.classList.toggle("on-beat", locked);
-  if (ui.btnTouchScope) ui.btnTouchScope.classList.toggle("active", Boolean(input.adsToggle || input.adsHeld));
-  if (ui.btnTouchReload) ui.btnTouchReload.classList.toggle("reloading", rState.reloading);
+  if (ui.hudWeapon) ui.hudWeapon.classList.toggle("reloading", rState.reloading);
 
   // Hitmarker flash
   hitmarkerEl.hidden = hitmarkerTimer <= 0;
@@ -2724,9 +2776,8 @@ function tick(now) {
   camera.fov = THREE.MathUtils.lerp(baseFov, scopeFov, input.zoomAlpha) - recoilFov;
   camera.updateProjectionMatrix();
 
-  // Gentle breathing sway when zoomed (stabilized with Shift or auto-steadied on touch)
-  const steadyAim = input.holdBreath || isTouchMode;
-  const swayAmp = input.zoomAlpha * (steadyAim ? 0.0014 : 0.0075);
+  // Subtle steady sway when zoomed
+  const swayAmp = input.zoomAlpha * 0.0016;
   const swayYaw = isPlaying ? Math.sin(clockSec * 1.1) * swayAmp : 0;
   const swayPitch = isPlaying ? Math.cos(clockSec * 1.6) * swayAmp * 1.25 : 0;
 
@@ -2793,7 +2844,7 @@ function tick(now) {
     encoreRed: Boolean(activeLevel.encoreRed),
     djConsole: dj.getConsoleState(),
   });
-  rifle.update(dt, input.zoomAlpha, steadyAim, clockSec, currentAspect);
+  rifle.update(dt, input.zoomAlpha, clockSec, currentAspect);
 
   if (isPlaying) {
     abilityState.eqCd = Math.max(0, abilityState.eqCd - dt);

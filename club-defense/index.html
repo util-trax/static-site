@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="../favicon.ico" sizes="any">
   <link rel="icon" href="../favicon.png" type="image/png">
-  <link rel="stylesheet" href="./styles.css?v=4">
+  <link rel="stylesheet" href="./styles.css?v=5">
 </head>
 
 <body>
@@ -32,7 +32,7 @@
       <div id="scope-beat-ring" class="scope-beat-ring"></div>
       <img class="scope-skull" src="./assets/util_skull_bone.png" alt="">
       <div class="scope-meta scope-meta-l">OPTICS // THREAT</div>
-      <div class="scope-meta scope-meta-r" id="scope-meta-r">HOLD SHIFT: STEADY</div>
+      <div class="scope-meta scope-meta-r" id="scope-meta-r">RMB / F: EXIT</div>
     </div>
   </div>
 
@@ -54,7 +54,7 @@
   <div id="hud" class="hud" hidden>
     <header class="hud-top">
       <div class="hud-block hud-track">
-        <div class="hud-kicker"><span id="hud-venue">WAREHOUSE</span> · <span id="hud-clock">02:00</span> · <span id="hud-track-code">TRK 01</span> · <span id="hud-bpm">120 BPM</span></div>
+        <div class="hud-kicker"><span id="hud-venue">WAREHOUSE</span><span class="hud-clock-seg"> · <span id="hud-clock">02:00</span></span> · <span id="hud-track-code">TRK 01</span> · <span id="hud-bpm">120 BPM</span></div>
         <div class="hud-track-title" id="hud-track-title">GEIGER</div>
         <div class="hud-progress"><div id="hud-progress-fill" class="hud-progress-fill"></div></div>
         <div class="hud-time-row">
@@ -62,6 +62,8 @@
           <button id="hud-audio-tag" class="hud-synth-tag" type="button">LOADING...</button>
         </div>
       </div>
+
+      <div id="hud-mobile-bar" class="hud-mobile-bar" hidden></div>
 
       <div class="hud-center-stack">
         <div class="hud-center-warn" id="breach-banner" hidden>!! DECK BREACH !!</div>
@@ -89,22 +91,15 @@
 
     <div id="callout-feed" class="callout-feed" aria-live="polite"></div>
 
-    <div id="touch-controls" class="touch-controls">
-      <div class="touch-shift-group">
-        <button id="btn-shift-left" class="touch-btn touch-shift" type="button" aria-label="Shift left">&lt;</button>
-        <button id="btn-shift-right" class="touch-btn touch-shift" type="button" aria-label="Shift right">&gt;</button>
-      </div>
-      <div class="touch-action-group">
-        <div class="touch-sub-actions">
-          <button id="btn-touch-reload" class="touch-btn touch-sm" type="button" aria-label="Vent reload">VENT</button>
-          <button id="btn-touch-scope" class="touch-btn touch-sm" type="button" aria-label="Toggle scope">SCOPE</button>
-        </div>
-        <button id="btn-touch-fire" class="touch-btn touch-fire" type="button" aria-label="Fire strobe">FIRE</button>
-      </div>
-    </div>
-
     <footer class="hud-bottom">
-      <div class="hud-block hud-vibe">
+      <div id="touch-controls" class="touch-controls">
+        <div class="touch-shift-group">
+          <button id="btn-shift-left" class="touch-btn touch-shift" type="button" aria-label="Shift left">&lt;</button>
+          <button id="btn-shift-right" class="touch-btn touch-shift" type="button" aria-label="Shift right">&gt;</button>
+        </div>
+      </div>
+
+      <div id="hud-vibe" class="hud-block hud-vibe">
         <div class="hud-kicker">FLOOR INTEGRITY <span id="hud-vibe-val">100%</span></div>
         <div class="hud-vibe-bar"><div id="hud-vibe-fill" class="hud-vibe-fill"></div></div>
       </div>
@@ -161,8 +156,8 @@
         </div>
       </div>
 
-      <div class="hud-block hud-weapon">
-        <div class="hud-kicker">STROBE CELL</div>
+      <div id="hud-weapon" class="hud-block hud-weapon" role="button" tabindex="0" aria-label="Reload strobe cell">
+        <div class="hud-kicker">STROBE CELL<span class="hud-rld-hint"> · RLD</span></div>
         <div class="hud-ammo-row">
           <div id="hud-ammo-pips" class="hud-ammo-pips"></div>
           <span id="hud-reload" class="hud-reload" hidden>VENTING...</span>
@@ -192,11 +187,11 @@
 
       <div class="controls-grid controls-touch">
         <div><strong>DRAG</strong> Aim Camera</div>
-        <div><strong>FIRE / TAP</strong> Strobe (On Beat!)</div>
-        <div><strong>SCOPE</strong> Zoom (Threat Optics)</div>
+        <div><strong>TAP</strong> Strobe Fire (On Beat!)</div>
+        <div><strong>2-FINGER TAP</strong> Toggle Scope</div>
         <div><strong>&lt; / &gt;</strong> Shift Catwalk</div>
-        <div><strong>EQ / DISP / AIR / SCORE</strong> Tap Pills</div>
-        <div><strong>VENT</strong> Reload · <strong>II</strong> Pause</div>
+        <div><strong>TAP PILLS</strong> Gear &amp; Floor Score</div>
+        <div><strong>TAP CELLS</strong> Reload · <strong>II</strong> Pause</div>
       </div>
 
       <div class="cta-row">

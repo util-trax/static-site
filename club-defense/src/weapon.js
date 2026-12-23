@@ -553,7 +553,7 @@ export function createStrobeRifle(scene, camera, textures) {
     };
   }
 
-  function update(dt, zoomAlpha, holdingBreath, elapsedSec, aspect = 1.77) {
+  function update(dt, zoomAlpha, elapsedSec, aspect = 1.77) {
     if (cooldownTimer > 0) cooldownTimer = Math.max(0, cooldownTimer - dt);
     if (reloading) {
       reloadTimer -= dt;
@@ -579,7 +579,7 @@ export function createStrobeRifle(scene, camera, textures) {
     recoil = Math.max(0, recoil - dt * 0.35);
 
     gunGroup.visible = zoomAlpha < 0.72;
-    const swayAmt = holdingBreath ? 0.002 : 0.007;
+    const swayAmt = 0.002;
     const swayX = Math.sin(elapsedSec * 1.45) * swayAmt;
     const swayY = Math.cos(elapsedSec * 2.15) * swayAmt;
     const reloadDrop = reloading ? Math.sin((1 - reloadTimer / reloadDuration) * Math.PI) * 0.18 : 0;
