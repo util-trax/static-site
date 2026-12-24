@@ -34,8 +34,8 @@ export function createStrobeRifle(scene, camera, textures) {
     view.add(strip);
   });
 
-  // Soft cool rig bounce light illuminating gunmetal steel, scope rings, cheek riser & ghillie wrap
-  const rigLight = new THREE.PointLight(0xc2d4de, 2.2, 3.2, 0);
+  // Soft cool rig bounce light illuminating weathered gunmetal steel, scope rings & ghillie wrap
+  const rigLight = new THREE.PointLight(0xa8b0aa, 1.75, 3.2, 0);
   rigLight.position.set(-0.18, 0.36, -0.35);
   view.add(rigLight);
 
@@ -46,19 +46,19 @@ export function createStrobeRifle(scene, camera, textures) {
 
   const steelMat = new THREE.MeshPhongMaterial({
     map: textures.gunMetal,
-    color: 0xcad6dc,
-    specular: 0x5c6870,
-    shininess: 26,
-    emissive: 0x181f22,
-    emissiveIntensity: 0.72,
+    color: 0x8e9694,
+    specular: 0x424a4a,
+    shininess: 22,
+    emissive: 0x0c1010,
+    emissiveIntensity: 0.45,
   });
   const darkMetal = new THREE.MeshPhongMaterial({
     map: textures.gunMetal,
-    color: 0x748088,
-    specular: 0x424c52,
-    shininess: 20,
-    emissive: 0x101417,
-    emissiveIntensity: 0.68,
+    color: 0x565d5e,
+    specular: 0x303638,
+    shininess: 18,
+    emissive: 0x080a0b,
+    emissiveIntensity: 0.42,
   });
   const accentMat = new THREE.MeshBasicMaterial({ color: 0xff3c1a });
 

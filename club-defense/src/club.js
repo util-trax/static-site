@@ -241,46 +241,46 @@ function buildVenueContents(scene, textures, venue) {
   const ceilY = venue.ceilingY;
   const trussY = venue.trussY;
 
-  // Materials tailored per venue
+  // Materials tailored per venue (Silent Hill 2 desaturated damp concrete & oxidized steel)
   const wallTex = isFriedkreuz ? textures.turbineConcrete : isMutator ? textures.rawBrick : textures.concreteWall;
-  const wallColor = isBunker ? 0xb4aa96 : isMutator ? 0xbaa89e : isFriedkreuz ? 0xbfd0dc : 0xc8d2d6;
-  const wallMat = new THREE.MeshPhongMaterial({ map: wallTex, color: wallColor, specular: 0x222c30, shininess: isFriedkreuz ? 18 : 13 });
+  const wallColor = isBunker ? 0x9c927f : isMutator ? 0x9e8f86 : isFriedkreuz ? 0x9eaab4 : 0xa6aaa2;
+  const wallMat = new THREE.MeshPhongMaterial({ map: wallTex, color: wallColor, specular: 0x161918, shininess: isFriedkreuz ? 14 : 9 });
   const darkConcreteMat = new THREE.MeshPhongMaterial({
     map: isFriedkreuz ? textures.turbineConcrete : textures.concreteWall,
-    color: isBunker ? 0x524c42 : isFriedkreuz ? 0x586670 : 0x626e74,
-    specular: 0x1e282c,
-    shininess: 12,
+    color: isBunker ? 0x464138 : isFriedkreuz ? 0x48525a : 0x4c514d,
+    specular: 0x141817,
+    shininess: 8,
   });
   const floorMat = new THREE.MeshPhongMaterial({
     map: textures.concreteFloor,
     specularMap: textures.concreteFloorSpec,
-    color: isBunker ? 0xaca496 : isFriedkreuz ? 0xc4d4de : isMutator ? 0xadb8c2 : 0xc0ccd2,
-    specular: isFriedkreuz ? 0x526b7c : 0x3b4d56,
-    shininess: isFriedkreuz ? 34 : 24,
+    color: isBunker ? 0x968e80 : isFriedkreuz ? 0xa6b2bc : isMutator ? 0x969fa6 : 0xa0a69f,
+    specular: isFriedkreuz ? 0x4e606e : 0x3b4442,
+    shininess: isFriedkreuz ? 30 : 22,
   });
   const steelMat = new THREE.MeshPhongMaterial({
     map: textures.gunMetal,
-    color: isBunker ? 0x9e9482 : isFriedkreuz ? 0xaabcc8 : 0xa4b2ba,
-    specular: 0x627078,
-    shininess: 32,
+    color: isBunker ? 0x867e70 : isFriedkreuz ? 0x8c98a2 : 0x848b8c,
+    specular: 0x444c4e,
+    shininess: 22,
   });
-  const blackSteelMat = new THREE.MeshLambertMaterial({ color: isBunker ? 0x1d1a16 : 0x181f24 });
+  const blackSteelMat = new THREE.MeshLambertMaterial({ color: isBunker ? 0x171512 : 0x131617 });
   const hazardMat = new THREE.MeshLambertMaterial({
     map: textures.hazardSteel,
-    color: isBunker ? 0xf2c86c : isMutator ? 0xd8a060 : 0xd0ccc4,
+    color: isBunker ? 0xd2ae62 : isMutator ? 0xb88a56 : 0xb2aea4,
   });
-  const speakerMat = new THREE.MeshLambertMaterial({ color: isFriedkreuz ? 0xc0cdd6 : 0xc8d0d4, map: textures.speakerFront });
-  const grateMat = new THREE.MeshPhongMaterial({ map: textures.scaffoldGrate, color: 0xc4ccd0, specular: 0x455058, shininess: 24 });
+  const speakerMat = new THREE.MeshLambertMaterial({ color: isFriedkreuz ? 0x9ea8b0 : 0xa2a6a2, map: textures.speakerFront });
+  const grateMat = new THREE.MeshPhongMaterial({ map: textures.scaffoldGrate, color: 0x9ea4a2, specular: 0x32393b, shininess: 18 });
   const boothFrontMat = new THREE.MeshLambertMaterial({
     map: textures.boothFront,
-    color: isBunker ? 0xd0c2a8 : isFriedkreuz ? 0xd4dde4 : 0xdcdad4,
+    color: isBunker ? 0xb8aa92 : isFriedkreuz ? 0xb4bcc2 : 0xbab8b0,
   });
   const deckTopMat = new THREE.MeshPhongMaterial({
     map: textures.deckTop,
-    specular: 0x667078,
-    shininess: 36,
-    emissive: isBunker ? 0x321c0a : isFriedkreuz ? 0x142230 : 0x2e1610,
-    emissiveIntensity: 0.52,
+    specular: 0x485054,
+    shininess: 26,
+    emissive: isBunker ? 0x241408 : isFriedkreuz ? 0x0e1822 : 0x22100a,
+    emissiveIntensity: 0.40,
   });
 
   // 1. Floor & Ceiling
@@ -564,19 +564,19 @@ function buildVenueContents(scene, textures, venue) {
     root.add(ao);
   });
 
-  // 5. Far Wall ÜTIL Skull Monolith (banner or concrete stencil) + flanking light strips
+  // 5. Far Wall ÜTIL Skull Monolith (horizontally stretched banner or concrete stencil) + flanking light strips
   const bannerScale = isFriedkreuz ? 1.52 : isBunker ? 0.88 : 1.0;
   const bannerY = isFriedkreuz ? 9.6 : isBunker ? 4.35 : 5.4;
   if (!isFriedkreuz) {
-    const bannerFrame = new THREE.Mesh(new THREE.BoxGeometry(9.0 * bannerScale, 6.7 * bannerScale, 0.3), blackSteelMat);
+    const bannerFrame = new THREE.Mesh(new THREE.BoxGeometry(9.5 * bannerScale, 6.5 * bannerScale, 0.3), blackSteelMat);
     bannerFrame.position.set(0, bannerY, venue.farBannerZ + 0.18);
     root.add(bannerFrame);
   }
   const banner = new THREE.Mesh(
-    new THREE.PlaneGeometry(8.3 * bannerScale, 6.15 * bannerScale),
+    new THREE.PlaneGeometry(8.8 * bannerScale, 6.0 * bannerScale),
     new THREE.MeshBasicMaterial({
       map: isFriedkreuz ? textures.skullConcrete : textures.skullBanner,
-      color: isBunker ? 0xe8d8bc : isFriedkreuz ? 0xdde8f2 : 0xf0ebe2,
+      color: isBunker ? 0xded0b6 : isFriedkreuz ? 0xcfdbe6 : 0xe4dfd4,
     })
   );
   banner.rotation.y = Math.PI;
@@ -1231,26 +1231,30 @@ function buildVenueContents(scene, textures, venue) {
     });
   }
 
-  // 16. Venue Baseline Lighting (all decay = 0)
-  const hemiSky = isBunker ? 0x6c5e4a : isMutator ? 0x5c80a8 : isFriedkreuz ? 0x4b6a86 : 0x526a7a;
-  const hemiLight = addLight(new THREE.HemisphereLight(hemiSky, 0x0b1014, isMutator ? 0.56 : 0.44));
-  const archFill = addLight(new THREE.DirectionalLight(isBunker ? 0x8c7458 : 0x6e8898, 0.24));
-  archFill.position.set(-7, 13, -10);
-  const crowdRim = addLight(new THREE.DirectionalLight(isFriedkreuz ? 0xaad0ee : 0x9ab4c4, 0.38));
+  // 16. Venue Baseline Lighting (all decay = 0; dark Silent Hill warehouse with crisp face-catching chiaroscuro)
+  const hemiSky = isBunker ? 0x605444 : isMutator ? 0x52687c : isFriedkreuz ? 0x485a6a : 0x4b524c;
+  const hemiLight = addLight(new THREE.HemisphereLight(hemiSky, 0x090b0b, isMutator ? 0.46 : 0.38));
+  // Lower front-quarter moody key light aimed into crowd faces so eyes, noses, cheekbones & hands read crisply!
+  const archFill = addLight(new THREE.DirectionalLight(isBunker ? 0xb49674 : isFriedkreuz ? 0x9cb2c6 : 0xafa99a, 0.88));
+  archFill.position.set(-4.5, 5.4, -14);
+  // Subtle smoky cool rim behind crowd to carve silhouettes off the dark fog wall
+  const crowdRim = addLight(new THREE.DirectionalLight(isFriedkreuz ? 0x9ab4cc : 0x8c9898, 0.44));
   crowdRim.position.set(8, 10, 18);
-  const floorFill = addLight(new THREE.PointLight(isBunker ? 0x94764c : 0x708c9e, 0.16, isFriedkreuz ? 48 : 34, 0));
-  floorFill.position.set(0, Math.min(6.8, ceilY - 0.8), isFriedkreuz ? 12.5 : 9.5);
+  // Low front-of-booth stage bounce lighting crowd faces & hands across the dancefloor
+  const floorFill = addLight(new THREE.PointLight(isBunker ? 0xcfa064 : isFriedkreuz ? 0x9cb8d4 : 0xc8b298, 0.96, isFriedkreuz ? 48 : 36, 0));
+  floorFill.position.set(0, 2.95, -2.8);
 
-  const djSpot = addLight(new THREE.SpotLight(0xf2ece2, 1.85, 24, Math.PI / 4.5, 0.72, 0));
-  djSpot.position.set(0, Math.min(7.2, ceilY - 0.45), -4.6);
-  djSpot.target.position.set(0, 1.9, -6.35);
+  const djSpot = addLight(new THREE.SpotLight(0xf0e9dc, 2.45, 24, Math.PI / 2.8, 0.72, 0));
+  djSpot.position.set(0, Math.min(7.2, ceilY - 0.45), -4.2);
+  djSpot.target.position.set(0, 1.85, -6.20);
   scene.add(djSpot.target);
   lights.push(djSpot.target);
 
-  const djRim = addLight(new THREE.PointLight(isFriedkreuz ? 0x86c0f0 : isBunker ? 0xff9a28 : 0xff5226, 2.4, 12, 0));
-  djRim.position.set(0, 3.1, -8.0);
-  const boothBounce = addLight(new THREE.PointLight(isBunker ? 0xffc068 : isFriedkreuz ? 0x8ab8dc : 0xff9c70, 0.85, 6.5, 0));
-  boothBounce.position.set(0, 2.75, -5.25);
+  // Neutral cool-bone overhead rear rim so Forest's standard black bomber & pumping arms pop cleanly against dark riser!
+  const djRim = addLight(new THREE.PointLight(isFriedkreuz ? 0xa6c8e4 : isBunker ? 0xe0ba84 : 0xd6d2c8, 2.35, 13, 0));
+  djRim.position.set(0, 3.6, -7.9);
+  const boothBounce = addLight(new THREE.PointLight(isBunker ? 0xe0ac64 : isFriedkreuz ? 0x8cb4d4 : 0xd8ae8a, 1.15, 8.0, 0));
+  boothBounce.position.set(0, 2.85, -5.25);
 
   const leftWash = addLight(new THREE.PointLight(venue.accentHex, 0.35, isFriedkreuz ? 42 : 28, 0));
   leftWash.position.set(-6.2, Math.min(6.4, ceilY - 0.9), isFriedkreuz ? 9.5 : 5.2);
@@ -1546,13 +1550,13 @@ export function buildClub(scene, textures, initialVenue = VENUES.warehouse) {
       rightWash.intensity = !leftOn ? (hardKick ? (isDrop ? 4.2 : 2.6) : 0.95) : 0.08;
     }
 
-    djSpot.intensity = eqKill ? 1.45 : (1.55 + kickEnv * (isDrop ? 1.2 : 0.65));
-    djRim.color.setHex(alarmActive ? 0xff1e00 : venue.id === "friedkreuz" ? 0x86c0f0 : venue.id === "bunker" ? 0xff9a28 : 0xff5226);
-    djRim.intensity = eqKill ? 1.9 : (1.7 + kickEnv * (isDrop ? 2.4 : 1.0));
-    boothBounce.intensity = eqKill ? 0.55 : (0.55 + kickEnv * 0.65);
+    djSpot.intensity = eqKill ? 1.8 : (2.25 + kickEnv * (isDrop ? 1.1 : 0.6));
+    djRim.color.setHex(alarmActive ? 0xff2a14 : venue.id === "friedkreuz" ? 0xa6c8e4 : venue.id === "bunker" ? 0xe0ba84 : 0xd6d2c8);
+    djRim.intensity = eqKill ? 1.7 : (2.15 + kickEnv * (isDrop ? 1.45 : 0.65));
+    boothBounce.intensity = eqKill ? 0.72 : (0.95 + kickEnv * 0.55);
 
-    hemiLight.intensity = eqKill ? 0.26 : (flood ? 0.85 : (strobeFire > 0.2 ? 0.72 : (venue.id === "mutator" ? 0.52 : 0.42)));
-    floorFill.intensity = eqKill ? 0.04 : (flood ? 1.35 : (0.10 + hardKick * (isDrop ? 0.95 : 0.42)));
+    hemiLight.intensity = eqKill ? 0.24 : (flood ? 0.78 : (strobeFire > 0.2 ? 0.64 : (venue.id === "mutator" ? 0.46 : 0.38)));
+    floorFill.intensity = eqKill ? 0.36 : (flood ? 1.55 : (0.86 + hardKick * (isDrop ? 0.85 : 0.40)));
 
     if (rusherAlert > 0.35 || usbHijack > 0.1) {
       const blink = Math.sin(elapsedSec * 24) > 0 ? 1.0 : 0.15;

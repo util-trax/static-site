@@ -114,9 +114,9 @@ body {
   position: absolute;
   left: 50%;
   bottom: 11%;
-  width: 28px;
-  transform: translateX(-50%);
-  opacity: 0.25;
+  width: 32px;
+  transform: translateX(-50%) scaleX(1.22);
+  opacity: 0.28;
 }
 
 .scope-meta {
@@ -1061,10 +1061,15 @@ body {
   padding: 14px 24px 12px;
 }
 
+.title-panel .cta-row {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
 .title-panel .cta-row .btn {
-  font-size: 15px;
-  padding: 8px 15px;
-  letter-spacing: 0.1em;
+  font-size: 14px;
+  padding: 7px 12px;
+  letter-spacing: 0.08em;
 }
 
 .compact-panel {
@@ -1077,8 +1082,10 @@ body {
 
 .brand-skull {
   display: block;
-  width: 58px;
+  width: 64px;
   margin: 0 auto 8px;
+  transform: scaleX(1.24);
+  transform-origin: center;
 }
 
 .eyebrow {

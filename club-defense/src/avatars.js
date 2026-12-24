@@ -81,28 +81,6 @@ const B = {
   rAnkle: 16,
 };
 
-// Shared moody 5-step matte graphic toon ramp (JSRF / MGS2 / Yoji Shinkawa style — ZERO plastic gloss!)
-let clubToonGradientTex = null;
-function getClubToonGradient() {
-  if (clubToonGradientTex) return clubToonGradientTex;
-  const levels = [52, 102, 154, 206, 244];
-  const data = new Uint8Array(levels.length * 4);
-  for (let i = 0; i < levels.length; i++) {
-    const v = levels[i];
-    data[i * 4 + 0] = v;
-    data[i * 4 + 1] = v;
-    data[i * 4 + 2] = v;
-    data[i * 4 + 3] = 255;
-  }
-  const tex = new THREE.DataTexture(data, levels.length, 1, THREE.RGBAFormat);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
-  clubToonGradientTex = tex;
-  return tex;
-}
-
 // ---------------------------------------------------------------------------
 // Build-specific stylized proportions (varied JSR / MGS2 club archetypes!)
 // ---------------------------------------------------------------------------
@@ -513,38 +491,44 @@ function buildBodyGeometry(look, P) {
     { y: 1.578, rx: P.neckRx * 0.96, rz: P.neckRz * 0.98, oz: 0.004, v: 1.0, w: [[B.neck, 0.25], [B.head, 0.75]] },
   ], 10, headUV, { capBot: false, capTop: false });
 
-  // --- 3. Stylized Angular MGS2 / JSR Head (sharp cheekbones, tapered jawline — NOT a round pill!)
+  // --- 3. Sculpted Silent Hill 2 / PS2 Human Head (deep orbital sockets, crisp nose, defined jaw & 3D ears)
   const hs = P.headScale;
   const jaw = P.jawWidth;
   const faceSculpt = (theta, u, x, y, z) => {
     const dy = (y - L.headBaseY) / hs;
     const dFront = Math.abs(theta - Math.PI);
-    const noseFactor = Math.exp(-Math.pow(dFront / 0.24, 2));
-    const eyeFactor = Math.exp(-Math.pow((Math.abs(dFront - 0.39)) / 0.20, 2));
-    const cheekFactor = Math.exp(-Math.pow((Math.abs(dFront - 0.64)) / 0.26, 2));
+    const noseFactor = Math.exp(-Math.pow(dFront / 0.21, 2));
+    const eyeFactor = Math.exp(-Math.pow((Math.abs(dFront - 0.37)) / 0.19, 2));
+    const cheekFactor = Math.exp(-Math.pow((Math.abs(dFront - 0.62)) / 0.25, 2));
     const browFactor = Math.exp(-Math.pow(dFront / 0.78, 2));
 
     let dz = 0;
-    const noseVert = Math.exp(-Math.pow((dy - L.noseDy) / 0.022, 2));
-    const bridgeVert = smoothstep(L.noseDy - 0.01, L.eyeDy + 0.01, dy) * (1 - smoothstep(L.eyeDy + 0.01, L.browDy + 0.01, dy));
-    dz += noseFactor * (0.022 * noseVert + 0.009 * bridgeVert);
+    const noseVert = Math.exp(-Math.pow((dy - L.noseDy) / 0.020, 2));
+    const bridgeVert = smoothstep(L.noseDy - 0.012, L.eyeDy + 0.012, dy) * (1 - smoothstep(L.eyeDy + 0.012, L.browDy + 0.008, dy));
+    dz += noseFactor * (0.029 * noseVert + 0.012 * bridgeVert);
 
+    // Deeper recessed orbital sockets so light naturally shades the brow & eyes!
     const eyeVert = Math.exp(-Math.pow((dy - L.eyeDy) / 0.018, 2));
-    dz -= eyeFactor * eyeVert * 0.004;
+    dz -= eyeFactor * eyeVert * 0.011;
 
     const browVert = Math.exp(-Math.pow((dy - L.browDy) / 0.015, 2));
-    dz += browFactor * browVert * 0.006;
+    dz += browFactor * browVert * 0.011;
 
-    // Sharper stylized cheekbones + subtly tapered lower-jaw hollow
-    const cheekVert = Math.exp(-Math.pow((dy - (L.noseDy + 0.014)) / 0.024, 2));
-    dz += cheekFactor * cheekVert * 0.006;
+    // Defined human cheekbones & subtle hollow beneath them
+    const cheekVert = Math.exp(-Math.pow((dy - (L.noseDy + 0.014)) / 0.022, 2));
+    dz += cheekFactor * cheekVert * 0.010;
+    const hollowVert = Math.exp(-Math.pow((dy - (L.mouthDy + 0.012)) / 0.022, 2));
+    dz -= cheekFactor * hollowVert * 0.005;
 
     const lipVert = Math.exp(-Math.pow((dy - L.mouthDy) / 0.014, 2));
-    dz += Math.exp(-Math.pow(dFront / 0.32, 2)) * lipVert * 0.003;
+    dz += Math.exp(-Math.pow(dFront / 0.30, 2)) * lipVert * 0.007;
 
-    // Slight angular jaw taper toward chin for sleek anime/MGS2 silhouette
-    const jawPinch = smoothstep(L.noseDy, L.chinDy, dy) * Math.exp(-Math.pow((dFront - 0.82) / 0.42, 2));
-    const xOut = x * (1 - jawPinch * 0.11);
+    const chinVert = Math.exp(-Math.pow((dy - (L.chinDy + 0.010)) / 0.018, 2));
+    dz += Math.exp(-Math.pow(dFront / 0.34, 2)) * chinVert * 0.007;
+
+    // Tapered jawline toward chin for realistic human cranial silhouette
+    const jawPinch = smoothstep(L.noseDy, L.chinDy, dy) * Math.exp(-Math.pow((dFront - 0.80) / 0.42, 2));
+    const xOut = x * (1 - jawPinch * 0.13);
 
     return [xOut, y, z + dz * hs];
   };
@@ -561,16 +545,35 @@ function buildBodyGeometry(look, P) {
   });
 
   gb.addTube([
-    hRing(L.headBot, 0.022 * jaw, 0.032, 0.026),
-    hRing(L.chinDy, 0.038 * jaw, 0.060, 0.026),
-    hRing(L.mouthDy, 0.064 * jaw, 0.086, 0.016),
-    hRing(L.noseDy, 0.082, 0.098, 0.012),
+    hRing(L.headBot, 0.022 * jaw, 0.032, 0.024),
+    hRing(L.chinDy, 0.040 * jaw, 0.062, 0.025),
+    hRing(0.028, 0.056 * jaw, 0.078, 0.020),
+    hRing(L.mouthDy, 0.067 * jaw, 0.088, 0.016),
+    hRing(L.noseDy, 0.083, 0.099, 0.012),
     hRing(L.eyeDy, 0.085, 0.104, 0.006),
-    hRing(L.browDy, 0.087, 0.106, 0.004),
-    hRing(0.195, 0.084, 0.101, -0.004),
-    hRing(0.228, 0.060, 0.075, -0.008),
+    hRing(L.browDy, 0.088, 0.107, 0.004),
+    hRing(0.175, 0.088, 0.106, 0.0),
+    hRing(0.202, 0.082, 0.099, -0.005),
+    hRing(0.230, 0.058, 0.072, -0.009),
     hRing(L.headTop, 0.022, 0.028, -0.010),
-  ], 16, headUV, { capBot: true, capTop: true });
+  ], 18, headUV, { capBot: true, capTop: true });
+
+  // Subtle sculpted 3D human ears (breaks up smooth egg silhouette at every viewing angle!)
+  const [hu0, hv0, hu1, hv1] = headUV;
+  const earRect = [
+    hu0 + (hu1 - hu0) * 0.22,
+    hv0 + (hv1 - hv0) * 0.44,
+    hu0 + (hu1 - hu0) * 0.28,
+    hv0 + (hv1 - hv0) * 0.58,
+  ];
+  for (const s of [-1, 1]) {
+    const ear = new THREE.SphereGeometry(0.022 * hs, 6, 5);
+    ear.scale(0.45, 1.25, 0.72);
+    ear.rotateY(s * -0.25);
+    ear.applyMatrix4(new THREE.Matrix4().makeTranslation(s * 0.087 * hs, L.headBaseY + (L.eyeDy - 0.016) * hs, -0.004 * hs));
+    gb.addRawGeo(ear, earRect, [[B.head, 1.0]]);
+    ear.dispose();
+  }
 
   // --- 4. Anatomically Integrated, Stylized Tapered Arms + Sculpted Lofted Hands
   // Upper deltoid embeds seamlessly into the trapezius slope (zero action-figure peg socket!)
@@ -618,15 +621,25 @@ function buildBodyGeometry(look, P) {
       aRing(L.shoulderY - 0.008, P.armR * 0.82, P.armR * 0.88, [[B.chest, 0.72], [shB, 0.28]], -0.050, -0.004),
     ], 10, armUV, { capBot: false, capTop: true });
 
-    // Sculpted 5-ring lofted stylized hand (relaxed slightly curled palm & fingers — NOT a boxy brick!)
+    // Full adult-proportioned PS2/Silent Hill 2 sculpted human hand (~17cm length, real palm breadth, curled fingers & 3D thumb!)
     const hx = ax - side * 0.012;
+    const hScale = f ? 0.94 : (look.isDJ || look.build === "heavy" ? 1.08 : 1.03);
     gb.addTube([
-      { y: L.wristY - 0.115, rx: 0.010, rz: 0.022, cx: hx - side * 0.006, oz: 0.030, v: 0.0, w: [[wrB, 1.0]] },
-      { y: L.wristY - 0.085, rx: 0.014, rz: 0.032, cx: hx - side * 0.004, oz: 0.026, v: 0.32, w: [[wrB, 1.0]] },
-      { y: L.wristY - 0.048, rx: 0.017, rz: 0.038, cx: hx - side * 0.001, oz: 0.022, v: 0.64, w: [[wrB, 1.0]] },
-      { y: L.wristY - 0.015, rx: 0.019, rz: 0.030, cx: hx, oz: 0.018, v: 0.88, w: [[wrB, 1.0]] },
-      { y: L.armBot + 0.004, rx: P.wristR * 0.86, rz: P.wristR * 1.02, cx: hx, oz: 0.016, v: 1.0, w: [[wrB, 0.85], [elB, 0.15]] },
-    ], 8, handUV, { capBot: true, capTop: false });
+      { y: L.wristY - 0.168 * hScale, rx: 0.013 * hScale, rz: 0.038 * hScale, cx: hx - side * 0.016 * hScale, oz: 0.020, v: 0.0, w: [[wrB, 1.0]] },
+      { y: L.wristY - 0.132 * hScale, rx: 0.016 * hScale, rz: 0.044 * hScale, cx: hx - side * 0.011 * hScale, oz: 0.019, v: 0.24, w: [[wrB, 1.0]] },
+      { y: L.wristY - 0.086 * hScale, rx: 0.021 * hScale, rz: 0.049 * hScale, cx: hx - side * 0.004 * hScale, oz: 0.018, v: 0.52, w: [[wrB, 1.0]] },
+      { y: L.wristY - 0.042 * hScale, rx: 0.023 * hScale, rz: 0.045 * hScale, cx: hx - side * 0.001 * hScale, oz: 0.017, v: 0.78, w: [[wrB, 1.0]] },
+      { y: L.wristY - 0.012 * hScale, rx: 0.021 * hScale, rz: 0.034 * hScale, cx: hx, oz: 0.016, v: 0.93, w: [[wrB, 0.92], [elB, 0.08]] },
+      { y: L.armBot + 0.005, rx: P.wristR * 0.88, rz: P.wristR * 1.05, cx: hx, oz: 0.016, v: 1.0, w: [[wrB, 0.82], [elB, 0.18]] },
+    ], 10, handUV, { capBot: true, capTop: false });
+
+    // Distinct sculpted 3D thumb angled naturally forward & inward from wrist/thenar pad!
+    gb.addTube([
+      { y: L.wristY - 0.104 * hScale, rx: 0.010 * hScale, rz: 0.012 * hScale, cx: hx - side * 0.020 * hScale, oz: 0.072 * hScale, v: 0.08, w: [[wrB, 1.0]] },
+      { y: L.wristY - 0.074 * hScale, rx: 0.012 * hScale, rz: 0.015 * hScale, cx: hx - side * 0.014 * hScale, oz: 0.064 * hScale, v: 0.38, w: [[wrB, 1.0]] },
+      { y: L.wristY - 0.044 * hScale, rx: 0.014 * hScale, rz: 0.018 * hScale, cx: hx - side * 0.008 * hScale, oz: 0.052 * hScale, v: 0.68, w: [[wrB, 1.0]] },
+      { y: L.wristY - 0.016 * hScale, rx: 0.015 * hScale, rz: 0.019 * hScale, cx: hx - side * 0.002 * hScale, oz: 0.036 * hScale, v: 0.95, w: [[wrB, 1.0]] },
+    ], 6, handUV, { capBot: true, capTop: true });
   }
 
   // --- 5. Legs (continuous hip -> thigh -> knee -> calf -> ankle)
@@ -1099,15 +1112,20 @@ function buildExtrasGeometry(look, P) {
     brim.dispose();
   }
 
-  // --- 4. Wrapped Rave Speed Shades & Jet Set Radio Forehead Goggles
+  // --- 4. Sleek Dark-Club Wraparound Sunglasses (slim frames — never a LEGO brick!) & JSR Goggles
   if (look.glasses) {
-    const visor = new THREE.BoxGeometry(0.156 * hs, 0.036 * hs, 0.026 * hs);
-    visor.applyMatrix4(new THREE.Matrix4().makeTranslation(0, hY(L.eyeDy), 0.110 * hs));
-    gb.addRawGeo(visor, glassUV, [[B.head, 1.0]]);
-    visor.dispose();
+    const bridge = new THREE.BoxGeometry(0.024 * hs, 0.006 * hs, 0.010 * hs);
+    bridge.applyMatrix4(new THREE.Matrix4().makeTranslation(0, hY(L.eyeDy + 0.005), 0.114 * hs));
+    gb.addRawGeo(bridge, glassUV, [[B.head, 1.0]]);
+    bridge.dispose();
     for (const s of [-1, 1]) {
-      const arm = new THREE.BoxGeometry(0.009 * hs, 0.012 * hs, 0.110 * hs);
-      arm.applyMatrix4(new THREE.Matrix4().makeTranslation(s * 0.082 * hs, hY(L.eyeDy + 0.004), 0.055 * hs));
+      const lens = new THREE.BoxGeometry(0.058 * hs, 0.022 * hs, 0.010 * hs);
+      lens.rotateY(s * -0.18);
+      lens.applyMatrix4(new THREE.Matrix4().makeTranslation(s * 0.037 * hs, hY(L.eyeDy), 0.110 * hs));
+      gb.addRawGeo(lens, glassUV, [[B.head, 1.0]]);
+      lens.dispose();
+      const arm = new THREE.BoxGeometry(0.006 * hs, 0.008 * hs, 0.106 * hs);
+      arm.applyMatrix4(new THREE.Matrix4().makeTranslation(s * 0.080 * hs, hY(L.eyeDy + 0.004), 0.056 * hs));
       gb.addRawGeo(arm, glassUV, [[B.head, 1.0]]);
       arm.dispose();
     }
@@ -1399,16 +1417,17 @@ function buildRig(look, opts = {}) {
   ];
   const skeleton = new THREE.Skeleton(bones);
 
-  // 100% Matte Stylized Graphic Toon Shading (JSRF / MGS2 concept-art ink planes — ZERO plastic gloss!)
-  const toonGrad = getClubToonGradient();
+  // Gritty Silent Hill 2 / PS2 smooth Phong shading with matte specularMap (ZERO plastic cel-shaded LEGO look!)
   const baseMatOpts = {
     map,
-    gradientMap: toonGrad,
-    emissive: isDJ ? new THREE.Color(0x13171d) : new THREE.Color(0x0b0f13),
-    emissiveIntensity: 0.42,
+    specularMap,
+    specular: new THREE.Color(0x4c5250),
+    shininess: 13,
+    emissive: isDJ ? new THREE.Color(0x070809) : new THREE.Color(0x050607),
+    emissiveIntensity: 0.26,
   };
-  const bodyMat = new THREE.MeshToonMaterial(baseMatOpts);
-  const extrasMat = new THREE.MeshToonMaterial({
+  const bodyMat = new THREE.MeshPhongMaterial(baseMatOpts);
+  const extrasMat = new THREE.MeshPhongMaterial({
     ...baseMatOpts,
     side: THREE.DoubleSide,
   });
@@ -1424,10 +1443,10 @@ function buildRig(look, opts = {}) {
   extrasMesh.frustumCulled = false;
   root.add(extrasMesh);
 
-  // Forest DJ studio headphones attached right on head bone (matte gunmetal, zero plastic shine!)
+  // Forest DJ studio headphones attached on head bone (all-black matte studio cans — NO gray, NO red!)
   if (isDJ) {
-    const hpMat = new THREE.MeshToonMaterial({ color: 0x262b33, gradientMap: toonGrad });
-    const bandMat = new THREE.MeshToonMaterial({ color: 0x727c84, gradientMap: toonGrad });
+    const hpMat = new THREE.MeshPhongMaterial({ color: 0x131518, specular: 0x2a2e32, shininess: 16 });
+    const bandMat = new THREE.MeshPhongMaterial({ color: 0x1e2125, specular: 0x2e3236, shininess: 18 });
     const hpBand = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.011, 6, 14, Math.PI), bandMat);
     hpBand.position.set(0, 0.175, 0.004);
     head.add(hpBand);
@@ -1440,24 +1459,17 @@ function buildRig(look, opts = {}) {
     rCup.rotation.y = -0.35;
     rCup.position.set(0.112, 0.110, -0.032);
     head.add(rCup);
-    const rAccent = new THREE.Mesh(
-      new THREE.TorusGeometry(0.029, 0.006, 5, 10),
-      new THREE.MeshBasicMaterial({ color: 0xff451f })
-    );
-    rAccent.rotation.y = Math.PI / 2 - 0.35;
-    rAccent.position.set(0.128, 0.110, -0.032);
-    head.add(rAccent);
   }
 
-  // Bouncer tactical vest + crisp back badge attached to chest bone (matte toon!)
+  // Bouncer tactical vest + crisp back badge attached to chest bone (matte gritty Phong)
   if (isBouncer) {
-    const vestMat = new THREE.MeshToonMaterial({ color: 0x1a1d22, gradientMap: toonGrad });
+    const vestMat = new THREE.MeshPhongMaterial({ color: 0x15171b, specular: 0x202428, shininess: 10 });
     const vest = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.27), vestMat);
     vest.position.set(0, 0.04, 0);
     chest.add(vest);
     const backBadge = new THREE.Mesh(
       new THREE.PlaneGeometry(0.32, 0.06),
-      new THREE.MeshBasicMaterial({ color: 0xdcd6cb })
+      new THREE.MeshBasicMaterial({ color: 0xcac4b8 })
     );
     backBadge.rotation.y = Math.PI;
     backBadge.position.set(0, 0.09, -0.14);
@@ -1520,22 +1532,27 @@ export function createDJAvatar(textures) {
     contactAOTex: textures.contactAO,
   });
 
+  const basePos = new THREE.Vector3(0, 1.0, -6.35);
   let blindTimer = 0;
-  let djMode = "dance_crowd"; // dance_crowd | dance_back | lever_pull | mixing
-  let currentDance = "ebm_stomp";
-  let modeTimer = 4.6;
+  let djMode = "pace_dance"; // pace_dance | lever_pull | mixing
+  let modeTimer = 5.4;
   let leverActionTimer = 0;
   let leverPos = 0.56;    // 0 = pulled back (idle/breakdown), 1 = slammed forward (afterburner/drop)
   let leverTarget = 0.56;
   let currentYaw = 0;
-  let crowdYawBias = 0;
-  let backYawBias = Math.PI + 0.24;
-  let djDirSign = 1;
-  let djSeed = 1.7;
-  let lastDjBpm = 120;
+  let paceAngle = 0.25;
+  let paceDir = 1;        // +1 / -1 circular pacing direction around booth deck
+  let pumpVariant = 0;    // 0 = double-arm chest pump | 1 = alternating piston pump | 2 = crowd pump + cue hand
   let prevIsDrop = false;
   let prevEqKill = false;
-  let danceStanceBackZ = 0;
+  let curPosX = 0;
+  let curPosZ = -0.34;
+
+  function setBasePosition(vec) {
+    if (!vec) return;
+    basePos.copy(vec);
+    rig.root.position.set(basePos.x + curPosX, basePos.y, basePos.z + curPosZ);
+  }
 
   function triggerBlind(dur = 2.5) {
     blindTimer = Math.max(blindTimer, dur);
@@ -1543,26 +1560,28 @@ export function createDJAvatar(textures) {
 
   function reset() {
     blindTimer = 0;
-    djMode = "dance_crowd";
-    currentDance = pickNextDance("dj", "", lastDjBpm, false);
-    modeTimer = 4.2 + Math.random() * 2.4;
+    djMode = "pace_dance";
+    modeTimer = 5.2 + Math.random() * 3.0;
     leverActionTimer = 0;
     leverPos = 0.56;
     leverTarget = 0.56;
     currentYaw = 0;
-    crowdYawBias = 0;
-    backYawBias = Math.PI + (Math.random() < 0.5 ? 0.26 : -0.26);
-    rig.root.rotation.y = 0;
+    paceAngle = 0.2;
+    paceDir = Math.random() < 0.5 ? 1 : -1;
+    pumpVariant = 0;
     prevIsDrop = false;
     prevEqKill = false;
-    danceStanceBackZ = 0;
+    curPosX = Math.sin(paceAngle) * 0.68;
+    curPosZ = 0.14 + Math.cos(paceAngle) * 0.18;
+    rig.root.position.set(basePos.x + curPosX, basePos.y, basePos.z + curPosZ);
+    rig.root.rotation.y = 0;
     if (rig.bodyMesh?.material?.emissive) {
-      rig.bodyMesh.material.emissive.setHex(0x13171d);
-      rig.bodyMesh.material.emissiveIntensity = 0.42;
+      rig.bodyMesh.material.emissive.setHex(0x0b0c0e);
+      rig.bodyMesh.material.emissiveIntensity = 0.34;
     }
     if (rig.extrasMesh?.material?.emissive) {
-      rig.extrasMesh.material.emissive.setHex(0x13171d);
-      rig.extrasMesh.material.emissiveIntensity = 0.42;
+      rig.extrasMesh.material.emissive.setHex(0x0b0c0e);
+      rig.extrasMesh.material.emissiveIntensity = 0.34;
     }
   }
 
@@ -1571,6 +1590,140 @@ export function createDJAvatar(textures) {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     return cur + diff * alpha;
+  }
+
+  /**
+   * Custom circular-pacing DJ dance favoring rhythmic arm-pumping & heavy bobbing head!
+   * Forest paces continuously in a circle behind the console without ever turning his back.
+   */
+  function sampleDjPacePumpPose(beatFloat, energy, isDrop, variant, pDir, rusherAlert, elapsedSec) {
+    const ph = ((beatFloat % 1) + 1) % 1;
+    const kickDrop = (bf) => {
+      const p = ((bf % 1) + 1) % 1;
+      if (p < 0.09) return Math.sin((p / 0.09) * (Math.PI * 0.5));
+      const t = (p - 0.09) / 0.62;
+      return t >= 1 ? 0 : Math.pow(Math.cos(t * Math.PI * 0.5), 1.6);
+    };
+    const kd = kickDrop(beatFloat);
+    const kdS = kickDrop(beatFloat - 0.05);
+    const kdH = kickDrop(beatFloat - 0.13);
+    const b = beatFloat * Math.PI * 2;
+    const h = beatFloat * Math.PI;
+    const bar = beatFloat * Math.PI * 0.5;
+    const ph2 = ((beatFloat % 2) + 2) % 2;
+    const snare = ph2 >= 0.90 && ph2 <= 1.65 ? kickDrop(ph2 - 1.0) : 0;
+    const drive = (0.88 + energy * 0.25) * (isDrop ? 1.18 : 1.0);
+
+    // Rhythmic walking/pacing stride synchronized to the beat so feet step cleanly around the circle!
+    const stride = Math.sin(h);
+    const strideC = Math.cos(h);
+    const lLift = Math.pow(Math.max(0, stride), 1.2);
+    const rLift = Math.pow(Math.max(0, -stride), 1.2);
+    const kneeBase = 0.16 + kd * 0.24 * drive;
+
+    // Arm-pumping choreography (3 organic variants, heavy rhythm, fists pumping chest-to-waist)
+    let lShRx, lShRy, lShRz, lElRx, lElRy, lElRz, lWrRx;
+    let rShRx, rShRy, rShRz, rElRx, rElRy, rElRz, rWrRx;
+
+    if (variant === 0) {
+      // Double-arm hyped EBM/techno fist-pump right on every kick & snare!
+      const pump = kd * 0.44 * drive + snare * 0.16;
+      lShRx = -0.34 - pump * 0.72 + Math.sin(b) * 0.08;
+      rShRx = -0.34 - pump * 0.72 - Math.sin(b) * 0.08;
+      lShRy = 0.12;
+      rShRy = -0.12;
+      lShRz = -0.18 - kd * 0.10;
+      rShRz = 0.18 + kd * 0.10;
+      lElRx = -1.32 + kd * 0.48 - snare * 0.18;
+      rElRx = -1.32 + kd * 0.48 - snare * 0.18;
+      lElRy = 0.18;
+      rElRy = -0.18;
+      lElRz = 0.10;
+      rElRz = -0.10;
+      lWrRx = -0.18 + kd * 0.36;
+      rWrRx = -0.18 + kd * 0.36;
+    } else if (variant === 1) {
+      // Alternating left/right driving piston arm-pumps matching his circular pacing stride!
+      const altL = Math.max(0, Math.sin(h + 0.2)) * drive;
+      const altR = Math.max(0, -Math.sin(h + 0.2)) * drive;
+      lShRx = -0.26 - altL * 0.56 - kd * 0.18;
+      rShRx = -0.26 - altR * 0.56 - kd * 0.18;
+      lShRy = 0.10 + altL * 0.12;
+      rShRy = -0.10 - altR * 0.12;
+      lShRz = -0.16 - altL * 0.08;
+      rShRz = 0.16 + altR * 0.08;
+      lElRx = -1.16 - altL * 0.34 + kd * 0.30;
+      rElRx = -1.16 - altR * 0.34 + kd * 0.30;
+      lElRy = 0.16 * stride;
+      rElRy = 0.16 * stride;
+      lElRz = 0.08;
+      rElRz = -0.08;
+      lWrRx = -0.14 + altL * 0.34;
+      rWrRx = -0.14 + altR * 0.34;
+    } else {
+      // Lead-arm rhythmic crowd pump + off-hand cueing/low-pumping on the pocket!
+      const leadPump = kd * 0.54 * drive + snare * 0.14;
+      const offPump = snare * 0.34 * drive;
+      rShRx = -0.46 - leadPump * 0.68;
+      rShRy = -0.12;
+      rShRz = 0.20 + kd * 0.12;
+      rElRx = -1.26 + kd * 0.52;
+      rElRy = -0.14;
+      rElRz = -0.08;
+      rWrRx = -0.20 + kd * 0.40;
+
+      lShRx = -0.30 - offPump * 0.55 - kd * 0.12;
+      lShRy = 0.14;
+      lShRz = -0.16 - offPump * 0.08;
+      lElRx = -1.28 + offPump * 0.35;
+      lElRy = 0.20;
+      lElRz = 0.10;
+      lWrRx = -0.12 + offPump * 0.28;
+    }
+
+    // Clamp shoulders cleanly so arms pump with force below overhead height (never blocks sightlines!)
+    lShRx = Math.max(-0.96, lShRx);
+    rShRx = Math.max(-0.96, rShRx);
+
+    return {
+      rootX: 0,
+      rootZ: 0,
+      jumpY: 0,
+      rootYaw: 0,
+      hipsRx: 0.05 + kd * 0.12 * drive,
+      hipsRy: -strideC * 0.14 * pDir,
+      hipsRz: stride * 0.08,
+      spineRx: 0.10 + kdS * 0.13 * drive,
+      spineRy: stride * 0.12,
+      spineRz: -stride * 0.06,
+      chestRx: 0.06 + kdS * 0.12 * drive,
+      chestRy: stride * 0.20 * (variant === 1 ? 1.3 : 0.85),
+      chestRz: strideC * 0.07,
+      // Strong, unmistakable beat-locked head bobbing!
+      neckRx: 0.06 + kdS * 0.16 * drive,
+      neckRy: 0,
+      neckRz: stride * 0.05,
+      headRx: 0.04 + kdH * (isDrop ? 0.42 : 0.34) * drive - Math.max(0, ph - 0.55) * 0.14,
+      headRy: rusherAlert > 0.25
+        ? Math.sin(elapsedSec * 4.5) * 0.42
+        : Math.sin(bar) * 0.24 - stride * 0.08,
+      headRz: -stride * 0.07,
+      lShRx, lShRy, lShRz, lElRx, lElRy, lElRz, lWrRx, lWrRy: 0, lWrRz: 0,
+      rShRx, rShRy, rShRz, rElRx, rElRy, rElRz, rWrRx, rWrRy: 0, rWrRz: 0,
+      lHipRx: -kneeBase * 0.52 - lLift * 0.34 + rLift * 0.16,
+      lHipRy: -0.08,
+      lHipRz: -0.05,
+      lKneeRx: kneeBase + lLift * 0.52,
+      lAnkRx: lLift > 0.18 ? lLift * 0.30 : null,
+      lAnkRy: 0,
+      rHipRx: -kneeBase * 0.52 - rLift * 0.34 + lLift * 0.16,
+      rHipRy: 0.08,
+      rHipRz: 0.05,
+      rKneeRx: kneeBase + rLift * 0.52,
+      rAnkRx: rLift > 0.18 ? rLift * 0.30 : null,
+      rAnkRy: 0,
+      isGrounded: true,
+    };
   }
 
   function update(audioState, elapsedSec, rusherAlert = 0, dt = 0.016, lowStrobe = false, opts = {}) {
@@ -1631,18 +1784,12 @@ export function createDJAvatar(textures) {
     }
 
     if (rig.bodyMesh?.material?.emissive) {
-      rig.bodyMesh.material.emissive.setHex(0x13171d);
-      rig.bodyMesh.material.emissiveIntensity = 0.42;
+      rig.bodyMesh.material.emissive.setHex(0x0b0c0e);
+      rig.bodyMesh.material.emissiveIntensity = 0.34;
     }
     if (rig.extrasMesh?.material?.emissive) {
-      rig.extrasMesh.material.emissive.setHex(0x13171d);
-      rig.extrasMesh.material.emissiveIntensity = 0.42;
-    }
-
-    // Re-pick dance style if tempo shifts significantly
-    if (Math.abs(bpm - lastDjBpm) >= 8) {
-      lastDjBpm = bpm;
-      currentDance = pickNextDance("dj", currentDance, bpm, isDrop);
+      rig.extrasMesh.material.emissive.setHex(0x0b0c0e);
+      rig.extrasMesh.material.emissiveIntensity = 0.34;
     }
 
     const activeTransition = Boolean(isTransitioning || audioState.crossfadeActive || eqKill || usbHijack > 0.25);
@@ -1652,11 +1799,11 @@ export function createDJAvatar(textures) {
       if (isDrop && !prevIsDrop) {
         djMode = "lever_pull";
         leverTarget = 0.98;
-        leverActionTimer = 1.75;
+        leverActionTimer = 1.65;
       } else if (!isDrop && prevIsDrop) {
         djMode = "lever_pull";
         leverTarget = 0.22;
-        leverActionTimer = 1.55;
+        leverActionTimer = 1.45;
       }
     }
     if (eqKill && !prevEqKill) {
@@ -1670,52 +1817,36 @@ export function createDJAvatar(textures) {
     if (activeTransition) {
       djMode = "mixing";
       if (audioState.crossfadeActive) {
-        // Ride the throttle forward smoothly across the track transition!
         leverTarget = 0.35 + 0.60 * (0.5 + 0.5 * Math.sin(elapsedSec * 1.4));
       } else if (eqKill) {
         leverTarget = 0.05;
       }
     } else if (djMode === "mixing") {
-      // Transition finished -> immediately drop back into dancing!
-      djMode = Math.random() < 0.38 ? "dance_back" : "dance_crowd";
-      currentDance = pickNextDance("dj", currentDance, bpm, isDrop);
-      modeTimer = 4.8 + Math.random() * 4.5;
-      crowdYawBias = (Math.random() - 0.5) * 0.44;
-      backYawBias = Math.PI + (Math.random() - 0.5) * 0.88;
-      djDirSign = Math.random() < 0.5 ? 1 : -1;
+      djMode = "pace_dance";
+      pumpVariant = (pumpVariant + 1 + Math.floor(Math.random() * 2)) % 3;
+      modeTimer = 5.4 + Math.random() * 4.2;
     } else if (djMode === "lever_pull") {
       leverActionTimer -= dt;
       if (leverActionTimer <= 0) {
-        // After slamming/pulling the military throttle, drop right back into dancing!
-        djMode = Math.random() < 0.44 ? "dance_back" : "dance_crowd";
-        currentDance = pickNextDance("dj", currentDance, bpm, isDrop);
-        modeTimer = 4.6 + Math.random() * 5.2;
-        crowdYawBias = (Math.random() - 0.5) * 0.46;
-        backYawBias = Math.PI + (Math.random() - 0.5) * 0.92;
-        djDirSign = Math.random() < 0.5 ? 1 : -1;
+        djMode = "pace_dance";
+        pumpVariant = (pumpVariant + 1) % 3;
+        modeTimer = 5.6 + Math.random() * 4.6;
       }
     } else {
       modeTimer -= dt;
       if (modeTimer <= 0) {
         const roll = Math.random();
-        if (roll < 0.24) {
-          // Periodically step back to the console to push/pull the military throttle lever!
+        if (roll < 0.20) {
+          // Step back up to console to work the military throttle lever!
           djMode = "lever_pull";
           leverTarget = leverPos > 0.55 ? (0.14 + Math.random() * 0.22) : (0.76 + Math.random() * 0.24);
-          leverActionTimer = 1.65 + Math.random() * 0.65;
-        } else if ((djMode === "dance_crowd" && roll < 0.72) || (djMode === "dance_back" && roll < 0.42)) {
-          // Turn his back to the crowd while dancing (~35-42% of non-transition time!)
-          djMode = "dance_back";
-          backYawBias = Math.PI + (Math.random() - 0.5) * 0.92;
-          currentDance = pickNextDance("dj", currentDance, bpm, isDrop);
-          modeTimer = 4.8 + Math.random() * 5.4;
-          djDirSign = Math.random() < 0.5 ? 1 : -1;
+          leverActionTimer = 1.55 + Math.random() * 0.55;
         } else {
-          djMode = "dance_crowd";
-          crowdYawBias = (Math.random() - 0.5) * 0.50;
-          currentDance = pickNextDance("dj", currentDance, bpm, isDrop);
-          modeTimer = 4.8 + Math.random() * 5.2;
-          djDirSign = Math.random() < 0.5 ? 1 : -1;
+          // Stay pacing & arm-pumping in a circle; switch pump groove / occasionally reverse circle!
+          djMode = "pace_dance";
+          pumpVariant = (pumpVariant + 1 + (Math.random() < 0.4 ? 1 : 0)) % 3;
+          if (Math.random() < 0.32) paceDir *= -1;
+          modeTimer = 5.0 + Math.random() * 4.4;
         }
       }
     }
@@ -1725,21 +1856,27 @@ export function createDJAvatar(textures) {
     leverPos += (leverTarget - leverPos) * (1 - Math.exp(-leverRate * dt));
 
     const poseBlend = 1 - Math.exp(-11.5 * dt);
+    const posBlend = 1 - Math.exp(-4.8 * dt);
 
     if (djMode === "mixing" || djMode === "lever_pull") {
-      // Face console cleanly when actively mixing a transition or working the cockpit throttle lever
+      // Smoothly step up to the console center when actively mixing or working the cockpit throttle lever
+      const goalX = djMode === "lever_pull" ? 0.14 : 0.0;
+      const goalZ = 0.24;
+      curPosX += (goalX - curPosX) * posBlend;
+      curPosZ += (goalZ - curPosZ) * posBlend;
+      rig.root.position.set(basePos.x + curPosX, basePos.y, basePos.z + curPosZ);
+
       const targetYaw = djMode === "lever_pull" ? 0.14 : 0.0;
       currentYaw = lerpAngle(currentYaw, targetYaw, 1 - Math.exp(-7.0 * dt));
       rig.root.rotation.y = currentYaw;
-      danceStanceBackZ += (0 - danceStanceBackZ) * (1 - Math.exp(-7 * dt));
 
       const lerpB = (cur, tgt) => cur + (tgt - cur) * poseBlend;
       const leverReach = djMode === "lever_pull" || audioState.crossfadeActive || eqKill;
-      const forwardPush = leverPos; // 0 = pulled back, 1 = pushed forward
+      const forwardPush = leverPos;
 
       hips.position.y = lerpB(hips.position.y, rig.baseBodyY - kickDip * (isDrop ? 0.062 : 0.042));
-      hips.position.x = lerpB(hips.position.x, leverReach ? 0.13 + Math.sin(h) * 0.025 : Math.sin(h) * 0.035);
-      hips.position.z = lerpB(hips.position.z, leverReach ? 0.08 + forwardPush * 0.06 : 0.02);
+      hips.position.x = lerpB(hips.position.x, Math.sin(h) * 0.03);
+      hips.position.z = lerpB(hips.position.z, leverReach ? 0.05 + forwardPush * 0.05 : 0.02);
       hips.rotation.x = lerpB(hips.rotation.x, 0.04 + kickDip * 0.06);
       hips.rotation.y = lerpB(hips.rotation.y, leverReach ? 0.12 : Math.sin(h * 0.5) * 0.10);
       hips.rotation.z = lerpB(hips.rotation.z, Math.sin(h) * 0.04);
@@ -1752,17 +1889,17 @@ export function createDJAvatar(textures) {
       chest.rotation.y = lerpB(chest.rotation.y, leverReach ? 0.14 : Math.sin(h * 0.5) * 0.14);
       chest.rotation.z = lerpB(chest.rotation.z, Math.sin(h) * 0.04);
 
-      neck.rotation.x = lerpB(neck.rotation.x, 0.08 + kickDip * 0.08);
+      neck.rotation.x = lerpB(neck.rotation.x, 0.08 + kickDip * 0.12);
       neck.rotation.y = lerpB(neck.rotation.y, 0);
       neck.rotation.z = lerpB(neck.rotation.z, 0);
-      head.rotation.x = lerpB(head.rotation.x, 0.10 + kickDip * (isDrop ? 0.24 : 0.16));
+      head.rotation.x = lerpB(head.rotation.x, 0.10 + kickDip * (isDrop ? 0.32 : 0.22));
       head.rotation.y = lerpB(
         head.rotation.y,
         rusherAlert > 0.2
           ? Math.sin(elapsedSec * 4.2) * 0.42
           : leverReach
-            ? 0.22 + Math.sin(h) * 0.08
-            : Math.sin(barPhase * Math.PI * 2) * 0.34
+            ? 0.20 + Math.sin(h) * 0.08
+            : Math.sin(barPhase * Math.PI * 2) * 0.30
       );
       head.rotation.z = lerpB(head.rotation.z, 0);
 
@@ -1777,7 +1914,6 @@ export function createDJAvatar(textures) {
       rKnee.rotation.x = lerpB(rKnee.rotation.x, kickDip * 0.36);
       rAnkle.rotation.x = lerpB(rAnkle.rotation.x, -kickDip * 0.16);
 
-      // Left bone (-X, screen-right): cue headphone monitor or tweak right CDJ / EQ knobs
       const cueing = djMode === "mixing" && (bar % 4) >= 2;
       if (cueing) {
         lShoulder.rotation.x = lerpB(lShoulder.rotation.x, -1.52);
@@ -1788,16 +1924,15 @@ export function createDJAvatar(textures) {
         lElbow.rotation.z = lerpB(lElbow.rotation.z, 0);
         lWrist.rotation.x = lerpB(lWrist.rotation.x, 0.15);
       } else {
-        lShoulder.rotation.x = lerpB(lShoulder.rotation.x, djMode === "lever_pull" ? -0.42 - kickDip * 0.14 : -0.84 - Math.sin(b) * 0.10);
+        lShoulder.rotation.x = lerpB(lShoulder.rotation.x, djMode === "lever_pull" ? -0.46 - kickDip * 0.22 : -0.84 - Math.sin(b) * 0.10);
         lShoulder.rotation.y = lerpB(lShoulder.rotation.y, 0);
-        lShoulder.rotation.z = lerpB(lShoulder.rotation.z, djMode === "lever_pull" ? -0.22 : -0.16);
-        lElbow.rotation.x = lerpB(lElbow.rotation.x, djMode === "lever_pull" ? -1.04 : -0.96 + Math.cos(b) * 0.16);
+        lShoulder.rotation.z = lerpB(lShoulder.rotation.z, djMode === "lever_pull" ? -0.20 : -0.16);
+        lElbow.rotation.x = lerpB(lElbow.rotation.x, djMode === "lever_pull" ? -1.16 + kickDip * 0.28 : -0.96 + Math.cos(b) * 0.16);
         lElbow.rotation.y = lerpB(lElbow.rotation.y, 0);
         lElbow.rotation.z = lerpB(lElbow.rotation.z, 0);
         lWrist.rotation.x = lerpB(lWrist.rotation.x, Math.sin(b) * 0.16);
       }
 
-      // Right bone (+X, screen-left): physically grips & shoves/pulls the military throttle lever!
       if (leverReach) {
         rShoulder.rotation.x = lerpB(rShoulder.rotation.x, -0.78 - forwardPush * 0.56);
         rShoulder.rotation.y = lerpB(rShoulder.rotation.y, -0.06);
@@ -1818,42 +1953,43 @@ export function createDJAvatar(textures) {
       return;
     }
 
-    // --- NON-TRANSITION: DJ FOREST IS DANCING BEHIND THE BOOTH! ---
-    const pose = sampleDancePose(currentDance, beatFloat, Math.max(0.65, energy), isDrop, {
-      dirSign: djDirSign,
-      grooveEnergy: isDrop ? 1.16 : 1.04,
-      seed: djSeed,
-      bpm,
-    });
+    // --- NON-TRANSITION: DJ FOREST PACES IN A CIRCLE WHILE ARM-PUMPING & HEAD-BOBBING! ---
+    // Advance circular orbit cleanly in time with the tempo (~12 beats per full lap around the booth!)
+    const angSpeed = paceDir * (bpm / 60) * (Math.PI * 2 / 12.0) * (isDrop ? 1.15 : 1.0);
+    paceAngle += angSpeed * dt;
 
-    // Keep DJ neatly centered behind console desk so arms/body never clip the hardware
-    pose.rootX *= 0.62;
-    const isBackToCrowd = djMode === "dance_back";
-    const targetBackZ = isBackToCrowd ? -0.14 : -0.06;
-    danceStanceBackZ += (targetBackZ - danceStanceBackZ) * (1 - Math.exp(-5.0 * dt));
-    pose.rootZ = pose.rootZ * 0.45 + danceStanceBackZ;
+    // Wide circular/oval pacing loop framed right behind the decks (z ~ -6.39..-6.03, fully visible above HUD!)
+    const radX = 0.72;
+    const radZ = 0.18;
+    const circleCenterZ = 0.14;
+    const goalX = Math.sin(paceAngle) * radX;
+    const goalZ = circleCenterZ + Math.cos(paceAngle) * radZ;
+    curPosX += (goalX - curPosX) * posBlend;
+    curPosZ += (goalZ - curPosZ) * posBlend;
+    rig.root.position.set(basePos.x + curPosX, basePos.y, basePos.z + curPosZ);
 
-    // Smoothly turn back to crowd (~35-42% of non-transition time) or groove facing crowd!
-    const baseTargetYaw = isBackToCrowd ? backYawBias : crowdYawBias;
-    const targetYaw = baseTargetYaw + (pose.rootYaw || 0) * 0.65;
-    currentYaw = lerpAngle(currentYaw, targetYaw, 1 - Math.exp(-4.8 * dt));
+    // Lean/angle naturally along the circular pacing path while ALWAYS staying oriented toward the crowd & decks (never turning his back!)
+    const tangentX = Math.cos(paceAngle) * radX * paceDir;
+    const targetYaw = Math.max(-0.46, Math.min(0.46, tangentX * 0.65));
+    currentYaw = lerpAngle(currentYaw, targetYaw, 1 - Math.exp(-5.4 * dt));
     rig.root.rotation.y = currentYaw;
 
-    // Slight booth-friendly arm clearance when facing forward toward mixer console
-    if (!isBackToCrowd) {
-      pose.lShRx = Math.max(-0.68, pose.lShRx);
-      pose.rShRx = Math.max(-0.68, pose.rShRx);
-    }
-    if (rusherAlert > 0.25 && !isBackToCrowd) {
-      pose.headRy = Math.sin(elapsedSec * 4.5) * 0.45;
-    }
-
+    const pose = sampleDjPacePumpPose(
+      beatFloat,
+      Math.max(0.65, energy),
+      isDrop,
+      pumpVariant,
+      paceDir,
+      rusherAlert,
+      elapsedSec
+    );
     applyPose(rig, pose, poseBlend);
   }
 
   return {
     rig,
     update,
+    setBasePosition,
     triggerBlind,
     reset,
     isBlinded: () => blindTimer > 0,
@@ -1863,7 +1999,7 @@ export function createDJAvatar(textures) {
       leverTarget,
       djMode,
       isLeverActive: djMode === "lever_pull" || djMode === "mixing",
-      isBackToCrowd: djMode === "dance_back",
+      isBackToCrowd: false,
     }),
   };
 }
@@ -1998,9 +2134,10 @@ export function createCrowdDancer(id, textures) {
   phoneGroup.add(phoneGlow);
   const flashBulb = new THREE.Mesh(
     new THREE.SphereGeometry(0.19, 6, 6),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: false })
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false })
   );
   flashBulb.position.z = 0.06;
+  flashBulb.visible = false;
   phoneGroup.add(flashBulb);
   phoneGroup.position.set(0, -0.09, 0.06);
   phoneGroup.visible = false;
@@ -2079,19 +2216,22 @@ export function createCrowdDancer(id, textures) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.56, 20), ringMat);
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.048;
+  ring.visible = false;
   rig.root.add(ring);
 
-  // Angular MGS alert chevron (fog: false so urgent rushers slice cleanly through haze!)
+  // Angular MGS alert chevron (depthWrite: false + hidden when unused so depth outlines never pick up invisible cones!)
   const markerMat = new THREE.MeshBasicMaterial({
     color: 0xff3614,
     transparent: true,
     opacity: 0,
     depthTest: true,
+    depthWrite: false,
     fog: false,
   });
   const marker = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.28, 4), markerMat);
   marker.rotation.x = Math.PI;
   marker.position.y = 2.52;
+  marker.visible = false;
   rig.root.add(marker);
 
   // Strobe flash impact halo
@@ -2104,6 +2244,7 @@ export function createCrowdDancer(id, textures) {
   });
   const hitHalo = new THREE.Mesh(new THREE.SphereGeometry(0.68, 8, 8), hitHaloMat);
   hitHalo.position.y = 1.25;
+  hitHalo.visible = false;
   rig.root.add(hitHalo);
 
   // Subtle pulsing `)))` sound-wave sprites emerging from talker's mouth when loudly yapping

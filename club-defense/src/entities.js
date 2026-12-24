@@ -1983,8 +1983,8 @@ export function createClubEntities(scene, textures, callbacks) {
 
     for (const d of dancers) {
       const rig = d.avatar.rig;
-      // Default calm matte crowd baseline — offenders override with crisp silhouette rim lift!
-      _setEmissive(rig, 0x0b0f13, 0.42);
+      // Default dark-warehouse matte crowd baseline — offenders override with crisp silhouette rim lift!
+      _setEmissive(rig, 0x050607, 0.24);
 
       // Apply knockback impulse (e.g. Deck Rusher pushed backward off barrier)
       if (d.knockbackTimer > 0) {
@@ -2004,8 +2004,10 @@ export function createClubEntities(scene, textures, callbacks) {
       if (d.hitHaloTimer > 0) {
         d.hitHaloTimer = Math.max(0, d.hitHaloTimer - dt);
         d.avatar.hitHaloMat.opacity = (d.hitHaloTimer / 0.45) * 0.88;
+        d.avatar.hitHalo.visible = d.avatar.hitHaloMat.opacity > 0.01;
       } else {
         d.avatar.hitHaloMat.opacity = 0;
+        d.avatar.hitHalo.visible = false;
       }
 
       if (d.state === "gone") {
@@ -2018,7 +2020,9 @@ export function createClubEntities(scene, textures, callbacks) {
       }
 
       d.avatar.ringMat.opacity = 0;
+      d.avatar.ring.visible = false;
       d.avatar.markerMat.opacity = 0;
+      d.avatar.marker.visible = false;
       d.avatar.yapWaveA.visible = false;
       d.avatar.yapWaveB.visible = false;
       d.avatar.shadesArmor.visible = false;
@@ -2038,6 +2042,7 @@ export function createClubEntities(scene, textures, callbacks) {
       if (!d.phoneCharging) {
         d.avatar.flashBulb.material.opacity = Math.max(0, d.avatar.flashBulb.material.opacity - dt * 6);
         d.avatar.flashBulb.scale.setScalar(1);
+        d.avatar.flashBulb.visible = d.avatar.flashBulb.material.opacity > 0.01;
       }
 
       if (d.state === "dancing") {
@@ -2090,6 +2095,7 @@ export function createClubEntities(scene, textures, callbacks) {
         if (d.gatekeepSupportGlow > 0.05) {
           d.avatar.ringMat.color.setHex(0xeef6ff);
           d.avatar.ringMat.opacity = Math.min(0.45, d.gatekeepSupportGlow * 0.45);
+          d.avatar.ring.visible = true;
         }
         continue;
       }
@@ -2116,6 +2122,7 @@ export function createClubEntities(scene, textures, callbacks) {
         if (flood) {
           d.avatar.ringMat.color.setHex(0xff7799);
           d.avatar.ringMat.opacity = 0.55;
+          d.avatar.ring.visible = true;
         }
         continue;
       }
@@ -2149,9 +2156,11 @@ export function createClubEntities(scene, textures, callbacks) {
             d.avatar.ringMat.color.setHex(0xff2052);
           }
           d.avatar.ringMat.opacity = 0.92 * fade;
+          d.avatar.ring.visible = d.avatar.ringMat.opacity > 0.01;
         } else {
           d.avatar.ringMat.color.setHex(d.dispatchedTarget ? 0x38f0ff : 0xffffff);
           d.avatar.ringMat.opacity = (d.dispatchedTarget ? 0.85 : 0.55) * Math.max(0.25, Math.sin(elapsedSec * 22) * 0.5 + 0.5);
+          d.avatar.ring.visible = true;
         }
         applyPose(rig, sampleSpecialPose("blinded", elapsedSec, d.id), 0.3);
         if (d.stateTimer <= 0 && !bouncerState.queue.includes(d.id) && bouncerState.targetId !== d.id) {
@@ -2165,6 +2174,7 @@ export function createClubEntities(scene, textures, callbacks) {
         d.stateTimer -= dt;
         d.avatar.ringMat.color.setHex(0xff3614);
         d.avatar.ringMat.opacity = 0.72;
+        d.avatar.ring.visible = true;
         applyPose(rig, sampleSpecialPose("blinded", elapsedSec, d.id), 0.25);
         if (d.stateTimer <= 0) d.state = "exiting";
         continue;
@@ -2192,6 +2202,7 @@ export function createClubEntities(scene, textures, callbacks) {
       if (d.state === "escorted") {
         d.avatar.ringMat.color.setHex(0xf4efe8);
         d.avatar.ringMat.opacity = 0.4;
+        d.avatar.ring.visible = true;
         applyPose(rig, sampleSpecialPose("escorted", elapsedSec, d.id), 0.28);
         continue;
       }
@@ -2351,6 +2362,7 @@ export function createClubEntities(scene, textures, callbacks) {
         const showMarker = (hex, opacity, yPos, scale = 0.85) => {
           d.avatar.markerMat.color.setHex(hex);
           d.avatar.markerMat.opacity = opacity;
+          d.avatar.marker.visible = opacity > 0.01;
           d.avatar.marker.rotation.y = elapsedSec * 3.4;
           d.avatar.marker.position.y = yPos + Math.sin(elapsedSec * 6.5 + d.id) * 0.08;
           d.avatar.marker.scale.setScalar(scale);
@@ -2384,6 +2396,7 @@ export function createClubEntities(scene, textures, callbacks) {
           const revealOp = flood ? 0.88 : Math.min(0.88, 0.36 + zoomAlpha * 0.56);
           d.avatar.ringMat.opacity = Math.max(d.avatar.ringMat.opacity, revealOp * pulse);
         }
+        d.avatar.ring.visible = d.avatar.ringMat.opacity > 0.01;
 
         // If lured by a landed Floor Score baggie, walk straight to it and huddle hunched down!
         if (activeLure) {
@@ -2417,6 +2430,7 @@ export function createClubEntities(scene, textures, callbacks) {
           rig.root.rotation.y = Math.atan2(activeLure.end.x - rig.root.position.x, activeLure.end.z - rig.root.position.z);
           d.avatar.ringMat.color.setHex(0xffffff);
           d.avatar.ringMat.opacity = Math.max(d.avatar.ringMat.opacity, 0.55 * pulse);
+          d.avatar.ring.visible = true;
           applyPose(rig, sampleSpecialPose("floor_score_huddle", elapsedSec, d.id), specBlend);
           continue;
         }
@@ -2519,6 +2533,7 @@ export function createClubEntities(scene, textures, callbacks) {
             d.avatar.flashBulb.material.color.setHex(chargeT > 0.7 ? 0xffffff : 0xbde8ff);
             d.avatar.flashBulb.material.opacity = (0.28 + chargeT * 0.64) * blink;
             d.avatar.flashBulb.scale.setScalar(0.65 + chargeT * 0.95);
+            d.avatar.flashBulb.visible = true;
           } else {
             d.phoneCharging = false;
           }
@@ -2529,6 +2544,7 @@ export function createClubEntities(scene, textures, callbacks) {
             d.avatar.flashBulb.material.color.setHex(0xffffff);
             d.avatar.flashBulb.material.opacity = 1.0;
             d.avatar.flashBulb.scale.setScalar(1.9);
+            d.avatar.flashBulb.visible = true;
             camFlashAlpha = Math.min(0.46, camFlashAlpha + 0.26);
             vibeDrainPerSec += 1.6 * picTakerDrainMult;
             callbacks.onCameraFlash?.();

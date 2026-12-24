@@ -189,10 +189,10 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 renderer.setPixelRatio(1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-const ps2 = createPS2Pipeline(renderer, 854);
+const ps2 = createPS2Pipeline(renderer, 880);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0c1114);
-scene.fog = new THREE.FogExp2(0x11181c, 0.036);
+scene.background = new THREE.Color(0x090b0a);
+scene.fog = new THREE.FogExp2(0x111412, 0.036);
 
 const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 110);
 camera.rotation.order = "YXZ";
@@ -204,7 +204,8 @@ let selectedVenueId = isVenueUnlocked(initialProg.lastVenueId, initialProg) ? in
 let activeVenue = getVenue(selectedVenueId);
 const club = buildClub(scene, textures, activeVenue);
 const dj = createDJAvatar(textures);
-dj.rig.root.position.copy(CLUB_BOUNDS.djPos);
+dj.setBasePosition(CLUB_BOUNDS.djPos);
+dj.reset();
 scene.add(dj.rig.root);
 
 const rifle = createStrobeRifle(scene, camera, textures);
@@ -411,7 +412,7 @@ function getCatwalkPose() {
 function applyVenue(venueId, repopulate = true) {
   activeVenue = getVenue(venueId);
   club.setVenue(activeVenue);
-  dj.rig.root.position.copy(CLUB_BOUNDS.djPos);
+  dj.setBasePosition(CLUB_BOUNDS.djPos);
   dj.reset();
   const maxCells = activeVenue.maxAmmo || 6;
   rifle.setMaxAmmo(maxCells);

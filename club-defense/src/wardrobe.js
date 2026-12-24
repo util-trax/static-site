@@ -79,17 +79,17 @@ function rgba(hex, a) {
   return `rgba(${r},${g},${b},${a})`;
 }
 
-// Slightly desaturated cinematic club skin tones (prevents glowing plastic-peach bloom!)
-const SKIN_TONES = ["#dec0aa", "#d0ad92", "#c09679", "#ae8265", "#996e54", "#825b44", "#6b4936", "#583c2d"];
+// Desaturated Silent Hill 2 / underground club human skin tones (zero plastic peach!)
+const SKIN_TONES = ["#cfb7a4", "#c2a38c", "#b48e76", "#a27b62", "#8e6952", "#795743", "#644636", "#52382b"];
 const HAIR_COLORS = [
-  ["#15120f", 5], ["#2a1c14", 5], ["#47301f", 4], ["#6b3f24", 2], ["#b99a67", 2.2],
-  ["#d9d1c1", 1.4], ["#8b867c", 0.6], ["#7c2c18", 0.9], ["#a85a74", 0.5], ["#283655", 0.4],
+  ["#12100e", 5.5], ["#231912", 5], ["#3c2a1c", 4], ["#5c3721", 2], ["#a38a60", 1.8],
+  ["#c2bbb0", 1.2], ["#76726a", 0.6], ["#682617", 0.8], ["#8c4f62", 0.4], ["#222d42", 0.4],
 ];
-const EYE_COLORS = ["#2a1a10", "#3a2818", "#4a5a3a", "#3a4a5a", "#1a1410", "#4a3a22"];
-const DARKS = ["#15161a", "#1c1d22", "#23252b", "#18191e", "#202026"];
-const MIDS = ["#3a3e46", "#4b4f58", "#5b5f68", "#2d3340", "#474a52"];
-const LIGHTS = ["#e6e0d6", "#d8d1c6", "#f0ebe2", "#c8c2b8"];
-const COLORS = ["#1e2838", "#4d1824", "#1b3a32", "#782028", "#a8afb8", "#2a3548", "#c8381a", "#3d2638", "#5a1e28", "#3e5566"];
+const EYE_COLORS = ["#281a12", "#3b2a1a", "#4b5c3e", "#3c4e60", "#181310", "#4d3c26"];
+const DARKS = ["#121316", "#18191d", "#1e2024", "#15161a", "#1b1c20"];
+const MIDS = ["#31343a", "#40444a", "#4d5056", "#272c34", "#3d4045"];
+const LIGHTS = ["#cbc5bb", "#beb8ae", "#d6d0c6", "#b2aca2"];
+const COLORS = ["#1a222d", "#421620", "#183029", "#641c23", "#8d9298", "#242d3b", "#a4331a", "#332230", "#4b1b23", "#344652"];
 
 function makePicker(rand) {
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
@@ -210,9 +210,9 @@ function makeLook(seed, gender) {
     tattoo: chance(0.34) ? pick(["l", "r", "both"]) : null,
     chestTattoo: !f && chance(0.46),
     gloves: chance(0.12),
-    glasses: chance(0.11),
+    glasses: chance(0.045),
     goggles: false,
-    neckPhones: chance(0.11),
+    neckPhones: chance(0.10),
     hat: null,
     facial: "none",
     makeup: null,
@@ -318,7 +318,7 @@ function makeLook(seed, gender) {
     look.hat = weighted([["beanie", 4.0], ["bucket", 3.5], ["cap", 2.5]]);
     look.hatColor = rand() < 0.6 ? pick(DARKS) : garment();
   }
-  if (!look.glasses && chance(0.11) && !["bucket", "cap"].includes(look.hat)) {
+  if (!look.glasses && chance(0.05) && !["bucket", "cap"].includes(look.hat)) {
     look.goggles = true;
   }
 
@@ -343,17 +343,17 @@ export function makeSpecialLook(kind) {
       gender: "m",
       build: "broad",
       bust: 0,
-      skin: "#b8957a",
+      skin: "#b29078",
       eye: "#2a1a10",
-      hairColor: "#281c14",
+      hairColor: "#241912",
       hair: "swept",
       top: "bomber",
-      topColor: "#111216", // True jet-black MA-1 bomber jacket
-      topAccent: "#ff451f",
+      topColor: "#17191d", // Standard matte black MA-1 bomber (reads cleanly in dark booth — zero gray/red!)
+      topAccent: "#181a1d",
       bottom: "cargo",
       bottomColor: "#141519",
       shoes: "combat",
-      shoeColor: "#111214",
+      shoeColor: "#0e0f11",
       legwear: "bare",
       print: "none",
       harness: false,
@@ -431,25 +431,43 @@ function makeRand(seedStr) {
   return mulberry32(h);
 }
 
-/** Soft baked fabric: top-lit gradient, back-center AO, cloth folds & seams. */
+/** Gritty Silent Hill 2 fabric shading: deep directional AO, worn creases, subtle grime & cloth weave. */
 function fabricShade(ctx, w, h, rand, opts = {}) {
   const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, "rgba(255,250,240,0.10)");
+  g.addColorStop(0, "rgba(235,230,220,0.08)");
   g.addColorStop(0.45, "rgba(0,0,0,0)");
-  g.addColorStop(1, "rgba(0,0,0,0.26)");
+  g.addColorStop(1, "rgba(0,0,0,0.34)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
   const s = ctx.createLinearGradient(0, 0, w, 0);
-  s.addColorStop(0, "rgba(0,0,0,0.24)");
-  s.addColorStop(0.2, "rgba(0,0,0,0.06)");
-  s.addColorStop(0.5, "rgba(255,255,255,0.05)");
-  s.addColorStop(0.8, "rgba(0,0,0,0.06)");
-  s.addColorStop(1, "rgba(0,0,0,0.24)");
+  s.addColorStop(0, "rgba(0,0,0,0.30)");
+  s.addColorStop(0.2, "rgba(0,0,0,0.09)");
+  s.addColorStop(0.5, "rgba(240,234,224,0.05)");
+  s.addColorStop(0.8, "rgba(0,0,0,0.09)");
+  s.addColorStop(1, "rgba(0,0,0,0.30)");
   ctx.fillStyle = s;
   ctx.fillRect(0, 0, w, h);
 
-  const folds = opts.folds ?? 10;
+  // Subtle fabric wear/grime blotches so garments look lived-in, never smooth plastic
+  for (let i = 0; i < 6; i++) {
+    const bx = rand() * w;
+    const by = (opts.foldTop ?? 0) + rand() * ((opts.foldBottom ?? h) - (opts.foldTop ?? 0));
+    const br = 6 + rand() * 14;
+    const bg = ctx.createRadialGradient(bx, by, 1, bx, by, br);
+    bg.addColorStop(0, rand() < 0.65 ? "rgba(0,0,0,0.16)" : "rgba(210,204,194,0.05)");
+    bg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = bg;
+    ctx.fillRect(bx - br, by - br, br * 2, br * 2);
+  }
+
+  // Fine woven cloth grain cross-lines
+  ctx.fillStyle = "rgba(0,0,0,0.055)";
+  for (let y = (opts.foldTop ?? 0); y < (opts.foldBottom ?? h); y += 3) {
+    ctx.fillRect(0, y, w, 1);
+  }
+
+  const folds = opts.folds ?? 12;
   ctx.lineCap = "round";
   for (let i = 0; i < folds; i++) {
     const x = rand() * w;
@@ -457,8 +475,8 @@ function fabricShade(ctx, w, h, rand, opts = {}) {
     const len = 6 + rand() * (opts.foldLen ?? 16);
     const tilt = (rand() - 0.5) * (opts.vertical ? 0.4 : 5);
     const vert = !!opts.vertical;
-    ctx.strokeStyle = "rgba(0,0,0,0.22)";
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "rgba(0,0,0,0.30)";
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     if (vert) {
       ctx.moveTo(x, y);
@@ -468,7 +486,7 @@ function fabricShade(ctx, w, h, rand, opts = {}) {
       ctx.quadraticCurveTo(x + len * 0.5, y + tilt, x + len, y + tilt * 0.4);
     }
     ctx.stroke();
-    ctx.strokeStyle = "rgba(255,248,236,0.09)";
+    ctx.strokeStyle = "rgba(235,228,216,0.075)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     if (vert) {
@@ -1202,48 +1220,46 @@ function paintJacketDetails(ctx, look, L, w, h, row, rand, printOnly) {
   if (printOnly) return;
   const hem = look.isDJ && top === "bomber" ? L.beltY + 0.015 : L.beltY - (top === "hoodie" ? 0.05 : 0.025);
   if (top === "bomber" || top === "windbreaker" || top === "hoodie") {
-    // High-contrast ribbed hem & knit collar (unmistakable MA-1 bomber cue!)
+    // Ribbed knit hem & collar (standard pure black MA-1 on DJ — zero gray bands or red stripes!)
     const hemH = look.isDJ ? 8 : 6;
-    ctx.fillStyle = shade(c, look.isDJ ? -0.45 : -0.25);
+    ctx.fillStyle = look.isDJ ? "#07080a" : shade(c, -0.25);
     ctx.fillRect(0, row(hem) - hemH, w, hemH);
-    ctx.fillStyle = look.isDJ ? "rgba(220,230,245,0.16)" : "rgba(0,0,0,0.25)";
+    ctx.fillStyle = look.isDJ ? "rgba(42,46,52,0.26)" : "rgba(0,0,0,0.25)";
     for (let x = 0; x < w; x += 2) ctx.fillRect(x, row(hem) - hemH, 1, hemH);
-    ctx.fillStyle = shade(c, -0.32);
+    ctx.fillStyle = look.isDJ ? "#07080a" : shade(c, -0.32);
     ctx.fillRect(0, 0, w, 5);
     if (top === "bomber") {
-      // Authentic rounded MA-1 flight jacket details: quilted horizontal seams, bloused hem ruching, soft satin wrap!
-      const yokeY = row(L.armpitY + 0.02);
-      ctx.fillStyle = "rgba(210,224,240,0.16)";
-      ctx.fillRect(0, yokeY, w, 1.5);
-      ctx.fillStyle = "rgba(0,0,0,0.52)";
-      ctx.fillRect(0, yokeY + 1.5, w, 1.5);
-      // Soft rounded barrel sheen across back and chest
-      const bSheen = ctx.createLinearGradient(0, 0, w, 0);
-      bSheen.addColorStop(0.0, "rgba(210,222,238,0.08)");
-      bSheen.addColorStop(0.14, "rgba(210,222,238,0.22)");
-      bSheen.addColorStop(0.30, "rgba(210,222,238,0.05)");
-      bSheen.addColorStop(0.50, "rgba(210,222,238,0.12)");
-      bSheen.addColorStop(0.70, "rgba(210,222,238,0.05)");
-      bSheen.addColorStop(0.86, "rgba(210,222,238,0.22)");
-      bSheen.addColorStop(1.0, "rgba(210,222,238,0.08)");
-      ctx.fillStyle = bSheen;
-      ctx.fillRect(0, 6, w, row(hem) - hemH - 8);
-      // Subtle horizontal bloused puff folds above the snug ribbed waist hem
-      for (let fy = row(L.waistY) - 4; fy < row(hem) - hemH - 2; fy += 7) {
-        ctx.fillStyle = "rgba(0,0,0,0.34)";
-        ctx.fillRect(0, fy, w, 1.6);
-        ctx.fillStyle = "rgba(220,232,248,0.11)";
-        ctx.fillRect(0, fy + 1.6, w, 1.2);
-      }
-      // Gathered rear vertical seam & ruching right above ribbed knit waistband
-      ctx.fillStyle = "rgba(255,255,255,0.14)";
-      ctx.fillRect(0, 5, 1.2, row(hem) - hemH - 5);
-      ctx.fillRect(w - 1.2, 5, 1.2, row(hem) - hemH - 5);
-      for (const rx of [6, 13, 20, w - 6, w - 13, w - 20]) {
-        ctx.fillStyle = "rgba(0,0,0,0.55)";
-        ctx.fillRect(rx, row(hem) - hemH - 11, 1.8, 11);
-        ctx.fillStyle = "rgba(220,232,248,0.14)";
-        ctx.fillRect(rx + 1.8, row(hem) - hemH - 11, 1, 9);
+      if (look.isDJ) {
+        // Standard matte-black MA-1 bomber: clean tonal black fabric folds & subtle stitching only!
+        const yokeY = row(L.armpitY + 0.02);
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.fillRect(0, yokeY, w, 1.5);
+        for (let fy = row(L.waistY) - 4; fy < row(hem) - hemH - 2; fy += 8) {
+          ctx.fillStyle = "rgba(0,0,0,0.34)";
+          ctx.fillRect(0, fy, w, 1.5);
+          ctx.fillStyle = "rgba(46,50,56,0.16)";
+          ctx.fillRect(0, fy + 1.5, w, 1.0);
+        }
+        for (const rx of [7, 15, w - 7, w - 15]) {
+          ctx.fillStyle = "rgba(0,0,0,0.45)";
+          ctx.fillRect(rx, row(hem) - hemH - 10, 1.6, 10);
+        }
+      } else {
+        const yokeY = row(L.armpitY + 0.02);
+        ctx.fillStyle = "rgba(180,186,192,0.08)";
+        ctx.fillRect(0, yokeY, w, 1.2);
+        ctx.fillStyle = "rgba(0,0,0,0.48)";
+        ctx.fillRect(0, yokeY + 1.2, w, 1.5);
+        for (let fy = row(L.waistY) - 4; fy < row(hem) - hemH - 2; fy += 7) {
+          ctx.fillStyle = "rgba(0,0,0,0.34)";
+          ctx.fillRect(0, fy, w, 1.6);
+          ctx.fillStyle = "rgba(180,188,196,0.07)";
+          ctx.fillRect(0, fy + 1.6, w, 1.0);
+        }
+        for (const rx of [6, 13, 20, w - 6, w - 13, w - 20]) {
+          ctx.fillStyle = "rgba(0,0,0,0.52)";
+          ctx.fillRect(rx, row(hem) - hemH - 11, 1.8, 11);
+        }
       }
     }
   }
@@ -1304,19 +1320,13 @@ function paintJacketDetails(ctx, look, L, w, h, row, rand, printOnly) {
     ctx.fillRect(0, row(hem) - 4, w, 4);
     return;
   }
-  // bomber / windbreaker zipper
-  ctx.fillStyle = "#111316";
-  ctx.fillRect(cx - 1, 0, 2, row(hem));
-  ctx.fillStyle = "#8a9096";
-  for (let y = 2; y < row(hem); y += 3) ctx.fillRect(cx - 1, y, 2, 1);
-  if (look.isDJ) {
-    // DJ bomber: orange lining flash at collar
-    ctx.fillStyle = look.topAccent;
-    ctx.fillRect(cx - 6, 0, 3, 5);
-    ctx.fillRect(cx + 3, 0, 3, 5);
-  }
+  // bomber / windbreaker zipper (dark gunmetal on DJ black bomber — no orange/red lining!)
+  ctx.fillStyle = "#090a0c";
+  ctx.fillRect(cx - 1.2, 0, 2.4, row(hem));
+  ctx.fillStyle = look.isDJ ? "#3a3e44" : "#6a7076";
+  for (let y = 2; y < row(hem); y += 3) ctx.fillRect(cx - 0.8, y, 1.6, 1);
   // welt pockets
-  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fillStyle = "rgba(0,0,0,0.52)";
   ctx.fillRect(cx - 24, row(L.waistY), 12, 2);
   ctx.fillRect(cx + 12, row(L.waistY), 12, 2);
 }
@@ -1383,19 +1393,11 @@ function paintArm(ctx, look, L, rand) {
           ctx.fillRect(0, row(L.shoulderY - 0.02), w, 10);
         }
         if (top === "bomber" || top === "security") {
-          // MA-1 puffed nylon sheen + sleeve utility pocket + iconic orange ribbon tag on DJ!
-          if (look.isDJ) {
-            glossStreaks(ctx, w, ey, [0.22, 0.55, 0.80], 0.24);
-          }
-          ctx.fillStyle = shade(c, -0.18);
+          // Standard black MA-1 utility sleeve pocket (no bright gray streaks or red/orange ribbon!)
+          ctx.fillStyle = look.isDJ ? "#090a0c" : shade(c, -0.18);
           ctx.fillRect(w * 0.16, row(L.shoulderY - 0.07), 12, 10);
-          ctx.fillStyle = look.isDJ ? look.topAccent : "#8a9096";
-          ctx.fillRect(w * 0.16, row(L.shoulderY - 0.07), 12, 2);
-          if (look.isDJ) {
-            // Iconic orange MA-1 pull ribbon hanging down outer sleeve (visible from behind!)
-            ctx.fillStyle = look.topAccent;
-            ctx.fillRect(w * 0.18, row(L.shoulderY - 0.08), 3, 14);
-          }
+          ctx.fillStyle = look.isDJ ? "#2f3338" : "#62686e";
+          ctx.fillRect(w * 0.16, row(L.shoulderY - 0.07), 12, 1.6);
         }
       }
     }
@@ -1416,18 +1418,48 @@ function paintArm(ctx, look, L, rand) {
 
   inRegion(ctx, "hand", (w, h) => {
     if (look.gloves) {
-      ctx.fillStyle = "#151618";
+      ctx.fillStyle = "#141518";
       ctx.fillRect(0, 0, w, h);
-      fabricShade(ctx, w, h, rand, { folds: 3 });
+      fabricShade(ctx, w, h, rand, { folds: 4 });
+      // Knuckle seam & finger divisions on worn leather club gloves
+      ctx.fillStyle = "rgba(180,186,192,0.14)";
+      ctx.fillRect(w * 0.22, h * 0.36, w * 0.56, 2);
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      for (const fx of [0.34, 0.45, 0.56, 0.67]) ctx.fillRect(w * fx, h * 0.44, 1.4, h * 0.56);
       return;
     }
     skinBase(ctx, w, h, look.skin);
-    ctx.fillStyle = "rgba(40,20,14,0.28)";
-    ctx.fillRect(0, h * 0.55, w, 1);
-    ctx.fillStyle = "rgba(40,20,14,0.2)";
-    for (let x = w * 0.35; x < w * 0.68; x += 4) ctx.fillRect(x, h * 0.62, 1, h * 0.38);
-    ctx.fillStyle = "rgba(255,240,228,0.25)";
-    ctx.fillRect(w * 0.35, h * 0.88, w * 0.3, 2);
+    // Warm shaded palm interior vs slightly paler dorsal knuckle ridge
+    const palmGrad = ctx.createLinearGradient(0, 0, 0, h);
+    palmGrad.addColorStop(0.0, "rgba(28,14,10,0.22)");
+    palmGrad.addColorStop(0.32, "rgba(255,238,224,0.12)");
+    palmGrad.addColorStop(0.65, "rgba(32,16,12,0.18)");
+    palmGrad.addColorStop(1.0, "rgba(18,8,6,0.36)");
+    ctx.fillStyle = palmGrad;
+    ctx.fillRect(0, 0, w, h);
+    // Sculpted knuckle highlights + inter-knuckle shadow pockets
+    for (const kx of [0.32, 0.43, 0.54, 0.65]) {
+      ctx.fillStyle = "rgba(255,240,226,0.22)";
+      ctx.beginPath();
+      ctx.ellipse(w * kx, h * 0.38, 2.4, 1.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(32,14,10,0.38)";
+    ctx.fillRect(0, h * 0.44, w, 1.4);
+    // Distinct finger-separation grooves + mid-knuckle creases
+    for (const fx of [0.37, 0.48, 0.59, 0.70]) {
+      ctx.fillStyle = "rgba(22,10,8,0.44)";
+      ctx.fillRect(w * fx, h * 0.45, 1.3, h * 0.55);
+      ctx.fillStyle = "rgba(255,236,220,0.10)";
+      ctx.fillRect(w * fx + 1.3, h * 0.48, 0.9, h * 0.48);
+    }
+    ctx.fillStyle = "rgba(28,12,8,0.28)";
+    ctx.fillRect(w * 0.28, h * 0.68, w * 0.46, 1.1);
+    // Subtle natural fingernail tips
+    ctx.fillStyle = "rgba(244,228,214,0.28)";
+    for (const nx of [0.32, 0.43, 0.54, 0.65]) {
+      ctx.fillRect(w * nx - 1.6, h * 0.87, 3.2, 2.4);
+    }
   });
 }
 
@@ -1634,207 +1666,318 @@ function paintHead(ctx, look, L, rand) {
     const f = look.gender === "f";
     const row = (dy) => ((L.headTop - dy) / (L.headTop - L.headBot)) * h;
     const cx = w / 2;
-    const pxPerM = (w / (Math.PI * 2)) / L.headRxEye; // horizontal surface scale near the face
+    const pxPerM = (w / (Math.PI * 2)) / L.headRxEye;
     const X = (m) => cx + m * pxPerM;
 
     ctx.fillStyle = look.skin;
     ctx.fillRect(0, 0, w, h);
-    // Clean, even MGS2 face modelling (NO muddy panda-mask smudges on front face plane!)
+
+    // Silent Hill 2 chiaroscuro facial plane shading (crisp front-face readability out of dark club fog!)
     const side = ctx.createLinearGradient(0, 0, w, 0);
-    side.addColorStop(0, "rgba(24,14,10,0.34)");
-    side.addColorStop(0.24, "rgba(24,14,10,0.10)");
-    side.addColorStop(0.42, "rgba(255,246,236,0.10)");
-    side.addColorStop(0.58, "rgba(255,246,236,0.10)");
-    side.addColorStop(0.76, "rgba(24,14,10,0.10)");
-    side.addColorStop(1, "rgba(24,14,10,0.34)");
+    side.addColorStop(0.0, "rgba(14,8,7,0.48)");
+    side.addColorStop(0.22, "rgba(18,10,8,0.18)");
+    side.addColorStop(0.36, "rgba(255,246,236,0.18)");
+    side.addColorStop(0.50, "rgba(255,250,242,0.26)");
+    side.addColorStop(0.64, "rgba(255,246,236,0.18)");
+    side.addColorStop(0.78, "rgba(18,10,8,0.18)");
+    side.addColorStop(1.0, "rgba(14,8,7,0.48)");
     ctx.fillStyle = side;
     ctx.fillRect(0, 0, w, h);
-    // Subtle under-jaw / neck shadow only below chin
-    const jaw = ctx.createLinearGradient(0, row(L.chinDy), 0, row(L.chinDy - 0.04));
-    jaw.addColorStop(0, "rgba(24,12,8,0.42)");
-    jaw.addColorStop(1, "rgba(24,12,8,0.08)");
-    ctx.fillStyle = jaw;
-    ctx.fillRect(0, row(L.chinDy), w, row(L.chinDy - 0.04) - row(L.chinDy));
-    // Soft luminous cheek blush & cheekbone highlight on women
-    if (f) {
-      ctx.fillStyle = "rgba(210,96,90,0.14)";
+
+    // Vertical forehead light + clean jaw / neck ambient occlusion (keeps front face well-exposed!)
+    const vert = ctx.createLinearGradient(0, 0, 0, h);
+    vert.addColorStop(0.0, "rgba(16,9,8,0.22)");
+    vert.addColorStop(0.28, "rgba(255,248,238,0.18)");
+    vert.addColorStop(0.72, "rgba(255,248,238,0.06)");
+    vert.addColorStop(0.88, "rgba(18,9,7,0.28)");
+    vert.addColorStop(1.0, "rgba(10,5,4,0.52)");
+    ctx.fillStyle = vert;
+    ctx.fillRect(0, 0, w, h);
+
+    // Organic painterly skin pores / mottling (eliminates synthetic smooth plastic skin!)
+    for (let i = 0; i < 42; i++) {
+      const mx = cx + (rand() - 0.5) * 62;
+      const my = row(L.browDy + 0.04) + rand() * (row(L.chinDy - 0.01) - row(L.browDy + 0.04));
+      const mr = 2.5 + rand() * 6.5;
+      ctx.fillStyle = rand() < 0.6 ? "rgba(32,16,12,0.065)" : "rgba(255,238,224,0.05)";
       ctx.beginPath();
-      ctx.ellipse(X(-0.044), row(L.noseDy + 0.009), 5.8, 3.2, 0, 0, Math.PI * 2);
-      ctx.ellipse(X(0.044), row(L.noseDy + 0.009), 5.8, 3.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "rgba(255,248,240,0.20)";
-      ctx.beginPath();
-      ctx.ellipse(X(-0.044), row(L.noseDy + 0.017), 3.6, 1.4, -0.2, 0, Math.PI * 2);
-      ctx.ellipse(X(0.044), row(L.noseDy + 0.017), 3.6, 1.4, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(mx, my, mr, mr * 0.7, rand() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Clean, sharp MGS2 eyes (bright clear whites, crisp dark iris, thin lash line — zero dark smudge!)
-    const eyeY = row(L.eyeDy);
-    const ex = 0.036;
-    if (look.makeup?.smoky) {
-      ctx.fillStyle = "rgba(28,16,20,0.28)";
-      for (const s of [-1, 1]) {
+    // Sculpted hollow-cheek & zygomatic cheekbone planes (instantly legible from sniper distance!)
+    for (const s of [-1, 1]) {
+      // Hollow shadow beneath cheekbone sweeping toward jaw
+      const ckShadow = ctx.createRadialGradient(X(s * 0.056), row(L.mouthDy + 0.018), 1, X(s * 0.056), row(L.mouthDy + 0.018), 11);
+      ckShadow.addColorStop(0, f ? "rgba(34,16,14,0.28)" : "rgba(24,11,9,0.36)");
+      ckShadow.addColorStop(1, "rgba(24,11,9,0)");
+      ctx.fillStyle = ckShadow;
+      ctx.fillRect(X(s * 0.056) - 12, row(L.mouthDy + 0.018) - 12, 24, 24);
+
+      // Lit upper cheekbone ridge catchlight
+      const ckLit = ctx.createRadialGradient(X(s * 0.042), row(L.noseDy + 0.016), 1, X(s * 0.042), row(L.noseDy + 0.016), 7.5);
+      ckLit.addColorStop(0, "rgba(255,246,236,0.24)");
+      ckLit.addColorStop(1, "rgba(255,246,236,0)");
+      ctx.fillStyle = ckLit;
+      ctx.fillRect(X(s * 0.042) - 9, row(L.noseDy + 0.016) - 8, 18, 16);
+
+      // Subtle blush / healthy cheek warmth on women
+      if (f) {
+        ctx.fillStyle = "rgba(176,74,72,0.16)";
         ctx.beginPath();
-        ctx.ellipse(X(s * ex), eyeY - 1.4, 7.2, 2.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(X(s * 0.044), row(L.noseDy + 0.008), 6.2, 3.5, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
+
+    // Subtle lit chin & brow-bone prominence
+    ctx.fillStyle = "rgba(255,246,234,0.18)";
+    ctx.beginPath();
+    ctx.ellipse(cx, row(L.chinDy + 0.018), 6.5, 3.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,246,234,0.15)";
+    ctx.beginPath();
+    ctx.ellipse(cx, row(L.browDy + 0.022), 14, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Recessed Silent Hill 2 orbital eye sockets (restrained so eyes stay crisp & legible in dark warehouse!)
+    const eyeY = row(L.eyeDy);
+    const ex = 0.036;
     for (const s of [-1, 1]) {
       const exx = X(s * ex);
-      // Clean bright almond sclera
-      ctx.fillStyle = "#f6f2ea";
+      const orb = ctx.createRadialGradient(exx - s * 1.4, eyeY - 1.2, 1.5, exx, eyeY, 9.5);
+      orb.addColorStop(0, look.makeup?.smoky ? "rgba(16,9,12,0.36)" : "rgba(22,11,10,0.24)");
+      orb.addColorStop(0.62, "rgba(26,13,11,0.10)");
+      orb.addColorStop(1, "rgba(26,13,11,0)");
+      ctx.fillStyle = orb;
+      ctx.fillRect(exx - 11, eyeY - 9, 22, 18);
+
+      // Subtle dark-club under-eye crease
+      ctx.strokeStyle = "rgba(26,13,13,0.22)";
+      ctx.lineWidth = 1.0;
       ctx.beginPath();
-      ctx.ellipse(exx, eyeY, 6.0, 2.9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Distinct dark iris + pupil + glint
-      ctx.fillStyle = shade(look.eye, -0.25);
+      ctx.moveTo(exx - 5.2, eyeY + 3.5);
+      ctx.quadraticCurveTo(exx, eyeY + 5.0, exx + 5.2, eyeY + 3.3);
+      ctx.stroke();
+
+      // Clear expressive human eye (crisp bright almond sclera + distinct iris/pupil/catchlight)
+      ctx.fillStyle = "#f7f3ec";
       ctx.beginPath();
-      ctx.arc(exx + s * -0.3, eyeY, 2.6, 0, Math.PI * 2);
+      ctx.ellipse(exx, eyeY, 6.7, 3.4, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#080606";
+
+      // Soft cast shadow from upper eyelid onto sclera
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(exx + s * -0.3, eyeY, 1.4, 0, Math.PI * 2);
+      ctx.ellipse(exx, eyeY, 6.7, 3.4, 0, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = "rgba(24,16,14,0.22)";
+      ctx.fillRect(exx - 7, eyeY - 3.6, 14, 1.3);
+
+      // Distinct dark iris + limbal ring + deep black pupil
+      ctx.fillStyle = "#0e0a09";
+      ctx.beginPath();
+      ctx.arc(exx + s * -0.25, eyeY + 0.15, 3.1, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = shade(look.eye, 0.14);
+      ctx.beginPath();
+      ctx.arc(exx + s * -0.25, eyeY + 0.15, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#050404";
+      ctx.beginPath();
+      ctx.arc(exx + s * -0.25, eyeY + 0.15, 1.55, 0, Math.PI * 2);
+      ctx.fill();
+      // Sharp crisp eye specular glint so eyes read clearly even at mid-distance!
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(exx + 0.5, eyeY - 1.2, 1.3, 1.3);
-      // Crisp upper lash line (clean MGS2 ink contour)
-      ctx.strokeStyle = "#100c0b";
-      ctx.lineWidth = look.makeup?.liner ? 2.0 : 1.5;
+      ctx.fillRect(exx + 0.6, eyeY - 1.3, 1.6, 1.6);
+      ctx.restore();
+
+      // Bold upper lash line + subtle lower lash rim + upper eyelid crease
+      ctx.strokeStyle = "#0c0808";
+      ctx.lineWidth = look.makeup?.liner ? 2.3 : 1.8;
       ctx.beginPath();
-      ctx.moveTo(exx - 6.3, eyeY + 0.3);
-      ctx.quadraticCurveTo(exx, eyeY - 3.6, exx + 6.3, eyeY + 0.3);
+      ctx.moveTo(exx - 6.6, eyeY + 0.4);
+      ctx.quadraticCurveTo(exx, eyeY - 3.9, exx + 6.6, eyeY + 0.4);
       if (look.makeup?.wing) {
-        const outer = exx + s * 6.2;
+        const outer = exx + s * 6.4;
         ctx.moveTo(outer, eyeY + 0.3);
-        ctx.lineTo(outer + s * 3.0, eyeY - 1.8);
+        ctx.lineTo(outer + s * 3.4, eyeY - 2.1);
       }
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(18,10,9,0.52)";
+      ctx.lineWidth = 0.95;
+      ctx.beginPath();
+      ctx.moveTo(exx - 5.2, eyeY - 2.8);
+      ctx.quadraticCurveTo(exx, eyeY - 5.4, exx + 5.2, eyeY - 2.6);
+      ctx.moveTo(exx - 5.4, eyeY + 1.4);
+      ctx.quadraticCurveTo(exx, eyeY + 3.4, exx + 5.4, eyeY + 1.4);
       ctx.stroke();
     }
 
-    // Clean natural eyebrows clearly above the eyes
-    ctx.strokeStyle = shade(look.hairColor, look.hairColor === "#d9d1c1" ? -0.45 : -0.22);
-    ctx.lineWidth = f ? 1.8 : 2.5;
+    // Defined expressive eyebrows + subtle glabella (between-brow) intensity shadow
+    ctx.fillStyle = "rgba(20,10,8,0.28)";
+    ctx.fillRect(cx - 2.4, row(L.browDy) - 1.5, 4.8, 4.5);
+    ctx.strokeStyle = shade(look.hairColor, look.hairColor === "#c2bbb0" ? -0.52 : -0.28);
+    ctx.lineWidth = f ? 2.1 : 3.0;
     ctx.lineCap = "round";
     for (const s of [-1, 1]) {
       const bx = X(s * ex);
-      const by = row(L.browDy) - 1.5;
+      const by = row(L.browDy) - 1.2;
       ctx.beginPath();
-      ctx.moveTo(bx - s * 5.8, by + 1.0);
-      ctx.quadraticCurveTo(bx + s * 0.4, by - (f ? 2.8 : 1.6), bx + s * 6.4, by + (f ? 0.6 : 0.2));
+      ctx.moveTo(bx - s * 6.4, by + 1.3);
+      ctx.quadraticCurveTo(bx + s * 0.2, by - (f ? 2.8 : 1.4), bx + s * 6.8, by + (f ? 0.5 : 0.4));
       ctx.stroke();
     }
 
-    // Subtle clean nose bridge highlight + two crisp small nostril marks (NO big triangle blob!)
+    // Sculpted 3D-readable nose (lit bridge + side slope shadows + underside cast shadow + nostrils + philtrum)
     const ny = row(L.noseDy);
-    ctx.fillStyle = "rgba(255,248,240,0.22)";
-    ctx.fillRect(cx - 1.2, row(L.browDy) + 2, 2.4, ny - row(L.browDy) - 2);
-    ctx.fillStyle = "rgba(38,18,14,0.22)";
-    ctx.fillRect(cx + 1.4, row(L.eyeDy) + 2, 1.4, ny - row(L.eyeDy) - 2);
-    ctx.fillStyle = "rgba(30,14,10,0.68)";
-    ctx.fillRect(cx - 3.6, ny + 0.5, 2.0, 1.5);
-    ctx.fillRect(cx + 1.6, ny + 0.5, 2.0, 1.5);
+    const bridgeTop = row(L.browDy) + 2;
+    // Left & right bridge slope shadows
+    ctx.fillStyle = "rgba(24,11,9,0.32)";
+    ctx.fillRect(cx - 3.8, row(L.eyeDy) + 1, 2.2, ny - row(L.eyeDy) - 1);
+    ctx.fillRect(cx + 1.8, row(L.eyeDy) + 1, 2.6, ny - row(L.eyeDy) - 1);
+    // Crisp nose bridge catchlight + tip highlight
+    ctx.fillStyle = "rgba(255,248,238,0.34)";
+    ctx.fillRect(cx - 1.4, bridgeTop, 2.6, ny - bridgeTop - 1);
+    ctx.beginPath();
+    ctx.ellipse(cx, ny - 1.2, 3.0, 2.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Underside nose shadow & nostrils
+    ctx.fillStyle = "rgba(20,9,7,0.48)";
+    ctx.beginPath();
+    ctx.ellipse(cx, ny + 1.6, 5.2, 2.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(12,5,4,0.88)";
+    ctx.beginPath();
+    ctx.ellipse(cx - 2.6, ny + 1.4, 1.5, 1.0, -0.25, 0, Math.PI * 2);
+    ctx.ellipse(cx + 2.6, ny + 1.4, 1.5, 1.0, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    // Subtle philtrum valley down to upper lip
+    ctx.fillStyle = "rgba(22,10,8,0.22)";
+    ctx.fillRect(cx - 1.4, ny + 3.2, 2.8, row(L.mouthDy) - ny - 5.2);
 
-    // Clean natural mouth & lips
+    // Sculpted realistic mouth & lips (shaded upper lip, dark parting line, lit lower lip, under-lip dip!)
     const my = row(L.mouthDy);
-    const lipCol = !f ? shade(look.skin, -0.26) : look.makeup.lips === "dark" ? "#4e1d24" : look.makeup.lips === "red" ? "#a62a2f" : "#ae6c64";
+    const lipCol = !f
+      ? shade(look.skin, -0.32)
+      : look.makeup.lips === "dark"
+        ? "#42151c"
+        : look.makeup.lips === "red"
+          ? "#922228"
+          : "#985c56";
+    // Upper lip (in slight downward shadow)
+    ctx.fillStyle = shade(lipCol, -0.18);
+    ctx.beginPath();
+    ctx.ellipse(cx, my - 0.8, f ? 6.4 : 6.6, f ? 2.1 : 1.5, 0, Math.PI, 0);
+    ctx.fill();
+    // Lower lip (catches overhead light)
     ctx.fillStyle = lipCol;
     ctx.beginPath();
-    ctx.ellipse(cx, my - 0.6, f ? 5.8 : 6.0, f ? 1.8 : 1.3, 0, Math.PI, 0);
+    ctx.ellipse(cx, my + 0.6, f ? 6.0 : 6.1, f ? 2.5 : 1.8, 0, 0, Math.PI);
     ctx.fill();
+    // Crisp dark mouth parting line + corner dimples
+    ctx.fillStyle = "rgba(16,5,5,0.88)";
+    ctx.fillRect(cx - (f ? 6.4 : 6.6), my - 0.5, f ? 12.8 : 13.2, 1.3);
+    ctx.fillRect(cx - (f ? 7.2 : 7.4), my - 0.2, 1.4, 1.4);
+    ctx.fillRect(cx + (f ? 5.8 : 6.0), my - 0.2, 1.4, 1.4);
+    // Lower-lip highlight + under-lip shadow hollow above chin
+    ctx.fillStyle = f ? "rgba(255,244,238,0.30)" : "rgba(255,242,232,0.16)";
+    ctx.fillRect(cx - 2.6, my + 1.2, 5.2, 1.1);
+    ctx.fillStyle = "rgba(18,8,6,0.40)";
     ctx.beginPath();
-    ctx.ellipse(cx, my + 0.5, f ? 5.5 : 5.6, f ? 2.2 : 1.5, 0, 0, Math.PI);
+    ctx.ellipse(cx, my + 4.4, 5.2, 1.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "rgba(24,8,8,0.78)";
-    ctx.fillRect(cx - (f ? 5.6 : 5.8), my - 0.4, f ? 11.2 : 11.6, 1.1);
-    if (f) {
-      ctx.fillStyle = "rgba(255,246,242,0.24)";
-      ctx.fillRect(cx - 2.0, my + 1.2, 4.0, 0.9);
-    }
 
     // Ears
     for (const u of [0.25, 0.75]) {
-      ctx.fillStyle = "rgba(40,18,12,0.32)";
+      ctx.fillStyle = "rgba(28,13,9,0.44)";
       ctx.beginPath();
-      ctx.ellipse(u * w, row(L.eyeDy - 0.01), 2.6, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(u * w, row(L.eyeDy - 0.01), 3.0, 6.4, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "rgba(255,230,214,0.12)";
-      ctx.fillRect(u * w - 0.5, row(L.eyeDy + 0.01), 1, 6);
+      ctx.fillStyle = "rgba(255,232,216,0.14)";
+      ctx.fillRect(u * w - 0.6, row(L.eyeDy + 0.01), 1.2, 6.4);
       if (look.earrings) {
         ctx.strokeStyle = "#cfd4da";
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.arc(u * w, row(L.mouthDy + 0.008), 2.6, 0, Math.PI * 2);
+        ctx.arc(u * w, row(L.mouthDy + 0.008), 2.8, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
 
-    // Facial hair
+    // Facial hair (textured realistic stubble & full beard)
     const hairInk = look.hairColor;
     if (look.facial === "stubble" || look.facial === "beard" || look.facial === "fullbeard") {
-      const dense = look.facial === "stubble" ? 0.26 : 0.90;
-      ctx.fillStyle = rgba(hairInk, dense * 0.55);
+      const dense = look.facial === "stubble" ? 0.30 : 0.92;
+      ctx.fillStyle = rgba(hairInk, dense * 0.60);
       ctx.beginPath();
-      ctx.moveTo(X(-0.07), row(L.noseDy - 0.005));
-      ctx.quadraticCurveTo(X(-0.06), row(L.chinDy - 0.01), cx, row(L.chinDy - 0.022));
-      ctx.quadraticCurveTo(X(0.06), row(L.chinDy - 0.01), X(0.07), row(L.noseDy - 0.005));
-      ctx.lineTo(X(0.03), row(L.mouthDy - 0.004));
-      ctx.lineTo(X(-0.03), row(L.mouthDy - 0.004));
+      ctx.moveTo(X(-0.072), row(L.noseDy - 0.004));
+      ctx.quadraticCurveTo(X(-0.062), row(L.chinDy - 0.012), cx, row(L.chinDy - 0.024));
+      ctx.quadraticCurveTo(X(0.062), row(L.chinDy - 0.012), X(0.072), row(L.noseDy - 0.004));
+      ctx.lineTo(X(0.032), row(L.mouthDy - 0.004));
+      ctx.lineTo(X(-0.032), row(L.mouthDy - 0.004));
       ctx.closePath();
       ctx.fill();
-      // moustache band
-      ctx.fillRect(cx - 6, row(L.noseDy) + 2.5, 12, 2.2);
-      for (let i = 0; i < (look.facial === "stubble" ? 60 : 140); i++) {
-        ctx.fillStyle = i % 2 ? rgba(hairInk, dense * 0.6) : `rgba(0,0,0,${dense * 0.3})`;
-        ctx.fillRect(X((rand() - 0.5) * 0.13), row(L.mouthDy + 0.015) + rand() * (row(L.chinDy - 0.02) - row(L.mouthDy + 0.015)), 1, look.facial === "stubble" ? 1 : 2);
+      ctx.fillRect(cx - 6.8, row(L.noseDy) + 2.6, 13.6, 2.5);
+      for (let i = 0; i < (look.facial === "stubble" ? 80 : 180); i++) {
+        ctx.fillStyle = i % 2 ? rgba(hairInk, dense * 0.65) : `rgba(0,0,0,${dense * 0.34})`;
+        ctx.fillRect(X((rand() - 0.5) * 0.132), row(L.mouthDy + 0.016) + rand() * (row(L.chinDy - 0.022) - row(L.mouthDy + 0.016)), 1.1, look.facial === "stubble" ? 1.1 : 2.2);
       }
       if (look.facial === "fullbeard") {
-        // sideburns joining the hair
-        ctx.fillStyle = rgba(hairInk, 0.95);
-        ctx.fillRect(X(-0.078) - 2, row(L.browDy), 4, row(L.mouthDy) - row(L.browDy));
-        ctx.fillRect(X(0.078) - 2, row(L.browDy), 4, row(L.mouthDy) - row(L.browDy));
-        // re-open lips
-        ctx.fillStyle = "rgba(60,30,26,0.9)";
-        ctx.fillRect(cx - 3, my - 0.5, 6, 1);
+        ctx.fillStyle = rgba(hairInk, 0.96);
+        ctx.fillRect(X(-0.078) - 2, row(L.browDy), 4.4, row(L.mouthDy) - row(L.browDy));
+        ctx.fillRect(X(0.078) - 2, row(L.browDy), 4.4, row(L.mouthDy) - row(L.browDy));
+        // Clean parted lips emerging from beard
+        ctx.fillStyle = shade(look.skin, -0.34);
+        ctx.fillRect(cx - 4.4, my + 0.4, 8.8, 1.8);
+        ctx.fillStyle = "rgba(18,7,6,0.92)";
+        ctx.fillRect(cx - 4.8, my - 0.5, 9.6, 1.2);
       }
     } else if (look.facial === "moustache") {
-      ctx.fillStyle = rgba(hairInk, 0.9);
-      ctx.fillRect(cx - 5, row(L.noseDy) + 2.5, 10, 2.4);
+      ctx.fillStyle = rgba(hairInk, 0.92);
+      ctx.fillRect(cx - 5.8, row(L.noseDy) + 2.6, 11.6, 2.6);
     }
 
-    // Scalp hair (painted under the shell + the full look for buzz/shaved)
+    // Scalp hair (soft hairline shadow + clean open forehead above brows)
     const hc = look.hairColor;
     const style = look.hair;
-    const hairlineDy = style === "swept" ? L.browDy + 0.06 : L.browDy + 0.045;
+    const hairlineDy = style === "swept" ? L.browDy + 0.062 : L.browDy + 0.048;
     if (style !== "shaved") {
-      ctx.fillStyle = style === "buzz" ? rgba(hc, 0.72) : hc;
+      ctx.fillStyle = style === "buzz" ? rgba(hc, 0.74) : hc;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(w, 0);
-      // back: down to the nape
       ctx.lineTo(w, row(L.chinDy + 0.01));
       ctx.lineTo(w * 0.8, row(L.eyeDy - 0.012));
-      ctx.lineTo(w * 0.72, row(L.browDy + 0.02)); // above right ear
-      ctx.quadraticCurveTo(cx + 16, row(hairlineDy - 0.01), cx, row(hairlineDy));
-      ctx.quadraticCurveTo(cx - 16, row(hairlineDy - 0.01), w * 0.28, row(L.browDy + 0.02));
+      ctx.lineTo(w * 0.72, row(L.browDy + 0.022));
+      ctx.quadraticCurveTo(cx + 16, row(hairlineDy - 0.008), cx, row(hairlineDy));
+      ctx.quadraticCurveTo(cx - 16, row(hairlineDy - 0.008), w * 0.28, row(L.browDy + 0.022));
       ctx.lineTo(w * 0.2, row(L.eyeDy - 0.012));
       ctx.lineTo(0, row(L.chinDy + 0.01));
       ctx.closePath();
       ctx.fill();
+      // Subtle hairline ambient shadow onto upper forehead
+      ctx.strokeStyle = "rgba(14,8,6,0.34)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.28, row(L.browDy + 0.022));
+      ctx.quadraticCurveTo(cx, row(hairlineDy - 0.006), w * 0.72, row(L.browDy + 0.022));
+      ctx.stroke();
+
       if (style === "buzz") {
-        for (let i = 0; i < 260; i++) {
-          ctx.fillStyle = rand() < 0.5 ? rgba(hc, 0.5) : "rgba(0,0,0,0.18)";
+        for (let i = 0; i < 280; i++) {
+          ctx.fillStyle = rand() < 0.5 ? rgba(hc, 0.52) : "rgba(0,0,0,0.22)";
           ctx.fillRect(rand() * w, rand() * row(hairlineDy), 1, 1);
         }
       }
       if (style === "undercut" || style === "mullet" || style === "mohawk_fade") {
-        // shaved sides fade
-        ctx.fillStyle = rgba(look.skin, 0.55);
+        ctx.fillStyle = rgba(look.skin, 0.52);
         ctx.fillRect(w * 0.14, row(L.browDy + 0.05), w * 0.22, row(L.chinDy) - row(L.browDy + 0.05));
         ctx.fillRect(w * 0.64, row(L.browDy + 0.05), w * 0.22, row(L.chinDy) - row(L.browDy + 0.05));
       }
     } else {
-      ctx.fillStyle = "rgba(255,240,228,0.12)";
+      ctx.fillStyle = "rgba(255,240,228,0.10)";
       ctx.fillRect(0, 0, w, row(L.browDy + 0.06));
     }
   });
@@ -1963,16 +2106,11 @@ function paintAccessories(ctx, look, rand) {
     }
   });
   inRegion(ctx, "hardware", (w, h) => {
-    // Matte tactical straps, bomber knit collar, headphone band & dark buckles
-    ctx.fillStyle = look.isDJ ? "#14161b" : "#181a1f";
+    // Matte dark tactical straps, pure black bomber knit collar, dark headphone hinges
+    ctx.fillStyle = look.isDJ ? "#090a0c" : "#15171b";
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(220,230,242,0.14)";
+    ctx.fillStyle = look.isDJ ? "rgba(42,46,52,0.22)" : "rgba(180,188,196,0.10)";
     for (let x = 0; x < w; x += 2) ctx.fillRect(x, 0, 1, h);
-    if (look.isDJ) {
-      // Subtle bomber collar orange lining lip
-      ctx.fillStyle = "#ff451f";
-      ctx.fillRect(0, h - 4, w, 4);
-    }
   });
   inRegion(ctx, "pouch", (w, h) => {
     // Tactical nylon chest rig / pocket / headphone accent trim
@@ -1989,7 +2127,10 @@ function grainPass(ctx, rand, pxSize = ATLAS_SIZE) {
   const img = ctx.getImageData(0, 0, pxSize, pxSize);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
-    const n = (rand() - 0.5) * 10;
+    // Silent Hill 2 gritty photographic film-grain patina baked right onto skin & fabric
+    const fine = (rand() - 0.5) * 19;
+    const speck = rand() < 0.04 ? (rand() < 0.5 ? -14 : 9) : 0;
+    const n = fine + speck;
     d[i] = Math.max(0, Math.min(255, d[i] + n));
     d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
     d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
@@ -1998,8 +2139,7 @@ function grainPass(ctx, rand, pxSize = ATLAS_SIZE) {
 }
 
 /**
- * Paint one character atlas. `L` holds body landmark heights from avatars.js
- * (torsoTop/Bot, beltY, waistY, bustY, armTop/Bot, legTop/Bot, head dy's...).
+ * Paint one character specular map (Silent Hill 2 matte fabric/skin, muted worn leather/nylon).
  */
 export function paintCharacterSpecMap(look) {
   const S = 128;
@@ -2007,8 +2147,8 @@ export function paintCharacterSpecMap(look) {
   c.width = S;
   c.height = S;
   const ctx = c.getContext("2d");
-  // Default matte fabric response
-  ctx.fillStyle = "#181818";
+  // Matte fabric baseline (zero plastic gloss!)
+  ctx.fillStyle = "#0e0e0e";
   ctx.fillRect(0, 0, S, S);
 
   const fillReg = (name, val) => {
@@ -2017,23 +2157,23 @@ export function paintCharacterSpecMap(look) {
     ctx.fillRect(x / 2, y / 2, w / 2, h / 2);
   };
 
-  // MGS2-calibrated specular response: matte skin, crisp satin nylon MA-1 bomber on DJ!
   const glossyTop = ["leather", "cropped_jacket", "slip_dress", "bodysuit", "corset", "tube_top"].includes(look.top);
   const glossyBot = ["latex_pants", "leggings", "hot_shorts", "dress"].includes(look.bottom) || (look.bottom === "mini_skirt" && look.vinylSkirt);
 
-  fillReg("torso", look.isDJ && look.top === "bomber" ? "#b4b4b4" : glossyTop ? "#828282" : look.top === "shirtless" ? "#2e2e2e" : "#181818");
-  fillReg("head", "#121212");
-  fillReg("arm", look.isDJ && look.top === "bomber" ? "#a6a6a6" : glossyTop ? "#747474" : "#222222");
-  fillReg("hand", look.gloves ? "#686868" : "#202020");
-  fillReg("leg", glossyBot ? "#989898" : look.legwear === "tights" ? "#404040" : "#1c1c1c");
-  fillReg("shoe", look.shoes === "platform" ? "#a4a4a4" : look.shoes === "combat" ? "#747474" : "#343434");
-  fillReg("hair", "#3e3e3e");
-  fillReg("skirt", glossyBot ? "#9c9c9c" : "#1e1e1e");
-  fillReg("glasses", "#dcdcdc");
-  fillReg("hat", "#141414");
-  fillReg("chain", "#ffffff");
-  fillReg("hardware", "#424242");
-  fillReg("pouch", "#6a6a6a");
+  // DJ standard black bomber is soft matte/low-satin black nylon (NEVER bright gray shine!)
+  fillReg("torso", look.isDJ && look.top === "bomber" ? "#262626" : glossyTop ? "#525252" : look.top === "shirtless" ? "#1c1c1c" : "#0c0c0c");
+  fillReg("head", "#0e0e0e");
+  fillReg("arm", look.isDJ && look.top === "bomber" ? "#242424" : glossyTop ? "#4a4a4a" : "#121212");
+  fillReg("hand", look.gloves ? "#3a3a3a" : "#101010");
+  fillReg("leg", glossyBot ? "#5c5c5c" : look.legwear === "tights" ? "#222222" : "#0d0d0d");
+  fillReg("shoe", look.shoes === "platform" ? "#565656" : look.shoes === "combat" ? "#424242" : "#1a1a1a");
+  fillReg("hair", "#1e1e1e");
+  fillReg("skirt", glossyBot ? "#585858" : "#0e0e0e");
+  fillReg("glasses", "#a8a8a8");
+  fillReg("hat", "#0a0a0a");
+  fillReg("chain", "#c8c8c8");
+  fillReg("hardware", look.isDJ ? "#141414" : "#262626");
+  fillReg("pouch", "#363636");
 
   const tex = new THREE.CanvasTexture(c);
   tex.magFilter = THREE.LinearFilter;
